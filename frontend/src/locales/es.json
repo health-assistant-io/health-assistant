@@ -643,7 +643,10 @@
     },
     "attachments": {
       "add": "Adjuntar imágenes",
-      "drop": "Suelte imágenes para adjuntarlas"
+      "drop": "Suelte imágenes para adjuntarlas",
+      "previous": "Imagen anterior",
+      "next": "Imagen siguiente",
+      "preview": "Vista previa del archivo adjunto"
     },
     "voice": {
       "record": "Mantenga pulsado para hablar • toque para activar o desactivar",
@@ -3312,7 +3315,8 @@
       "subscribed": "Suscrito",
       "not_subscribed": "No suscrito",
       "error": "Error"
-    }
+    },
+    "select_item": "Seleccionar {{name}}"
   },
   "catalogs": {
     "scope_all": "Todos",

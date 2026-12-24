@@ -108,6 +108,10 @@ const CatalogManagement: React.FC = () => {
             className={`border-2 border-dashed rounded-2xl p-8 text-center mt-6 hover:bg-gray-50 dark:hover:bg-dark-bg/50 transition-colors relative focus-within:ring-2 focus-within:ring-[var(--as-focus-ring)] focus-within:ring-offset-2 ${
               dragActive ? 'border-[var(--as-primary)] bg-[var(--as-primary-tint)]' : 'border-gray-200 dark:border-dark-border'
             }`}
+            onDragEnter={(e) => {
+              e.preventDefault();
+              setDragActive(true);
+            }}
             onDragOver={(e) => {
               e.preventDefault();
               setDragActive(true);
@@ -126,7 +130,7 @@ const CatalogManagement: React.FC = () => {
              />
              <Upload className="w-8 h-8 text-gray-400 mx-auto mb-3" aria-hidden="true" />
              <p className="text-sm font-bold text-gray-700 dark:text-dark-text">{t('catalogs.drop_file')}</p>
-             <p className="text-[10px] text-gray-400 uppercase tracking-widest mt-1">{t('catalogs.json_only')}</p>
+             <p className="text-xs text-[var(--as-muted-fg)] uppercase tracking-widest mt-1">{t('catalogs.json_only')}</p>
           </div>
         </div>
       </div>

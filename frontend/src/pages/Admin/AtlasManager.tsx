@@ -357,7 +357,7 @@ const FigureForm: React.FC<FigureFormProps> = ({ isOpen, onClose, figure, onSave
               </div>
             ) : (
               <div className="flex gap-2">
-                <select className={field} value={form.figure_key} onChange={(e) => { if (e.target.value === '__new__') { setFigureKeyNew(true); setForm({ ...form, figure_key: '' }); } else setForm({ ...form, figure_key: e.target.value }); }}>
+                <select aria-label={t('anatomy.atlas_figure_key')} className={field} value={form.figure_key} onChange={(e) => { if (e.target.value === '__new__') { setFigureKeyNew(true); setForm({ ...form, figure_key: '' }); } else setForm({ ...form, figure_key: e.target.value }); }}>
                   <option value="" disabled>Select…</option>
                   {existingGroups.map((g) => <option key={g} value={g}>{g}</option>)}
                   <option value="__new__">+ New group…</option>
@@ -377,7 +377,7 @@ const FigureForm: React.FC<FigureFormProps> = ({ isOpen, onClose, figure, onSave
               </div>
             ) : (
               <div className="flex gap-2">
-                <select className={field} value={form.view_key} onChange={(e) => { if (e.target.value === '__new__') { setViewKeyNew(true); setForm({ ...form, view_key: '' }); } else setForm({ ...form, view_key: e.target.value }); }}>
+                <select aria-label={t('anatomy.atlas_view_key')} className={field} value={form.view_key} onChange={(e) => { if (e.target.value === '__new__') { setViewKeyNew(true); setForm({ ...form, view_key: '' }); } else setForm({ ...form, view_key: e.target.value }); }}>
                   <option value="" disabled>Select…</option>
                   {existingViews.map((v) => <option key={v} value={v}>{v}</option>)}
                   <option value="__new__">+ New view…</option>
@@ -417,6 +417,7 @@ const FigureForm: React.FC<FigureFormProps> = ({ isOpen, onClose, figure, onSave
             ) : (
               <select
                 value=""
+                aria-label={t('anatomy.atlas_source_image')}
                 onChange={(e) => {
                   const v = e.target.value;
                   if (v === 'upload') fileInputRef.current?.click();

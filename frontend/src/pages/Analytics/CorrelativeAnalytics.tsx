@@ -276,11 +276,13 @@ const CorrelativeAnalytics: React.FC = () => {
               <div className="flex items-center gap-2">
                 {selectedBiomarkers.length > 0 && (
                   <button 
+                    type="button"
                     onClick={clearWorkspace}
                     className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all"
                     title={t('analytics.clear_all')}
+                    aria-label={t('analytics.clear_all')}
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-4 h-4" aria-hidden="true" />
                   </button>
                 )}
                 <span className="px-2 py-0.5 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 text-[10px] font-black rounded-md">
@@ -329,20 +331,25 @@ const CorrelativeAnalytics: React.FC = () => {
                       </div>
                       <div className="flex items-center gap-1">
                         <button 
+                          type="button"
                           onClick={() => {
                             const targetId = marker?.definitionId;
                             if (targetId) window.open(`/biomarkers/details/${targetId}`, '_blank');
                           }}
                           className="p-1.5 text-gray-300 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-all"
                           title={t('analytics.open_details')}
+                          aria-label={t('analytics.open_details')}
                         >
-                          <ExternalLink className="w-4 h-4" />
+                          <ExternalLink className="w-4 h-4" aria-hidden="true" />
                         </button>
                         <button 
+                          type="button"
                           onClick={() => toggleBiomarker(slug)}
                           className="p-1.5 text-gray-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all"
+                          title={t('common.remove')}
+                          aria-label={t('common.remove')}
                         >
-                          <X className="w-4 h-4" />
+                          <X className="w-4 h-4" aria-hidden="true" />
                         </button>
                       </div>
                     </div>
@@ -357,6 +364,7 @@ const CorrelativeAnalytics: React.FC = () => {
               <input 
                 type="text" 
                 placeholder={t('common.search_to_add')}
+                aria-label={t('common.search_to_add')}
                 className="w-full pl-11 pr-12 py-3.5 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-2xl text-sm font-bold focus:ring-2 focus:ring-blue-500 outline-hidden transition-all placeholder:text-gray-400"
                 value={searchTerm}
                 onChange={(e) => {
@@ -366,10 +374,13 @@ const CorrelativeAnalytics: React.FC = () => {
                 onFocus={() => setIsDropdownManualOpen(true)}
               />
               <button 
+                type="button"
                 onClick={() => setIsDropdownManualOpen(!isDropdownManualOpen)}
+                aria-label={isDropdownManualOpen ? t('common.show_less') : t('common.show_more')}
+                aria-expanded={isDropdownManualOpen}
                 className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 hover:bg-gray-200 dark:hover:bg-dark-surface rounded-lg transition-colors text-gray-400"
               >
-                <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${isDropdownManualOpen ? 'rotate-180' : ''}`} />
+                <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${isDropdownManualOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
               </button>
               
               {(searchTerm || isDropdownManualOpen) && (
@@ -378,7 +389,11 @@ const CorrelativeAnalytics: React.FC = () => {
                   <div className="absolute top-full left-0 right-0 mt-3 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-4xl shadow-2xl z-50 overflow-hidden max-h-80 overflow-y-auto animate-in fade-in slide-in-from-top-2">
                     <div className="p-3 bg-gray-50 dark:bg-dark-bg border-b border-gray-100 dark:border-dark-border flex items-center justify-between">
                        <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-2">{t('analytics.available_results')}</span>
-                       <button onClick={() => { setSearchTerm(''); setIsDropdownManualOpen(false); }}><X className="w-3 h-3 text-gray-400" /></button>
+                       <button
+                         type="button"
+                         onClick={() => { setSearchTerm(''); setIsDropdownManualOpen(false); }}
+                         aria-label={t('common.clear_selection')}
+                       ><X className="w-3 h-3 text-gray-400" aria-hidden="true" /></button>
                     </div>
                     {filteredBiomarkers.length === 0 ? (
                       <div className="p-8 text-center">
@@ -472,9 +487,10 @@ const CorrelativeAnalytics: React.FC = () => {
                 
                 <div className="flex flex-wrap items-center gap-4">
                   <div className="flex items-center gap-2 text-sm text-gray-500 font-medium bg-gray-50 dark:bg-dark-bg px-4 py-1.5 rounded-full border border-gray-100 dark:border-dark-border">
-                    <Calendar className="w-4 h-4 text-blue-500" />
-                    <span className="text-xs uppercase font-black tracking-widest text-gray-400 mr-2">{t('analytics.timeline')}</span>
+                    <Calendar className="w-4 h-4 text-blue-500" aria-hidden="true" />
+                    <label htmlFor="correlative-date-range" className="text-xs uppercase font-black tracking-widest text-gray-400 mr-2">{t('analytics.timeline')}</label>
                     <select 
+                      id="correlative-date-range"
                       value={dateRange}
                       onChange={(e) => setDateRange(e.target.value)}
                       className="bg-transparent border-none text-blue-600 font-black text-xs p-0 focus:ring-0 cursor-pointer uppercase tracking-widest"
@@ -492,18 +508,22 @@ const CorrelativeAnalytics: React.FC = () => {
 
               <div className="flex items-center gap-2">
                  <button 
+                  type="button"
                   onClick={() => window.print()}
                   className="p-3 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-dark-bg rounded-2xl transition-all border border-gray-100 dark:border-dark-border group"
                   title={t('analytics.print')}
+                  aria-label={t('analytics.print')}
                  >
-                    <Printer className="w-5 h-5" />
+                    <Printer className="w-5 h-5" aria-hidden="true" />
                  </button>
                  <button 
+                  type="button"
                   onClick={loadData}
                   className="p-3 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-dark-bg rounded-2xl transition-all border border-gray-100 dark:border-dark-border group"
                   title={t('analytics.reload')}
+                  aria-label={t('analytics.reload')}
                  >
-                    <RefreshCcw className="w-5 h-5 group-hover:rotate-180 transition-transform duration-500" />
+                    <RefreshCcw className="w-5 h-5 group-hover:rotate-180 transition-transform duration-500" aria-hidden="true" />
                  </button>
               </div>
             </div>

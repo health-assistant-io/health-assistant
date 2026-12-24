@@ -140,18 +140,24 @@ export const AllergySummary: React.FC<Props> = ({ patientId }) => {
                     {expandedId === allergy.id ? <ChevronUp className="w-4 h-4 ml-1 opacity-40 shrink-0 dark:text-dark-muted" /> : <ChevronDown className="w-4 h-4 ml-1 shrink-0 opacity-40 dark:text-dark-muted" />}
                   </div>
 
-                  <div className="absolute -top-2 -right-2 hidden group-hover:flex items-center space-x-1 z-20">
-                    <button 
+                  <div className="absolute -top-2 -right-2 hidden group-hover:flex group-focus-within:flex items-center space-x-1 z-20">
+                    <button
+                      type="button"
                       onClick={(e) => { e.stopPropagation(); setSelectedAllergy(allergy); setIsModalOpen(true); }}
-                      className="p-1.5 bg-white dark:bg-dark-surface shadow-lg border border-gray-100 dark:border-dark-border rounded-full text-blue-600 dark:text-blue-400 hover:text-blue-700"
+                      aria-label={t('common.edit')}
+                      title={t('common.edit')}
+                      className="p-1.5 bg-white dark:bg-dark-surface shadow-lg border border-gray-100 dark:border-dark-border rounded-full text-blue-600 dark:text-blue-400 hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
                     >
-                      <Edit2 className="w-3 h-3" />
+                      <Edit2 className="w-3 h-3" aria-hidden="true" />
                     </button>
-                    <button 
+                    <button
+                      type="button"
                       onClick={(e) => { e.stopPropagation(); handleDelete(allergy); }}
-                      className="p-1.5 bg-white dark:bg-dark-surface shadow-lg border border-gray-100 dark:border-dark-border rounded-full text-red-600 dark:text-red-400 hover:text-red-700"
+                      aria-label={t('common.delete')}
+                      title={t('common.delete')}
+                      className="p-1.5 bg-white dark:bg-dark-surface shadow-lg border border-gray-100 dark:border-dark-border rounded-full text-red-600 dark:text-red-400 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
                     >
-                      <Trash2 className="w-3 h-3" />
+                      <Trash2 className="w-3 h-3" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -214,19 +220,25 @@ export const AllergySummary: React.FC<Props> = ({ patientId }) => {
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest">{t('allergies.resolved_history')}</h3>
                   <div className="flex bg-gray-100 dark:bg-dark-bg p-0.5 rounded-lg">
-                    <button 
+                    <button
+                      type="button"
                       onClick={() => setResolvedViewMode('compact')}
                       className={`p-1.5 rounded-md transition-all ${resolvedViewMode === 'compact' ? 'bg-white dark:bg-dark-surface shadow-xs text-blue-600' : 'text-gray-400 dark:text-dark-muted'}`}
                       title={t('allergies.compact_view')}
+                      aria-label={t('allergies.compact_view')}
+                      aria-pressed={resolvedViewMode === 'compact'}
                     >
-                      <List className="w-3.5 h-3.5" />
+                      <List className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
-                    <button 
+                    <button
+                      type="button"
                       onClick={() => setResolvedViewMode('timeline')}
                       className={`p-1.5 rounded-md transition-all ${resolvedViewMode === 'timeline' ? 'bg-white dark:bg-dark-surface shadow-xs text-blue-600' : 'text-gray-400 dark:text-dark-muted'}`}
                       title={t('allergies.timeline_view')}
+                      aria-label={t('allergies.timeline_view')}
+                      aria-pressed={resolvedViewMode === 'timeline'}
                     >
-                      <Clock className="w-3.5 h-3.5" />
+                      <Clock className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 </div>

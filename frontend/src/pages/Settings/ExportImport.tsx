@@ -487,7 +487,7 @@ const ExportImport: React.FC = () => {
                     {!canUseSystemScope ? t('export_import.scope_system_locked') : ''}
                   </option>
                 </select>
-                <p className="mt-1 text-[11px] text-[var(--as-muted-fg)]">
+                <p className="mt-1 text-xs text-[var(--as-muted-fg)]">
                   {t('export_import.smart_scope')}{' '}
                   <code className="bg-gray-100 dark:bg-dark-border px-1 rounded-sm">
                     {scope === 'patient'
@@ -517,7 +517,7 @@ const ExportImport: React.FC = () => {
                   <option value="full_backup">{t(EXPORT_TYPE_LABEL_KEYS.full_backup)}</option>
                   <option value="catalog_only">{t(EXPORT_TYPE_LABEL_KEYS.catalog_only)}</option>
                 </select>
-                <p className="mt-1 text-[11px] text-[var(--as-muted-fg)]">
+                <p className="mt-1 text-xs text-[var(--as-muted-fg)]">
                   {exportType === 'fhir_only' && t('export_import.type_fhir_only_hint')}
                   {exportType === 'full_backup' && t('export_import.type_full_backup_hint')}
                   {exportType === 'catalog_only' && t('export_import.type_catalog_only_hint')}
@@ -572,7 +572,7 @@ const ExportImport: React.FC = () => {
                               ? `, ${p.name.given.join(' ')}`
                               : ''}
                             {p.mrn ? (
-                              <span className="ml-2 text-[11px] text-gray-400">
+                              <span className="ml-2 text-xs text-[var(--as-muted-fg)]">
                                 {t('export_import.mrn')} {p.mrn}
                               </span>
                             ) : null}
@@ -609,7 +609,7 @@ const ExportImport: React.FC = () => {
                   <span className="text-sm text-gray-900 dark:text-dark-text">
                     {t('export_import.include_telemetry')}{' '}
                     {scope === 'patient' && (
-                      <span className="text-[11px] text-amber-600">
+                      <span className="text-xs text-amber-600">
                         {t('export_import.telemetry_excluded_hint')}
                       </span>
                     )}
@@ -814,6 +814,10 @@ const ExportImport: React.FC = () => {
                   ? 'border-[var(--as-primary)] bg-[var(--as-primary-tint)]'
                   : 'border-gray-200 dark:border-dark-border'
               }`}
+              onDragEnter={(e) => {
+                e.preventDefault();
+                setDragActive(true);
+              }}
               onDragOver={(e) => {
                 e.preventDefault();
                 setDragActive(true);
@@ -836,7 +840,7 @@ const ExportImport: React.FC = () => {
                 <Upload className="w-8 h-8 text-gray-400 mx-auto mb-3" aria-hidden="true" />
               )}
               <p className="text-sm font-bold text-gray-700 dark:text-dark-text">{t('export_import.drop_hint')}</p>
-              <p className="text-[10px] text-[var(--as-muted-fg)] uppercase tracking-widest mt-1">
+              <p className="text-xs text-[var(--as-muted-fg)] uppercase tracking-widest mt-1">
                 {t('export_import.drop_formats')}
               </p>
             </div>

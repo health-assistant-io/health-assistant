@@ -1426,7 +1426,10 @@
     },
     "attachments": {
       "add": "Attach images",
-      "drop": "Drop images to attach"
+      "drop": "Drop images to attach",
+      "previous": "Previous image",
+      "next": "Next image",
+      "preview": "Preview attachment"
     },
     "voice": {
       "record": "Hold to talk • tap to toggle",
@@ -3023,7 +3026,8 @@
       "subscribed": "Subscribed",
       "not_subscribed": "Not subscribed",
       "error": "Error"
-    }
+    },
+    "select_item": "Select {{name}}"
   },
   "catalogs": {
     "scope_all": "All",

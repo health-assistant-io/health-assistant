@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { X, ExternalLink, User, Clock, Activity, FileText, Tag } from 'lucide-react';
@@ -25,6 +25,7 @@ export function NotificationDetailModal({ item, dateLocale, onClose, onMarkRead 
   const [actionResult, setActionResult] = useState<{ message: string; results?: any[] } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState<string | null>(null); // action.id while in flight
+  const titleId = useId();
 
   useModalA11y(true, onClose);
 
@@ -51,7 +52,7 @@ export function NotificationDetailModal({ item, dateLocale, onClose, onMarkRead 
   return (
     <div className="fixed inset-0 z-modal flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
       <div
-        role="dialog" aria-modal="true"
+        role="dialog" aria-modal="true" aria-labelledby={titleId}
         className="bg-white dark:bg-dark-surface rounded-2xl shadow-xl border border-gray-200 dark:border-dark-border w-full max-w-2xl max-h-[85vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
@@ -68,7 +69,7 @@ export function NotificationDetailModal({ item, dateLocale, onClose, onMarkRead 
                 <SeverityDot severity={n.severity} />
                 <span className="text-[10px] text-gray-400 uppercase">{n.severity}</span>
               </div>
-              <h3 className="text-base font-bold text-gray-900 dark:text-dark-text wrap-break-word">{n.title}</h3>
+              <h3 id={titleId} className="text-base font-bold text-gray-900 dark:text-dark-text wrap-break-word">{n.title}</h3>
               {n.created_at && (
                 <p className="text-xs text-gray-400 mt-1 flex items-center gap-1">
                   <Clock className="w-3 h-3" />
@@ -78,10 +79,13 @@ export function NotificationDetailModal({ item, dateLocale, onClose, onMarkRead 
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:bg-dark-border rounded-lg shrink-0"
+            aria-label={t('common.close')}
+            title={t('common.close')}
+            className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:bg-dark-border rounded-lg shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 

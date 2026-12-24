@@ -181,16 +181,7 @@ export function NotificationBell() {
                   return (
                     <div
                       key={item.recipient_id}
-                      onClick={() => openDetail(item)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          openDetail(item);
-                        }
-                      }}
-                      className={`px-4 py-3 hover:bg-gray-50 dark:hover:bg-dark-border dark:hover:bg-dark-border/50 transition-colors group relative cursor-pointer ${
+                      className={`px-4 py-3 hover:bg-gray-50 dark:hover:bg-dark-border dark:hover:bg-dark-border/50 transition-colors group relative ${
                         isUnread ? 'bg-blue-50/30 dark:bg-blue-900/5' : ''
                       }`}
                     >
@@ -203,41 +194,47 @@ export function NotificationBell() {
                           <CategoryIcon category={notif.category} />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-start justify-between">
-                            <p
-                              className={`text-sm font-semibold truncate flex items-center gap-1.5 ${
-                                isUnread ? 'text-gray-900 dark:text-dark-text' : 'text-gray-500 dark:text-dark-muted'
-                              }`}
-                            >
-                              <span className={`w-1.5 h-1.5 rounded-full ${SEVERITY_DOT[notif.severity]}`} />
-                              {notif.title}
-                            </p>
-                            <span className="text-[10px] text-gray-400 dark:text-dark-muted whitespace-nowrap ml-2">
-                              {notif.created_at
-                                ? formatDistanceToNow(new Date(notif.created_at), {
-                                    addSuffix: true,
-                                    locale: dateLocale,
-                                  })
-                                : ''}
-                            </span>
-                          </div>
-                          {notif.body && (
-                            <p
-                              className={`text-xs mt-0.5 line-clamp-2 ${
-                                isUnread ? 'text-gray-600 dark:text-dark-muted' : 'text-gray-400'
-                              }`}
-                            >
-                              {notif.body}
-                            </p>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => openDetail(item)}
+                            className="w-full text-left rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+                          >
+                            <div className="flex items-start justify-between">
+                              <p
+                                className={`text-sm font-semibold truncate flex items-center gap-1.5 ${
+                                  isUnread ? 'text-gray-900 dark:text-dark-text' : 'text-gray-500 dark:text-dark-muted'
+                                }`}
+                              >
+                                <span className={`w-1.5 h-1.5 rounded-full ${SEVERITY_DOT[notif.severity]}`} aria-hidden="true" />
+                                {notif.title}
+                              </p>
+                              <span className="text-[10px] text-gray-400 dark:text-dark-muted whitespace-nowrap ml-2">
+                                {notif.created_at
+                                  ? formatDistanceToNow(new Date(notif.created_at), {
+                                      addSuffix: true,
+                                      locale: dateLocale,
+                                    })
+                                  : ''}
+                              </span>
+                            </div>
+                            {notif.body && (
+                              <p
+                                className={`text-xs mt-0.5 line-clamp-2 ${
+                                  isUnread ? 'text-gray-600 dark:text-dark-muted' : 'text-gray-400'
+                                }`}
+                              >
+                                {notif.body}
+                              </p>
+                            )}
+                          </button>
 
                           {actions.length > 0 && (
                             <div className="flex flex-wrap gap-1.5 mt-2">
                               {actions.map((action) => (
                                 <button
                                   key={action.id}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
+                                  type="button"
+                                  onClick={() => {
                                     if (action.type === 'link' && action.url) {
                                       handleAction(notif, action.url);
                                     }
@@ -258,13 +255,10 @@ export function NotificationBell() {
                       {isUnread && (
                         <button
                           type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            markRead(item.recipient_id);
-                          }}
+                          onClick={() => markRead(item.recipient_id)}
                           title={t('common.mark_read')}
                           aria-label={t('common.mark_read')}
-                          className="absolute top-3 right-3 p-1 bg-white dark:bg-dark-bg rounded-md shadow-xs border border-gray-100 dark:border-dark-border text-blue-500 hover:text-blue-600 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity"
+                          className="absolute top-3 right-3 p-1 bg-white dark:bg-dark-bg rounded-md shadow-xs border border-gray-100 dark:border-dark-border text-blue-500 hover:text-blue-600 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
                         >
                           <Check className="w-3 h-3" aria-hidden="true" />
                         </button>

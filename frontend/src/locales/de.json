@@ -502,7 +502,10 @@
     },
     "attachments": {
       "add": "Bilder anhängen",
-      "drop": "Bilder zum Anhängen hier ablegen"
+      "drop": "Bilder zum Anhängen hier ablegen",
+      "previous": "Vorheriges Bild",
+      "next": "Nächstes Bild",
+      "preview": "Anhangsvorschau"
     },
     "voice": {
       "record": "Zum Sprechen halten · zum Umschalten tippen",
@@ -3300,7 +3303,8 @@
       "subscribed": "Abonniert",
       "not_subscribed": "Nicht abonniert",
       "error": "Fehler"
-    }
+    },
+    "select_item": "{{name}} auswählen"
   },
   "catalogs": {
     "scope_all": "Alle",

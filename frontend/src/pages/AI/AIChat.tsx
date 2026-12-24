@@ -13,6 +13,7 @@ import {
   MessageSquare,
   BarChart2,
   History,
+  Plus,
   Database,
   Minimize2,
   Wrench,
@@ -129,6 +130,15 @@ const AIChatPageContent: React.FC<AIChatPageContentProps> = ({
               aria-controls="ai-chat-history-sheet"
             >
               <History className="w-5 h-5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => interfaceRef.current?.startNewChat()}
+              className="lg:hidden p-2.5 text-gray-500 hover:text-indigo-600 dark:text-dark-muted dark:hover:text-dark-text rounded-xl hover:bg-indigo-50 dark:hover:bg-dark-surface transition-all"
+              title={t('ai_chat.tooltips.new_chat')}
+              aria-label={t('ai_chat.tooltips.new_chat')}
+            >
+              <Plus className="w-5 h-5" aria-hidden="true" />
             </button>
             <div className="relative" ref={moreRef}>
               <button

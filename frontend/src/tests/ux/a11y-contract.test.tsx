@@ -302,9 +302,19 @@ vi.mock('../../services/clinicalEventService', async (importOriginal) => {
   return {
     ...actual,
     getEventCategories: vi.fn(async () => []),
+    getPatientEvents: vi.fn(async () => fx.events),
     getEvent: vi.fn(async () => fx.eventDetail),
     updateEvent: vi.fn(async () => fx.eventDetail),
     deleteEvent: vi.fn(async () => undefined),
+  };
+});
+
+vi.mock('../../services/analyticsService', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../services/analyticsService')>();
+  return {
+    ...actual,
+    getBiomarkerTrends: vi.fn(async () => ({ biomarkers: {} })),
+    getCachedBiomarkerTrends: vi.fn(async () => null),
   };
 });
 
@@ -379,18 +389,15 @@ vi.mock('../../components/vaccinations/VaccinationModal', () => ({ VaccinationMo
 vi.mock('../../components/patients/AllergyModal', () => ({ AllergyModal: () => null }));
 vi.mock('../../components/events/ClinicalEventModal', () => ({ ClinicalEventModal: () => null }));
 vi.mock('../../components/shared/PatientContextBanner', () => ({ PatientContextBanner: () => null }));
-vi.mock('../../components/patients/AllergySummary', () => ({ AllergySummary: () => null }));
-vi.mock('../../components/patients/MedicationSummary', () => ({ MedicationSummary: () => null }));
-vi.mock('../../components/patients/BiomarkerSummary', () => ({ default: () => null }));
-vi.mock('../../components/patients/ExaminationSummary', () => ({ default: () => null }));
-vi.mock('../../components/patients/ClinicalEventSummary', () => ({ default: () => null }));
-vi.mock('../../components/patients/ScheduleSummary', () => ({ default: () => null }));
 vi.mock('../../components/patients/PatientFormWizard', () => ({ PatientFormWizard: () => null }));
 vi.mock('../../components/setup/SetupChecklistCard', () => ({ SetupChecklistCard: () => null }));
 vi.mock('../../components/patients/PatientAccessPanel', () => ({ PatientAccessPanel: () => null }));
 vi.mock('../../components/dashboard/shared/SearchableBiomarkerSelect', () => ({
   SearchableBiomarkerSelect: () => null,
 }));
+vi.mock('../../components/layout/SidebarFooter', () => ({ SidebarFooter: () => null }));
+vi.mock('../../components/ui/CreateMenu', () => ({ default: () => null }));
+vi.mock('../../components/ui/ImageViewer', () => ({ ImageViewer: () => null }));
 
 import { settingsService } from '../../services/settingsService';
 import { notificationService } from '../../services/notificationService';
@@ -403,12 +410,16 @@ import { useAIConfigStore } from '../../store/slices/aiConfigSlice';
 import { useNotificationStore } from '../../store/notificationStore';
 
 import Header from '../../components/layout/Header';
+import Sidebar from '../../components/layout/Sidebar';
+import { NotificationBell } from '../../components/layout/NotificationBell';
 import { SettingsPanel } from '../../components/settings/SettingsPanel';
 import { NotificationSettings } from '../../components/notifications/NotificationSettings';
 import { AdminNotificationCenter } from '../../components/notifications/AdminNotificationCenter';
 import { NotificationRules } from '../../components/notifications/NotificationRules';
 import ExportImport from '../../pages/Settings/ExportImport';
+import AppearanceSettings from '../../pages/Settings/AppearanceSettings';
 import { ToolsConfig } from '../../pages/Settings/ToolsConfig';
+import CorrelativeAnalytics from '../../pages/Analytics/CorrelativeAnalytics';
 import CatalogManagement from '../../pages/Admin/CatalogManagement';
 import { AnatomyExplorer } from '../../pages/Anatomy/AnatomyExplorer';
 import ExaminationUpload from '../../pages/Examinations/ExaminationUpload';
@@ -421,6 +432,9 @@ import ClinicalEventDetail from '../../pages/Events/ClinicalEventDetail';
 import AIChatPage from '../../pages/AI/AIChat';
 import { AIChatInterface } from '../../components/layout/AIChatInterface';
 import TaskManager from '../../pages/TaskManager';
+import { ChatAttachmentPicker, ChatAttachmentPreviewRail } from '../../components/ai/ChatAttachmentPicker';
+import { ChatAttachmentStatus } from '../../types/ai';
+import { listChatSessions, getChatSessionMessages } from '../../services/aiAssistanceService';
 import DoctorDetail from '../../pages/Doctors/DoctorDetail';
 import OrganizationDetail from '../../pages/Organizations/OrganizationDetail';
 import PatientDetail from '../../pages/Patients/PatientDetail';
@@ -541,6 +555,8 @@ beforeEach(async () => {
   ];
   fx.adminFeed = [];
   fx.deliveryDetail = null;
+  vi.mocked(listChatSessions).mockResolvedValue([]);
+  vi.mocked(getChatSessionMessages).mockResolvedValue([]);
   fx.preferences = [
     {
       kind_id: 'source:SYSTEM',
@@ -695,6 +711,79 @@ describe('W1 accessible names, labels and switch semantics', () => {
     expect(
       screen.getByRole('button', { name: en.nav.close_sidebar }),
     ).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('Header/mobile menu open: app-sidebar-nav target and close button exist and pass axe', async () => {
+    useUIStore.setState({ sidebarOpen: true } as any);
+    const { container } = renderWithProviders(
+      <>
+        <Header />
+        <Sidebar />
+      </>,
+    );
+
+    const header = container.querySelector('header') as HTMLElement;
+    const menuButton = within(header).getByRole('button', {
+      name: en.nav.close_sidebar,
+    });
+    expect(menuButton).toHaveAttribute('aria-expanded', 'true');
+    expect(menuButton).toHaveAttribute('aria-controls', 'app-sidebar-nav');
+
+    const navTarget = document.getElementById('app-sidebar-nav');
+    expect(navTarget).not.toBeNull();
+    expect(navTarget?.querySelector('nav')).not.toBeNull();
+    expect(
+      within(navTarget as HTMLElement).getByRole('button', {
+        name: en.nav.close_sidebar,
+      }),
+    ).toBeInTheDocument();
+    await expectNoAxeViolations();
+  });
+
+  it('NotificationBell open panel: bell state, dialog name and axe over populated inbox', async () => {
+    const user = userEvent.setup();
+    const item = {
+      recipient_id: 'r1',
+      status: 'unread',
+      notification: {
+        id: 'n1',
+        title: 'Appointment reminder',
+        body: 'Tomorrow at 10:00',
+        category: 'reminder',
+        severity: 'info',
+        source: 'SYSTEM',
+        type: 'REMINDER',
+        created_at: '2026-01-01T00:00:00Z',
+        payload: {
+          actions: [{ id: 'a1', label: 'Open appointment', type: 'link', url: '/calendar' }],
+        },
+      },
+    };
+    useNotificationStore.setState({
+      inbox: [item],
+      unreadCount: 1,
+      connected: true,
+      fetchInbox: vi.fn(async () => undefined),
+      markRead: vi.fn(async () => undefined),
+      markAllRead: vi.fn(async () => undefined),
+    } as any);
+    renderWithProviders(<NotificationBell />);
+
+    const bell = screen.getByRole('button', { name: en.common.notifications });
+    expect(bell).toHaveAttribute('aria-expanded', 'false');
+    expect(bell).toHaveAttribute('aria-controls', 'notification-bell-panel');
+    await user.click(bell);
+    expect(bell).toHaveAttribute('aria-expanded', 'true');
+    const panel = screen.getByRole('dialog', { name: en.common.notifications });
+    expect(panel).toHaveAttribute('id', 'notification-bell-panel');
+    expect(within(panel).getByText('Appointment reminder')).toBeInTheDocument();
+    await expectNoAxeViolations();
+
+    await user.click(within(panel).getByText('Appointment reminder'));
+    expect(
+      await screen.findByRole('dialog', { name: 'Appointment reminder' }),
+    ).toBeInTheDocument();
+    await expectNoAxeViolations();
   });
 
   it('SettingsPanel tenant: controls are associated with translated row labels and handlers fire once', async () => {
@@ -895,6 +984,9 @@ describe('W1 accessible names, labels and switch semantics', () => {
     expect(
       screen.getByRole('combobox', { name: en.export_import.format }),
     ).toBeInTheDocument();
+    const typeHint = screen.getByText(en.export_import.type_fhir_only_hint);
+    expect(typeHint.className).toContain('text-xs');
+    expect(typeHint.className).toContain('text-[var(--as-muted-fg)]');
     await expectNoAxeViolations();
 
     await user.click(screen.getByRole('tab', { name: en.export_import.tab_import }));
@@ -904,6 +996,21 @@ describe('W1 accessible names, labels and switch semantics', () => {
     expect(
       screen.getByRole('checkbox', { name: new RegExp(en.export_import.auto_map) }),
     ).toBeInTheDocument();
+
+    const dropzone = fileInput.parentElement as HTMLElement;
+    expect(dropzone.className).toContain('focus-within:ring-2');
+    expect(dropzone.className).toContain('border-gray-200');
+    fileInput.focus();
+    expect(fileInput).toHaveFocus();
+    fireEvent.dragEnter(dropzone);
+    expect(dropzone.className).toContain('border-[var(--as-primary)]');
+    fireEvent.dragLeave(dropzone);
+    expect(dropzone.className).toContain('border-gray-200');
+
+    const dropFormats = screen.getByText(en.export_import.drop_formats);
+    expect(dropFormats.className).toContain('text-xs');
+    expect(dropFormats.className).toContain('text-[var(--as-muted-fg)]');
+
     await expectNoAxeViolations();
     unmount();
 
@@ -990,6 +1097,18 @@ describe('W1 accessible names, labels and switch semantics', () => {
     const fileInput = screen.getByLabelText(en.catalogs.drop_file);
     expect(fileInput).toHaveAttribute('type', 'file');
     expect(fileInput).toHaveAttribute('accept', '.json');
+    const dropzone = fileInput.parentElement as HTMLElement;
+    expect(dropzone.className).toContain('focus-within:ring-2');
+    expect(dropzone.className).toContain('border-gray-200');
+    fileInput.focus();
+    expect(fileInput).toHaveFocus();
+    fireEvent.dragEnter(dropzone);
+    expect(dropzone.className).toContain('border-[var(--as-primary)]');
+    fireEvent.dragLeave(dropzone);
+    expect(dropzone.className).toContain('border-gray-200');
+    const jsonOnly = screen.getByText(en.catalogs.json_only);
+    expect(jsonOnly.className).toContain('text-xs');
+    expect(jsonOnly.className).toContain('text-[var(--as-muted-fg)]');
     await expectNoAxeViolations();
 
     const file = new File(['{}'], 'catalog.json', { type: 'application/json' });
@@ -1003,6 +1122,33 @@ describe('W1 accessible names, labels and switch semantics', () => {
         expect.stringContaining('https://'),
       ),
     );
+  });
+
+  it('AppearanceSettings: user settings controls are labelled and pass axe', async () => {
+    renderWithProviders(<AppearanceSettings />);
+
+    expect(
+      await screen.findByRole('switch', { name: en.settings.show_reference_ranges }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('spinbutton', { name: en.settings.biomarker_precision }),
+    ).toBeInTheDocument();
+    await expectNoAxeViolations();
+  });
+
+  it('CorrelativeAnalytics: date range select and print/reload controls are labelled', async () => {
+    renderWithProviders(<CorrelativeAnalytics />);
+
+    expect(
+      await screen.findByRole('combobox', { name: en.analytics.timeline }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: en.analytics.print }),
+    ).toHaveAttribute('aria-label', en.analytics.print);
+    expect(
+      screen.getByRole('button', { name: en.analytics.reload }),
+    ).toHaveAttribute('aria-label', en.analytics.reload);
+    await expectNoAxeViolations();
   });
 
   it('AnatomyExplorer: figure select is labelled and category filters expose pressed state', async () => {
@@ -1097,51 +1243,56 @@ describe('W1 accessible names, labels and switch semantics', () => {
     fx.events = [];
 
     const med = renderWithProviders(<MedicationList />);
-    expect(
-      await screen.findByRole('button', { name: en.medications.open_catalog }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: en.medications.add_drug }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: en.common.grid_view }),
-    ).toHaveAttribute('aria-pressed', 'true');
-    expect(
-      screen.getByRole('button', { name: en.common.actions }),
-    ).toBeInTheDocument();
+    const medCatalog = await screen.findByRole('button', { name: en.medications.open_catalog });
+    const medAdd = screen.getByRole('button', { name: en.medications.add_drug });
+    const medGrid = screen.getByRole('button', { name: en.common.grid_view });
+    expect(medCatalog.closest('[data-sticky-toolbar="true"]')?.className).toContain('flex-wrap');
+    expect(medCatalog.className).toContain('shrink-0');
+    expect(medCatalog.className).toContain('whitespace-nowrap');
+    expect(medAdd.className).toContain('shrink-0');
+    expect(medAdd.className).toContain('whitespace-nowrap');
+    expect(medGrid).toHaveAttribute('aria-pressed', 'true');
+    expect(medGrid.closest('.flex-wrap')).not.toBeNull();
+    expect(medGrid.parentElement?.className).toContain('shrink-0');
+    expect(screen.getByRole('button', { name: en.common.actions })).toBeInTheDocument();
     await expectNoAxeViolations();
     med.unmount();
 
     const vac = renderWithProviders(<VaccinationList />);
-    expect(
-      await screen.findByRole('button', { name: en.vaccinations.open_catalog }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: en.vaccinations.add_vaccine }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: en.common.list_view }),
-    ).toHaveAttribute('aria-pressed', 'false');
+    const vacCatalog = await screen.findByRole('button', { name: en.vaccinations.open_catalog });
+    const vacAdd = screen.getByRole('button', { name: en.vaccinations.add_vaccine });
+    const vacList = screen.getByRole('button', { name: en.common.list_view });
+    expect(vacCatalog.closest('[data-sticky-toolbar="true"]')?.className).toContain('flex-wrap');
+    expect(vacCatalog.className).toContain('shrink-0');
+    expect(vacCatalog.className).toContain('whitespace-nowrap');
+    expect(vacAdd.className).toContain('shrink-0');
+    expect(vacAdd.className).toContain('whitespace-nowrap');
+    expect(vacList).toHaveAttribute('aria-pressed', 'false');
+    expect(vacList.closest('.flex-wrap')).not.toBeNull();
     await expectNoAxeViolations();
     vac.unmount();
 
     const allergy = renderWithProviders(<AllergyList />);
-    expect(
-      await screen.findByRole('button', { name: en.allergies.open_catalog }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: en.allergies.add_allergy }),
-    ).toBeInTheDocument();
+    const allergyCatalog = await screen.findByRole('button', { name: en.allergies.open_catalog });
+    const allergyAdd = screen.getByRole('button', { name: en.allergies.add_allergy });
+    const allergyGrid = screen.getByRole('button', { name: en.common.grid_view });
+    expect(allergyCatalog.closest('[data-sticky-toolbar="true"]')?.className).toContain('flex-wrap');
+    expect(allergyCatalog.className).toContain('shrink-0');
+    expect(allergyCatalog.className).toContain('whitespace-nowrap');
+    expect(allergyAdd.className).toContain('shrink-0');
+    expect(allergyAdd.className).toContain('whitespace-nowrap');
+    expect(allergyGrid.closest('.flex-wrap')).not.toBeNull();
     await expectNoAxeViolations();
     allergy.unmount();
 
     const events = renderWithProviders(<ClinicalEventList />);
-    expect(
-      await screen.findByRole('button', { name: en.events.record_new_event }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: en.common.grid_view }),
-    ).toHaveAttribute('aria-pressed', 'false');
+    const eventCreate = await screen.findByRole('button', { name: en.events.record_new_event });
+    const eventGrid = screen.getByRole('button', { name: en.common.grid_view });
+    expect(eventCreate.closest('[data-sticky-toolbar="true"]')?.className).toContain('flex-wrap');
+    expect(eventCreate.className).toContain('shrink-0');
+    expect(eventCreate.className).toContain('whitespace-nowrap');
+    expect(eventGrid).toHaveAttribute('aria-pressed', 'false');
+    expect(eventGrid.closest('.flex-wrap')).not.toBeNull();
     await expectNoAxeViolations();
     events.unmount();
 
@@ -1196,9 +1347,14 @@ describe('W1 accessible names, labels and switch semantics', () => {
       name: en.ai_chat.tooltips.history,
     });
     expect(historyButton).toHaveAttribute('aria-expanded', 'false');
-    expect(
-      screen.getAllByRole('button', { name: en.ai_chat.tooltips.new_chat }),
-    ).toHaveLength(1);
+    const newChatButtons = screen.getAllByRole('button', {
+      name: en.ai_chat.tooltips.new_chat,
+    });
+    const toolbarNewChat = newChatButtons.find((button) => button.closest('aside') === null);
+    expect(toolbarNewChat).toBeDefined();
+    expect(toolbarNewChat?.className).toContain('lg:hidden');
+    expect(newChatButtons.filter((button) => button.closest('aside') === null)).toHaveLength(1);
+    expect(vi.mocked(listChatSessions).mock.calls.every(([pid]) => pid === 'patient-1' || pid === undefined)).toBe(true);
     await expectNoAxeViolations();
 
     const moreButton = screen.getByRole('button', { name: en.ai_chat.more });
@@ -1227,7 +1383,52 @@ describe('W1 accessible names, labels and switch semantics', () => {
     expect(
       within(sheet).getByRole('button', { name: en.common.close }),
     ).toBeInTheDocument();
+    expect(vi.mocked(listChatSessions).mock.calls.every(([pid]) => pid === 'patient-1' || pid === undefined)).toBe(true);
     await expectNoAxeViolations();
+  });
+
+  it('AIChat page phone New Chat starts fresh without reopening the old session (scoping unchanged)', async () => {
+    vi.mocked(listChatSessions).mockResolvedValue([
+      { id: 's1', title: 'Old consultation', updated_at: '2026-01-01T00:00:00Z' } as any,
+    ]);
+    vi.mocked(getChatSessionMessages).mockResolvedValue([
+      {
+        id: 'm1',
+        role: 'assistant',
+        content: { text: 'old session content' },
+        created_at: '2026-01-01T00:00:00Z',
+      } as any,
+    ]);
+    const user = userEvent.setup();
+    renderWithProviders(
+      <Routes>
+        <Route path="/ai-assistant" element={<AIChatPage />} />
+        <Route path="/ai-assistant/:sessionId" element={<AIChatPage />} />
+      </Routes>,
+      '/ai-assistant/s1',
+    );
+
+    expect(await screen.findByText('old session content')).toBeInTheDocument();
+    expect(vi.mocked(getChatSessionMessages)).toHaveBeenCalledWith('s1');
+    expect(vi.mocked(listChatSessions)).toHaveBeenCalledWith('patient-1');
+
+    const newChatButtons = screen.getAllByRole('button', {
+      name: en.ai_chat.tooltips.new_chat,
+    });
+    const toolbarNewChat = newChatButtons.find((button) => button.closest('aside') === null);
+    expect(toolbarNewChat).toBeDefined();
+    expect(toolbarNewChat?.className).toContain('lg:hidden');
+    await user.click(toolbarNewChat!);
+
+    await waitFor(() =>
+      expect(screen.queryByText('old session content')).not.toBeInTheDocument(),
+    );
+    expect(
+      vi.mocked(getChatSessionMessages).mock.calls.filter(([id]) => id === 's1'),
+    ).toHaveLength(1);
+    expect(
+      vi.mocked(listChatSessions).mock.calls.every(([pid]) => pid === 'patient-1'),
+    ).toBe(true);
   });
 
   it('TaskManager: status filter, search and log buttons are named', async () => {
@@ -1289,6 +1490,35 @@ describe('W1 accessible names, labels and switch semantics', () => {
     });
     org.unmount();
 
+    fx.allergies = [
+      {
+        id: 'a1',
+        clinical_status: 'ACTIVE',
+        criticality: 'HIGH',
+        code: { text: 'Penicillin' },
+        category: 'MEDICATION',
+        reactions: [],
+      },
+      {
+        id: 'a2',
+        clinical_status: 'RESOLVED',
+        criticality: 'LOW',
+        code: { text: 'Pollen' },
+        category: 'ENVIRONMENT',
+        reactions: [],
+        resolved_date: '2025-01-01',
+      },
+    ];
+    fx.medications = [
+      {
+        id: 'm1',
+        status: 'active',
+        code: { text: 'Aspirin' },
+        dosage: '100 mg',
+        frequency: { type: 'daily', frequency: 1 },
+        start_date: '2026-01-01',
+      },
+    ];
     const { getPatient } = await import('../../services/patientService');
     vi.mocked(getPatient).mockResolvedValue(fx.patients[0] as any);
     renderWithProviders(
@@ -1300,6 +1530,49 @@ describe('W1 accessible names, labels and switch semantics', () => {
     expect(
       await screen.findByRole('button', { name: en.patients.delete_patient }),
     ).toBeInTheDocument();
+    // Real summaries are rendered (not mocked): their audited controls exist and are named.
+    expect((await screen.findAllByText('Penicillin')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Aspirin')).length).toBeGreaterThan(0);
+    const compactButtons = screen.getAllByRole('button', {
+      name: en.allergies.compact_view,
+    });
+    expect(compactButtons.length).toBeGreaterThanOrEqual(2);
+    expect(
+      compactButtons.every(
+        (button) =>
+          button.getAttribute('aria-label') === en.allergies.compact_view &&
+          button.hasAttribute('aria-pressed'),
+      ),
+    ).toBe(true);
+    const timelineButtons = screen.getAllByRole('button', {
+      name: en.allergies.timeline_view,
+    });
+    expect(timelineButtons.length).toBeGreaterThanOrEqual(2);
+    expect(
+      timelineButtons.every(
+        (button) =>
+          button.getAttribute('aria-label') === en.allergies.timeline_view &&
+          button.hasAttribute('aria-pressed'),
+      ),
+    ).toBe(true);
+    const calendarButton = screen.getByRole('button', {
+      name: en.dashboard.cards.unified_schedule,
+    });
+    expect(calendarButton).toHaveAttribute(
+      'aria-label',
+      en.dashboard.cards.unified_schedule,
+    );
+    expect(calendarButton).toHaveAttribute('aria-pressed', 'false');
+    const editButtons = screen.getAllByRole('button', { name: en.common.edit });
+    expect(editButtons.length).toBeGreaterThanOrEqual(1);
+    expect(
+      editButtons.every((button) => button.getAttribute('aria-label') === en.common.edit),
+    ).toBe(true);
+    const deleteButtons = screen.getAllByRole('button', { name: en.common.delete });
+    expect(deleteButtons.length).toBeGreaterThanOrEqual(1);
+    expect(
+      deleteButtons.every((button) => button.getAttribute('aria-label') === en.common.delete),
+    ).toBe(true);
     await expectNoAxeViolations(document.body, {
       rules: { 'heading-order': { enabled: false } },
     });
@@ -1346,6 +1619,59 @@ describe('W1 accessible names, labels and switch semantics', () => {
     expect(
       screen.getByRole('button', { name: en.dashboard.toggle_sparkline }),
     ).toHaveAttribute('aria-pressed', 'false');
+    await expectNoAxeViolations();
+  });
+
+  it('ChatAttachmentPicker and preview rail: i18n names and keyboard-operable media', async () => {
+    const attachment = (id: string, name: string) => ({
+      id,
+      name,
+      size: 100,
+      mimeType: 'image/png',
+      status: ChatAttachmentStatus.Ready,
+      dataUrl: 'data:image/png;base64,AAAA',
+    });
+    const onRemove = vi.fn();
+    const user = userEvent.setup();
+    const picker = renderWithProviders(
+      <ChatAttachmentPicker attachments={[]} onChange={vi.fn()} />,
+    );
+    const pickerInput = picker.container.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+    expect(pickerInput).toHaveAttribute('type', 'file');
+    expect(pickerInput).toHaveAttribute('aria-label', en.ai_chat.attachments.add);
+    expect(
+      screen.getByRole('button', { name: en.ai_chat.attachments.add }),
+    ).toBeInTheDocument();
+    await expectNoAxeViolations();
+    picker.unmount();
+
+    renderWithProviders(
+      <ChatAttachmentPreviewRail
+        attachments={[attachment('a1', 'scan.png'), attachment('a2', 'xray.png')]}
+        onRemove={onRemove}
+      />,
+    );
+    expect(
+      screen.getAllByRole('button', { name: en.ai_chat.attachments.preview }),
+    ).toHaveLength(2);
+    const removeFirst = screen.getByRole('button', {
+      name: en.common.remove_named.replace('{{name}}', 'scan.png'),
+    });
+    await expectNoAxeViolations();
+    await user.click(removeFirst);
+    expect(onRemove).toHaveBeenCalledWith('a1');
+
+    await user.click(
+      screen.getAllByRole('button', { name: en.ai_chat.attachments.preview })[0],
+    );
+    expect(
+      screen.getByRole('button', { name: en.ai_chat.attachments.previous }),
+    ).toHaveAttribute('aria-label', en.ai_chat.attachments.previous);
+    expect(
+      screen.getByRole('button', { name: en.ai_chat.attachments.next }),
+    ).toHaveAttribute('aria-label', en.ai_chat.attachments.next);
     await expectNoAxeViolations();
   });
 
@@ -1447,6 +1773,10 @@ const SELECT_SCANNED_FILES = [
   'components/medications/MedicationCard.tsx',
   'components/vaccinations/VaccinationCard.tsx',
   'components/allergies/AllergyCard.tsx',
+  'pages/Admin/UserManagement.tsx',
+  'pages/Admin/TenantDetail.tsx',
+  'pages/Admin/AtlasManager.tsx',
+  'pages/Analytics/CorrelativeAnalytics.tsx',
 ];
 
 function openingTag(source: string, start: number): { tag: string; end: number } {
@@ -1520,7 +1850,7 @@ describe('W1 raw-select inventory', () => {
         offenders.push(`${relative}:${line}`);
       }
     }
-    expect(selectCount).toBeGreaterThanOrEqual(13);
+    expect(selectCount).toBeGreaterThanOrEqual(20);
     expect(offenders).toEqual([]);
   });
 

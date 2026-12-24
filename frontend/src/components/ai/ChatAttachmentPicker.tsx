@@ -172,55 +172,67 @@ export const ChatAttachmentPreviewRail: React.FC<PreviewRailProps> = ({
 const NavArrow: React.FC<{ side: 'left' | 'right'; onClick: () => void }> = ({
   side,
   onClick,
-}) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className={`fixed top-1/2 -translate-y-1/2 z-1001 p-3 rounded-full bg-white/10 hover:bg-white/25 text-white backdrop-blur-xs transition-all active:scale-90 ${
-      side === 'left' ? 'left-4' : 'right-4'
-    }`}
-    title={side === 'left' ? 'Previous image' : 'Next image'}
-  >
-    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d={side === 'left' ? 'M15 19l-7-7 7-7' : 'M9 5l7 7-7 7'}
-      />
-    </svg>
-  </button>
-);
+}) => {
+  const { t } = useTranslation();
+  const label = side === 'left' ? t('ai_chat.attachments.previous') : t('ai_chat.attachments.next');
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className={`fixed top-1/2 -translate-y-1/2 z-1001 p-3 rounded-full bg-white/10 hover:bg-white/25 text-white backdrop-blur-xs transition-all active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)] ${
+        side === 'left' ? 'left-4' : 'right-4'
+      }`}
+    >
+      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d={side === 'left' ? 'M15 19l-7-7 7-7' : 'M9 5l7 7-7 7'}
+        />
+      </svg>
+    </button>
+  );
+};
 
 const AttachmentThumb: React.FC<{
   attachment: PendingChatAttachment;
   onRemove: (id: string) => void;
   onOpen?: () => void;
 }> = ({ attachment, onRemove, onOpen }) => {
+  const { t } = useTranslation();
   const isEncoding = attachment.status === ChatAttachmentStatus.Encoding;
   const ready = !!attachment.dataUrl && !isEncoding;
-  return (
-    <div
-      className={`group relative w-16 h-16 rounded-xl overflow-hidden border border-gray-200 dark:border-dark-border bg-gray-100 dark:bg-dark-bg shadow-xs ${
-        ready ? 'cursor-pointer' : ''
-      }`}
-      onClick={ready ? onOpen : undefined}
-      role={ready ? 'button' : undefined}
-    >
-      {attachment.dataUrl && !isEncoding ? (
-        <img
-          src={attachment.dataUrl}
-          alt={attachment.name}
-          className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-110"
-        />
+  const media = attachment.dataUrl && !isEncoding ? (
+    <img
+      src={attachment.dataUrl}
+      alt={attachment.name}
+      className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-110"
+    />
+  ) : (
+    <div className="w-full h-full flex items-center justify-center text-gray-400 dark:text-dark-muted">
+      {isEncoding ? (
+        <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
       ) : (
-        <div className="w-full h-full flex items-center justify-center text-gray-400 dark:text-dark-muted">
-          {isEncoding ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            <ImageIcon className="w-5 h-5" />
-          )}
-        </div>
+        <ImageIcon className="w-5 h-5" aria-hidden="true" />
+      )}
+    </div>
+  );
+  return (
+    <div className="group relative w-16 h-16 rounded-xl overflow-hidden border border-gray-200 dark:border-dark-border bg-gray-100 dark:bg-dark-bg shadow-xs">
+      {ready ? (
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={t('ai_chat.attachments.preview')}
+          className="w-full h-full block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+        >
+          {media}
+        </button>
+      ) : (
+        <div className="w-full h-full">{media}</div>
       )}
       <button
         type="button"
@@ -228,10 +240,11 @@ const AttachmentThumb: React.FC<{
           e.stopPropagation();
           onRemove(attachment.id);
         }}
-        className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-500"
-        title="Remove"
+        aria-label={t('common.remove_named', { name: attachment.name })}
+        title={t('common.remove_named', { name: attachment.name })}
+        className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-red-500 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--as-focus-ring)]"
       >
-        <X className="w-2.5 h-2.5" />
+        <X className="w-2.5 h-2.5" aria-hidden="true" />
       </button>
     </div>
   );

@@ -551,7 +551,10 @@
     },
     "attachments": {
       "add": "Joindre des images",
-      "drop": "Déposez des images pour les joindre"
+      "drop": "Déposez des images pour les joindre",
+      "previous": "Image précédente",
+      "next": "Image suivante",
+      "preview": "Aperçu de la pièce jointe"
     },
     "voice": {
       "record": "Maintenez pour parler • touchez pour activer ou désactiver",
@@ -3312,7 +3315,8 @@
       "subscribed": "Abonné",
       "not_subscribed": "Non abonné",
       "error": "Erreur"
-    }
+    },
+    "select_item": "Sélectionner {{name}}"
   },
   "catalogs": {
     "scope_all": "Tout",

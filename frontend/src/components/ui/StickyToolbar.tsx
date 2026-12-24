@@ -105,13 +105,13 @@ export const StickyToolbar: React.FC<StickyToolbarProps> = ({
     >
       <div className="flex flex-wrap items-center gap-3 sm:gap-6 flex-1 min-w-0">
         {details && (
-          <div className="flex items-center">
+          <div className="flex items-center min-w-0">
             {details}
           </div>
         )}
 
         {center && (
-          <div className="flex-1 flex justify-center">
+          <div className="flex-1 flex justify-center min-w-0">
             {center}
           </div>
         )}
@@ -120,7 +120,7 @@ export const StickyToolbar: React.FC<StickyToolbarProps> = ({
       </div>
 
       {actions && (
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3 ml-auto">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 ml-auto min-w-0 max-w-full">
           {actions}
         </div>
       )}
