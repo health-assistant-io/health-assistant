@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useCallback, useState, useRef, useEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { Database, Info, ExternalLink, Loader2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -27,9 +27,13 @@ export const CitationButton: React.FC<CitationButtonProps> = ({ reference, toolC
    *  `handleOpenOriginal` routes to the right page. null until fetched. */
   const [citationKind, setCitationKind] = useState<'instance' | 'catalog' | null>(null);
   const [popupPosition, setPopupPosition] = useState<{ top: number, left: number, placement: 'top' | 'bottom' }>({ top: 0, left: 0, placement: 'top' });
-  const buttonRef = useRef<HTMLSpanElement>(null);
+  const [focusRequest, setFocusRequest] = useState(0);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingFocusRef = useRef(false);
+  const suppressFocusOpenRef = useRef(false);
+  const popupId = `citation-popup-${useId()}`;
   const navigate = useNavigate();
 
   const isUUIDReference = reference.includes('=');
@@ -47,22 +51,119 @@ export const CitationButton: React.FC<CitationButtonProps> = ({ reference, toolC
   const isTruncated = uuid?.endsWith('...');
   const searchUuid = isTruncated ? uuid?.replace('...', '') : uuid;
 
-  const handleMouseEnter = () => {
+  const clearCloseTimeout = useCallback(() => {
     if (closeTimeoutRef.current) {
       clearTimeout(closeTimeoutRef.current);
       closeTimeoutRef.current = null;
     }
+  }, []);
+
+  const focusTrigger = useCallback(() => {
+    suppressFocusOpenRef.current = true;
+    buttonRef.current?.focus();
+    suppressFocusOpenRef.current = false;
+  }, []);
+
+  const restoreFocusToTrigger = useCallback(() => {
+    focusTrigger();
+    window.setTimeout(focusTrigger, 0);
+  }, [focusTrigger]);
+
+  const closePopup = useCallback(
+    (restoreFocus: boolean) => {
+      clearCloseTimeout();
+      setShowPopup(false);
+      if (restoreFocus) {
+        restoreFocusToTrigger();
+      }
+    },
+    [clearCloseTimeout, restoreFocusToTrigger],
+  );
+
+  const handleMouseEnter = () => {
+    clearCloseTimeout();
     setShowPopup(true);
     fetchData();
+  };
+
+  const handleFocus = () => {
+    if (suppressFocusOpenRef.current) {
+      suppressFocusOpenRef.current = false;
+      return;
+    }
+    clearCloseTimeout();
+    setShowPopup(true);
   };
 
   const handleMouseLeave = () => {
     // Add a small delay before closing to allow moving between button and popup
     // and provide a "perimeter" buffer effect
     closeTimeoutRef.current = setTimeout(() => {
+      const active = document.activeElement;
+      if (
+        popupRef.current?.contains(active) ||
+        buttonRef.current === active
+      ) {
+        return;
+      }
       setShowPopup(false);
     }, 300);
   };
+
+  const handleExplicitOpen = () => {
+    clearCloseTimeout();
+    setShowPopup(true);
+    pendingFocusRef.current = true;
+    setFocusRequest((count) => count + 1);
+    fetchData();
+  };
+
+  const handlePopupMouseEnter = () => {
+    clearCloseTimeout();
+  };
+
+  useEffect(() => {
+    return () => {
+      clearCloseTimeout();
+    };
+  }, [clearCloseTimeout]);
+
+  useEffect(() => {
+    if (!showPopup) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closePopup(true);
+      }
+    };
+    const onMouseDown = (event: MouseEvent) => {
+      const target = event.target as Node | null;
+      if (
+        target &&
+        (popupRef.current?.contains(target) || buttonRef.current?.contains(target))
+      ) {
+        return;
+      }
+      closePopup(true);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onMouseDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onMouseDown);
+    };
+  }, [showPopup, closePopup]);
+
+  useEffect(() => {
+    if (!showPopup || !pendingFocusRef.current) return;
+    const popup = popupRef.current;
+    if (!popup) return;
+    pendingFocusRef.current = false;
+    const focusable = popup.querySelector<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    );
+    (focusable ?? popup).focus();
+  }, [showPopup, focusRequest, loading, fetchedData]);
 
   // Find the tool call for the fallback OR to resolve truncated UUIDs
   const toolCall = [...toolCalls].reverse().find(tc => {
@@ -342,19 +443,30 @@ export const CitationButton: React.FC<CitationButtonProps> = ({ reference, toolC
   const arrowOffset = Math.min(Math.max(popupPosition.left - calculatedLeft, -halfWidth + 24), halfWidth - 24);
 
   return (
-    <span ref={buttonRef} className="relative inline-block mx-0.5 align-middle">
-      <span
+    <span className="relative inline-block mx-0.5 align-middle">
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={showPopup}
+        aria-controls={popupId}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
-        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-800 text-[10px] font-black uppercase tracking-widest hover:bg-indigo-100 dark:hover:bg-indigo-800/50 transition-colors shadow-xs cursor-help"
+        onFocus={handleFocus}
+        onClick={handleExplicitOpen}
+        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-800 text-[10px] font-black uppercase tracking-widest hover:bg-indigo-100 dark:hover:bg-indigo-800/50 transition-colors shadow-xs cursor-help focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
       >
-        <Database className="w-2.5 h-2.5" />
+        <Database className="w-2.5 h-2.5" aria-hidden="true" />
         {displayName}
-      </span>
+      </button>
 
       {showPopup && createPortal(
         <div 
           ref={popupRef}
+          id={popupId}
+          role="dialog"
+          aria-label={t('a11y.citation_preview')}
+          tabIndex={-1}
           className={`fixed z-modal w-[calc(100vw-24px)] sm:w-80 bg-white dark:bg-dark-surface rounded-2xl shadow-2xl border border-gray-100 dark:border-dark-border p-3 sm:p-4 animate-in fade-in zoom-in-95 duration-200 before:absolute before:-inset-4 before:z-[-1] before:content-['']`}
           style={{
             top: popupPosition.placement === 'top' ? 'auto' : `${popupPosition.top}px`,
@@ -362,7 +474,7 @@ export const CitationButton: React.FC<CitationButtonProps> = ({ reference, toolC
             left: `${calculatedLeft}px`,
             transform: 'translateX(-50%)'
           }}
-          onMouseEnter={handleMouseEnter}
+          onMouseEnter={handlePopupMouseEnter}
           onMouseLeave={handleMouseLeave}
         >
           {/* Arrow */}
@@ -398,12 +510,17 @@ export const CitationButton: React.FC<CitationButtonProps> = ({ reference, toolC
                }}
                className="flex items-center gap-1 px-1.5 sm:px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[8px] sm:text-[9px] font-black uppercase tracking-widest transition-all shadow-md active:scale-95 whitespace-nowrap"
              >
-                <ExternalLink className="w-2.5 sm:w-3 h-2.5 sm:h-3" />
+                <ExternalLink className="w-2.5 sm:w-3 h-2.5 sm:h-3" aria-hidden="true" />
                 Origin
              </a>
           </div>
 
-          <div className="max-h-64 sm:max-h-56 overflow-auto custom-scrollbar bg-gray-50/50 dark:bg-dark-bg/20 rounded-xl sm:rounded-2xl p-2 sm:p-3 border border-gray-100 dark:border-white/5 shadow-inner min-h-[80px] flex flex-col items-center justify-center">
+          <div
+            role="region"
+            tabIndex={0}
+            aria-label={t('a11y.citation_content')}
+            className="max-h-64 sm:max-h-56 overflow-auto custom-scrollbar bg-gray-50/50 dark:bg-dark-bg/20 rounded-xl sm:rounded-2xl p-2 sm:p-3 border border-gray-100 dark:border-white/5 shadow-inner min-h-[80px] flex flex-col items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+          >
              {loading ? (
                <div className="flex flex-col items-center gap-2 py-4">
                  <Loader2 className="w-5 h-5 animate-spin text-indigo-500" />
@@ -413,7 +530,7 @@ export const CitationButton: React.FC<CitationButtonProps> = ({ reference, toolC
                <DataMiniPage 
                   data={fetchedData} 
                   toolName={type} 
-                  onClose={() => setShowPopup(false)}
+                  onClose={() => closePopup(false)}
                />
              ) : (
                <p className="text-[10px] text-gray-400 italic">{t('ai_labels.no_record_for_reference')}</p>

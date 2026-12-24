@@ -226,7 +226,7 @@ function MedicationList() {
       ) : (
         <div className="py-32 text-center bg-gray-50/30 dark:bg-dark-bg/20 rounded-[3rem] border-4 border-dashed border-gray-100 dark:border-dark-border">
           <Pill className="w-16 h-16 text-gray-200 mx-auto mb-6" />
-          <h4 className="text-lg font-bold text-gray-500">{t('medications.no_medications_found')}</h4>
+          <h2 className="text-lg font-bold text-gray-500">{t('medications.no_medications_found')}</h2>
           <p className="text-gray-400 text-sm mt-2">{t('medications.try_adjusting_filters')}</p>
         </div>
       )}

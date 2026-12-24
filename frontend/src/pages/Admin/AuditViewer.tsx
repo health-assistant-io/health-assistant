@@ -643,7 +643,12 @@ export default function AuditViewer() {
             {t('admin.audit.empty')}
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <div
+            role="region"
+            tabIndex={0}
+            aria-label={t('a11y.audit_table')}
+            className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+          >
             <table className="w-full text-left">
               <thead>
                 <tr className="border-b border-gray-100 dark:border-dark-border bg-gray-50/50 dark:bg-dark-bg/30">

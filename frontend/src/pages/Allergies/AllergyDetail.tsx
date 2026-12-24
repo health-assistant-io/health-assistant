@@ -279,10 +279,10 @@ function AllergyDetail() {
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-8 animate-in fade-in duration-500">
             <div className="xl:col-span-2 space-y-6">
               <div className="bg-white dark:bg-dark-surface rounded-[2.5rem] border border-gray-100 dark:border-dark-border p-8 shadow-xs">
-                <h3 className="text-lg font-black text-brand-navy dark:text-dark-text mb-6 flex items-center uppercase tracking-tight">
+                <h2 className="text-lg font-black text-brand-navy dark:text-dark-text mb-6 flex items-center uppercase tracking-tight">
                   <Info className="w-5 h-5 mr-3 text-blue-500" />
                   {t('medications.description', 'Description')}
-                </h3>
+                </h2>
                 <div className="prose dark:prose-invert max-w-none">
                   {isEditing ? (
                     <textarea
@@ -310,10 +310,10 @@ function AllergyDetail() {
 
             <div className="space-y-8">
               <div className="bg-white dark:bg-dark-surface rounded-4xl p-8 border border-gray-100 dark:border-dark-border shadow-xs">
-                <h4 className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-6 flex items-center">
+                <h3 className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-6 flex items-center">
                   <AlertTriangle className="w-4 h-4 mr-2 text-rose-500" />
                   {t('allergies.typical_reactions', 'Typical reactions')}
-                </h4>
+                </h3>
                 <div className="space-y-4">
                   <div className="flex flex-wrap gap-2">
                     {(isEditing ? formData.typical_reactions : allergy.typical_reactions)?.map((r, idx) => (
@@ -359,10 +359,10 @@ function AllergyDetail() {
               </div>
 
               <div className="bg-blue-50/50 dark:bg-blue-900/10 rounded-4xl p-8 border border-blue-100/50 dark:border-blue-900/20">
-                <h4 className="text-[10px] font-black text-blue-600 uppercase tracking-[0.2em] mb-4 flex items-center">
+                <h3 className="text-[10px] font-black text-blue-600 uppercase tracking-[0.2em] mb-4 flex items-center">
                   <Clock className="w-4 h-4 mr-2" />
                   {t('allergies.category_info', 'Category')}
-                </h4>
+                </h3>
                 <p className="text-blue-900 dark:text-blue-300 font-black uppercase tracking-widest">
                   {allergy.category}
                 </p>
@@ -377,19 +377,24 @@ function AllergyDetail() {
             {usage.length === 0 ? (
               <div className="py-20 text-center bg-gray-50 dark:bg-dark-bg/30 rounded-[3rem] border-4 border-dashed border-gray-100 dark:border-dark-border">
                 <AlertTriangle className="w-16 h-16 text-gray-200 mx-auto mb-6" />
-                <h4 className="text-lg font-bold text-gray-500">
+                <h2 className="text-lg font-bold text-gray-500">
                   {t('allergies.no_recorded_reactions', 'No recorded reactions')}
-                </h4>
+                </h2>
                 <p className="text-gray-400 text-sm mt-2">
                   {t('allergies.no_recorded_reactions_desc', 'No patient has this allergen on their chart yet.')}
                 </p>
               </div>
             ) : (
               <div className="bg-white dark:bg-dark-surface rounded-[2.5rem] border border-gray-100 dark:border-dark-border p-8">
-                <h3 className="text-xs font-black text-gray-400 uppercase tracking-[0.3em] mb-8">
+                <h2 className="text-xs font-black text-gray-400 uppercase tracking-[0.3em] mb-8">
                   {t('allergies.reaction_episodes')}
-                </h3>
-                <div className="overflow-x-auto">
+                </h2>
+                <div
+                  role="region"
+                  tabIndex={0}
+                  aria-label={t('a11y.allergy_reactions')}
+                  className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+                >
                   <table className="min-w-full divide-y divide-gray-50 dark:divide-dark-border">
                     <thead>
                       <tr>
@@ -461,10 +466,10 @@ function AllergyDetail() {
             <div className="xl:col-span-2 space-y-6">
               <div className="bg-white dark:bg-dark-surface rounded-[2.5rem] border border-gray-100 dark:border-dark-border overflow-hidden shadow-xs">
                 <div className="p-8 border-b border-gray-50 dark:border-dark-border flex items-center justify-between">
-                  <h3 className="text-lg font-black text-brand-navy dark:text-dark-text uppercase tracking-tight flex items-center">
+                  <h2 className="text-lg font-black text-brand-navy dark:text-dark-text uppercase tracking-tight flex items-center">
                     <Users className="w-5 h-5 mr-3 text-purple-500" />
                     {t('allergies.patient_usage', { defaultValue: 'Patient usage' })}
-                  </h3>
+                  </h2>
                   <div className="px-4 py-1.5 bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 rounded-xl text-xs font-black uppercase tracking-widest border border-purple-100 dark:border-purple-800/30">
                     {usage.length} {t('allergies.affected_patients', { defaultValue: 'patients' })}
                   </div>

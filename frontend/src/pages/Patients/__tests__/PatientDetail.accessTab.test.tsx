@@ -95,7 +95,17 @@ describe('PatientDetail Access tab routing (plan D phase 2 UI)', () => {
     renderAt('/patients/p1');
 
     expect(await screen.findByTestId('allergy-summary')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Access' })).toBeInTheDocument();
+    const overviewTab = screen.getByRole('tab', { name: 'Overview' });
+    const accessTab = screen.getByRole('tab', { name: 'Access' });
+    expect(overviewTab).toHaveAttribute('aria-selected', 'true');
+    expect(overviewTab).toHaveAttribute('tabindex', '0');
+    expect(accessTab).toHaveAttribute('aria-selected', 'false');
+    expect(accessTab).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByRole('tabpanel')).toHaveAttribute(
+      'aria-labelledby',
+      overviewTab.id,
+    );
+    expect(screen.getByRole('tablist', { name: 'a11y.patient_tabs' })).toBeInTheDocument();
     expect(screen.queryByTestId('grant-inspector')).not.toBeInTheDocument();
   });
 
@@ -116,7 +126,7 @@ describe('PatientDetail Access tab routing (plan D phase 2 UI)', () => {
     renderAt('/patients/p1');
 
     await screen.findByTestId('allergy-summary');
-    await user.click(screen.getByRole('button', { name: 'Access' }));
+    await user.click(screen.getByRole('tab', { name: 'Access' }));
 
     await waitFor(() => {
       expect(listPatientAccess).toHaveBeenCalledWith('p1');

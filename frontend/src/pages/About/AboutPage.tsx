@@ -17,6 +17,7 @@ const AboutPage = () => {
       <PageHeader
         title={t('common.about')}
         icon={<HealthMark size={24} theme={logoTheme} />}
+        heading={false}
       />
 
       <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">

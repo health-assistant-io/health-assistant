@@ -514,15 +514,22 @@ export const BiomarkerList = React.memo(({
 
   const renderTable = (groupName: string, markers: BiomarkerObservation[]) => (
     <div key={groupName} className="space-y-4">
-      <div className="flex items-center space-x-4">
-        <div className="h-px flex-1 bg-gray-100 dark:bg-dark-border opacity-50"></div>
-        <h2 className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-[0.3em] whitespace-nowrap">
-          {groupName}
-        </h2>
-        <div className="h-px flex-1 bg-gray-100 dark:bg-dark-border opacity-50"></div>
-      </div>
+      {groupName && (
+        <div className="flex items-center space-x-4">
+          <div className="h-px flex-1 bg-gray-100 dark:bg-dark-border opacity-50"></div>
+          <h2 className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-[0.3em] whitespace-nowrap">
+            {groupName}
+          </h2>
+          <div className="h-px flex-1 bg-gray-100 dark:bg-dark-border opacity-50"></div>
+        </div>
+      )}
       
-      <div className="bg-white dark:bg-dark-surface rounded-3xl border border-gray-100 dark:border-dark-border shadow-xs overflow-hidden overflow-x-auto no-scrollbar">
+      <div
+        role="region"
+        tabIndex={0}
+        aria-label={t('a11y.table_biomarkers')}
+        className="bg-white dark:bg-dark-surface rounded-3xl border border-gray-100 dark:border-dark-border shadow-xs overflow-hidden overflow-x-auto no-scrollbar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+      >
          <table className="min-w-full divide-y divide-gray-50 dark:divide-dark-border">
             <thead className="bg-gray-50/30 dark:bg-dark-bg/30">
               <tr>
@@ -693,13 +700,15 @@ export const BiomarkerList = React.memo(({
       ) : (
         groupedData.map(([groupName, markers]) => (
           <div key={groupName} className="space-y-4 sm:space-y-6">
-            <div className="flex items-center space-x-4">
-              <div className="h-px flex-1 bg-gray-200 dark:bg-dark-border"></div>
-              <h2 className="text-[10px] sm:text-sm font-black text-gray-400 dark:text-dark-muted uppercase tracking-[0.2em] whitespace-nowrap">
-                {groupName}
-              </h2>
-              <div className="h-px flex-1 bg-gray-200 dark:bg-dark-border"></div>
-            </div>
+            {groupName && (
+              <div className="flex items-center space-x-4">
+                <div className="h-px flex-1 bg-gray-200 dark:bg-dark-border"></div>
+                <h2 className="text-[10px] sm:text-sm font-black text-gray-400 dark:text-dark-muted uppercase tracking-[0.2em] whitespace-nowrap">
+                  {groupName}
+                </h2>
+                <div className="h-px flex-1 bg-gray-200 dark:bg-dark-border"></div>
+              </div>
+            )}
             <div className={viewMode === 'grid' ? 'grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4 sm:gap-6' : 'space-y-3 sm:space-y-4'}>
               {markers.map(viewMode === 'grid' ? renderGridCard : renderListItem)}
             </div>
@@ -721,7 +730,12 @@ export const BiomarkerList = React.memo(({
               </div>
               <button onClick={() => setSelectedInfo(null)} className="p-2 hover:bg-gray-100 rounded-full transition-colors"><X className="w-6 h-6 text-gray-300" /></button>
             </div>
-            <div className="p-10 max-h-[60vh] overflow-y-auto no-scrollbar">
+            <div
+              role="region"
+              tabIndex={0}
+              aria-label={t('a11y.biomarker_info')}
+              className="p-10 max-h-[60vh] overflow-y-auto no-scrollbar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+            >
               <div className="prose dark:prose-invert max-w-none">
                 {selectedInfo.info && (
                   selectedInfo.info.includes('</') || selectedInfo.info.includes('<br') ? (

@@ -19,6 +19,8 @@ interface PageHeaderProps {
   showBackButton?: boolean;
   sticky?: boolean;
   className?: string; 
+  /** Render the route's sole visually hidden h1. Set false when the page owns its own h1. */
+  heading?: boolean;
 }
 
 export const PageHeader: React.FC<PageHeaderProps> = (props) => {
@@ -75,20 +77,26 @@ export const PageHeader: React.FC<PageHeaderProps> = (props) => {
     };
   }, [instanceId, setPageHeaderConfig]);
 
+  const heading =
+    props.heading === false ? null : <h1 className="sr-only">{props.title}</h1>;
+
   // Render the toolbar locally if it has content
   if (props.actions || props.details || props.center) {
     return (
-      <StickyToolbar 
-        actions={props.actions}
-        details={props.details}
-        center={props.center}
-        sticky={props.sticky ?? true}
-        className={props.className}
-      />
+      <>
+        {heading}
+        <StickyToolbar
+          actions={props.actions}
+          details={props.details}
+          center={props.center}
+          sticky={props.sticky ?? true}
+          className={props.className}
+        />
+      </>
     );
   }
 
-  return null;
+  return heading;
 };
 
 export default PageHeader;

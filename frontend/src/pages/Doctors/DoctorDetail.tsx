@@ -142,9 +142,9 @@ function DoctorDetail() {
           </div>
           <div className="flex-1 text-center md:text-left space-y-6">
             <div>
-              <h1 className="text-4xl font-black text-brand-navy dark:text-dark-text tracking-tight mb-2">
+              <h2 className="text-4xl font-black text-brand-navy dark:text-dark-text tracking-tight mb-2">
                 {formatDoctorName(doctor.name, t('doctors.dr'))}
-              </h1>
+              </h2>
               <p className="text-xl font-bold text-blue-600 dark:text-blue-400">
                 {doctor.specialty || t('doctors.general_practitioner')}
               </p>
@@ -279,7 +279,12 @@ function DoctorDetail() {
                 <p className="text-gray-500 mt-1 max-w-xs mx-auto">{t('doctors.no_examinations_desc')}</p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div
+                role="region"
+                tabIndex={0}
+                aria-label={t('a11y.doctor_examinations')}
+                className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+              >
                 <table className="w-full">
                   <thead>
                     <tr className="bg-gray-50/50 dark:bg-dark-bg/30">
