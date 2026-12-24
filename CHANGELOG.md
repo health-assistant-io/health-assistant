@@ -172,6 +172,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Accessible names, labels, switch semantics and form associations (0022 W1).**
+  Icon-only controls across the shell, settings, notifications, admin, records,
+  treatment/event lists and AI surfaces now carry translated accessible names;
+  the mobile header menu/search expose expanded state; settings, notification
+  and upload switches use `role="switch"` with `aria-checked` and associated
+  labels; raw selects/inputs are associated with visible labels or `aria-label`;
+  view toggles expose `aria-pressed`; the AI phone toolbar uses labelled mode
+  tabs and a More menu, removes the duplicate New Chat and replaces the vertical
+  session-history sliver with a header history button and accessible bottom
+  sheet; ExportImport uses library segmented tabs and a labelled focus/drag
+  dropzone; CatalogManagement labels its URL and file inputs; AgentSettings
+  labels its range/number controls and disables Save when clean; ToolsConfig
+  titles are localized. New copy ships in all six locales and the W1 contract
+  suite (`frontend/src/tests/ux/a11y-contract.test.tsx`) covers axe renders,
+  negative fixtures, the raw-select inventory and regression assertions.
 - **My Account now renders the read-only profile identity envelope.** The
   profile card shows Display name, Full name, Email and Timezone from
   `GET /api/v1/me/profile` (with `Not set` for empty optional fields), uses the

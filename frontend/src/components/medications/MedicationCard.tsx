@@ -153,11 +153,15 @@ const MedicationCard: React.FC<MedicationCardProps> = ({
         )}
         
         <button 
+          type="button"
           ref={triggerRef}
           onClick={(e) => { e.stopPropagation(); setMenuOpen(!menuOpen); }}
+          aria-label={t('common.actions')}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
           className={`p-2 rounded-xl transition-all ${menuOpen ? 'bg-indigo-50 text-indigo-600 shadow-inner' : 'text-gray-400 hover:bg-gray-50 hover:text-gray-600'}`}
         >
-          <MoreVertical className="w-5 h-5" />
+          <MoreVertical className="w-5 h-5" aria-hidden="true" />
         </button>
       </div>
 

@@ -334,14 +334,17 @@ export default function NotificationManagement() {
                   : t('notifications.enable_push')}
             </button>
             <button
+              type="button"
               onClick={() => {
                 setLoading(true);
                 if (activeTab === 'triggers') loadTriggers();
                 else loadInbox();
               }}
+              aria-label={t('common.refresh')}
+              title={t('common.refresh')}
               className="p-2 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg text-gray-500 hover:text-blue-600 transition-colors shadow-xs"
             >
-              <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
             </button>
           </>
         }
@@ -353,6 +356,8 @@ export default function NotificationManagement() {
           {tabs.map((tab) => (
             <button
               key={tab.id}
+              type="button"
+              aria-current={activeTab === tab.id ? 'page' : undefined}
               onClick={() => setTab(tab.id)}
               className={`px-4 py-2 text-sm font-bold rounded-lg transition-all flex items-center gap-2 ${
                 activeTab === tab.id
@@ -374,6 +379,7 @@ export default function NotificationManagement() {
           <div className="flex items-center gap-2 flex-wrap">
             <select
               value={sourceFilter}
+              aria-label={t('common.source')}
               onChange={(e) => setSourceFilter(e.target.value)}
               className="text-xs border border-gray-200 dark:border-dark-border rounded-lg px-2 py-1.5 bg-white dark:bg-dark-surface text-gray-700 dark:text-dark-text"
             >
@@ -387,6 +393,7 @@ export default function NotificationManagement() {
             </select>
             <select
               value={categoryFilter}
+              aria-label={t('common.category')}
               onChange={(e) => setCategoryFilter(e.target.value as NotificationCategory | '')}
               className="text-xs border border-gray-200 dark:border-dark-border rounded-lg px-2 py-1.5 bg-white dark:bg-dark-surface text-gray-700 dark:text-dark-text"
             >
@@ -402,6 +409,7 @@ export default function NotificationManagement() {
             {activeTab === 'all' && (
               <select
                 value={statusFilter}
+                aria-label={t('common.status')}
                 onChange={(e) => setStatusFilter(e.target.value as RecipientStatus | '')}
                 className="text-xs border border-gray-200 dark:border-dark-border rounded-lg px-2 py-1.5 bg-white dark:bg-dark-surface text-gray-700 dark:text-dark-text"
               >
@@ -414,6 +422,8 @@ export default function NotificationManagement() {
             {items.length > 0 && (
               <>
                 <button
+                  type="button"
+                  aria-pressed={selectMode}
                   onClick={toggleSelectMode}
                   className={`flex items-center text-xs font-bold px-2 py-1.5 rounded-lg transition-colors ${
                     selectMode
@@ -641,17 +651,22 @@ function TriggersTab({
             </div>
             <div className="flex items-center space-x-1">
               <button
+                type="button"
                 onClick={() => onTest(trig.id)}
                 title={t('notifications.test_now')}
+                aria-label={t('notifications.test_now')}
                 className="p-2 text-gray-400 hover:text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 rounded-lg transition-colors"
               >
-                <Play className="w-4 h-4" />
+                <Play className="w-4 h-4" aria-hidden="true" />
               </button>
               <button
+                type="button"
                 onClick={() => onDelete(trig.id)}
+                aria-label={t('common.delete')}
+                title={t('common.delete')}
                 className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           </div>

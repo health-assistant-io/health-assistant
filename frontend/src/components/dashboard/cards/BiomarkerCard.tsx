@@ -98,11 +98,14 @@ export const BiomarkerCard = React.forwardRef((props: any, ref: any) => {
       {isEditMode && (
         <div className="absolute top-2 right-2 flex items-center space-x-1 z-70">
           <button 
+            type="button"
+            aria-label={t('dashboard.toggle_sparkline')}
+            aria-pressed={config.showSparkline !== false}
             onClick={(e) => { e.stopPropagation(); onUpdateConfig(props.id, { ...config, showSparkline: !config.showSparkline }); }}
             className={`p-1.5 rounded-lg transition-all ${config.showSparkline !== false ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-400'}`}
             title={t('dashboard.toggle_sparkline')}
           >
-            <TrendingUp className="w-3 h-3" />
+            <TrendingUp className="w-3 h-3" aria-hidden="true" />
           </button>
         </div>
       )}
@@ -110,15 +113,26 @@ export const BiomarkerCard = React.forwardRef((props: any, ref: any) => {
       <div className="flex justify-between items-start mb-6">
         <div className="flex items-center space-x-3 min-w-0">
           <div className="relative shrink-0">
-            <button 
-              type="button"
-              disabled={!isEditMode}
-              onClick={(e) => { e.stopPropagation(); setShowIconPicker(!showIconPicker); }}
-              className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all ${isEditMode ? 'bg-gray-100 dark:bg-dark-bg border border-gray-200 dark:border-dark-border hover:border-blue-500' : 'bg-blue-50 dark:bg-blue-900/20'}`}
-            >
-              <Icon className={`w-6 h-6 ${isEditMode ? 'text-gray-600 dark:text-dark-text' : getIconColorClass(status)}`} />
-              {isEditMode && <ChevronDown className="w-3 h-3 ml-1 text-gray-400" />}
-            </button>
+            {isEditMode ? (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); setShowIconPicker(!showIconPicker); }}
+                aria-label={t('dashboard.change_icon')}
+                aria-haspopup="dialog"
+                aria-expanded={showIconPicker}
+                className="w-12 h-12 rounded-2xl flex items-center justify-center transition-all bg-gray-100 dark:bg-dark-bg border border-gray-200 dark:border-dark-border hover:border-blue-500"
+              >
+                <Icon className="w-6 h-6 text-gray-600 dark:text-dark-text" aria-hidden="true" />
+                <ChevronDown className="w-3 h-3 ml-1 text-gray-400" aria-hidden="true" />
+              </button>
+            ) : (
+              <div
+                aria-hidden="true"
+                className="w-12 h-12 rounded-2xl flex items-center justify-center bg-blue-50 dark:bg-blue-900/20"
+              >
+                <Icon className={`w-6 h-6 ${getIconColorClass(status)}`} />
+              </div>
+            )}
 
             {isEditMode && showIconPicker && (
               <div className="absolute top-full left-0 mt-2 z-150 bg-white/95 dark:bg-dark-surface/95 backdrop-blur-md border border-gray-200 dark:border-dark-border rounded-xl shadow-2xl p-4 w-44 animate-in fade-in slide-in-from-top-1 duration-200" onClick={e => e.stopPropagation()}>
@@ -130,6 +144,8 @@ export const BiomarkerCard = React.forwardRef((props: any, ref: any) => {
                       <button
                         key={iconName}
                         type="button"
+                        aria-label={iconName}
+                        aria-pressed={config.icon === iconName}
                         onClick={() => {
                           onUpdateConfig(props.id, { ...config, icon: iconName });
                           setShowIconPicker(false);
@@ -137,7 +153,7 @@ export const BiomarkerCard = React.forwardRef((props: any, ref: any) => {
                         className={`p-2 rounded-lg transition-all border flex items-center justify-center ${config.icon === iconName ? 'bg-blue-600 border-blue-600 text-white shadow-lg scale-110' : 'bg-gray-50 dark:bg-dark-bg border-gray-100 dark:border-dark-border text-gray-400 hover:bg-blue-50 dark:hover:bg-blue-900/40 hover:text-blue-600 hover:border-blue-200'}`}
                         title={iconName}
                       >
-                        <PickerIcon className="w-4 h-4" />
+                        <PickerIcon className="w-4 h-4" aria-hidden="true" />
                       </button>
                     );
                   })}
@@ -165,9 +181,11 @@ export const BiomarkerCard = React.forwardRef((props: any, ref: any) => {
                         e.stopPropagation(); 
                         setSelectedInfo({ info, name: displayBiomarkerName }); 
                       }}
+                      aria-label={t('common.info')}
+                      aria-haspopup="dialog"
                       className="p-1.5 text-blue-400 hover:text-blue-600 transition-colors"
                     >
-                      <Info className="w-3.5 h-3.5" />
+                      <Info className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                   )}
                 </div>

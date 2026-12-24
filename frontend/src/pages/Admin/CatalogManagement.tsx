@@ -9,6 +9,7 @@ const CatalogManagement: React.FC = () => {
   const { t } = useTranslation();
   const [url, setUrl] = useState('https://raw.githubusercontent.com/ilias-ant/Health-Assistant-Catalogs/main/default-en.json');
   const [isImporting, setIsImporting] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
 
   const handleUrlImport = async () => {
@@ -65,14 +66,23 @@ const CatalogManagement: React.FC = () => {
           </p>
           
           <div className="space-y-4">
-            <input 
-              type="url" 
-              className="w-full px-4 py-3 bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-dark-border rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-hidden transition-all dark:text-dark-text"
-              placeholder="https://..."
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              disabled={isImporting}
-            />
+            <div>
+              <label
+                htmlFor="catalog-import-url"
+                className="block text-sm font-medium text-gray-700 dark:text-dark-text mb-1.5"
+              >
+                {t('catalogs.import_from_url')}
+              </label>
+              <input
+                id="catalog-import-url"
+                type="url"
+                className="w-full px-4 py-3 bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-dark-border rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-hidden transition-all dark:text-dark-text"
+                placeholder="https://..."
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                disabled={isImporting}
+              />
+            </div>
             <button 
               onClick={handleUrlImport}
               disabled={isImporting || !url}
@@ -94,15 +104,27 @@ const CatalogManagement: React.FC = () => {
           </div>
           <p className="text-sm text-gray-500 dark:text-dark-muted mb-4">{t('catalogs.upload_ontology_hint')}</p>
           
-          <div className="border-2 border-dashed border-gray-200 dark:border-dark-border rounded-2xl p-8 text-center mt-6 hover:bg-gray-50 dark:hover:bg-dark-bg/50 transition-colors relative">
+          <div
+            className={`border-2 border-dashed rounded-2xl p-8 text-center mt-6 hover:bg-gray-50 dark:hover:bg-dark-bg/50 transition-colors relative focus-within:ring-2 focus-within:ring-[var(--as-focus-ring)] focus-within:ring-offset-2 ${
+              dragActive ? 'border-[var(--as-primary)] bg-[var(--as-primary-tint)]' : 'border-gray-200 dark:border-dark-border'
+            }`}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragActive(true);
+            }}
+            onDragLeave={() => setDragActive(false)}
+            onDrop={() => setDragActive(false)}
+          >
              <input 
+               id="catalog-import-file"
                type="file" 
                accept=".json"
                onChange={handleFileImport}
                disabled={isImporting}
+               aria-label={t('catalogs.drop_file')}
                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
              />
-             <Upload className="w-8 h-8 text-gray-400 mx-auto mb-3" />
+             <Upload className="w-8 h-8 text-gray-400 mx-auto mb-3" aria-hidden="true" />
              <p className="text-sm font-bold text-gray-700 dark:text-dark-text">{t('catalogs.drop_file')}</p>
              <p className="text-[10px] text-gray-400 uppercase tracking-widest mt-1">{t('catalogs.json_only')}</p>
           </div>

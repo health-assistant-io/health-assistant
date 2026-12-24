@@ -55,7 +55,8 @@ function Sidebar() {
   );
 
   return (
-    <SidebarNav
+    <div id="app-sidebar-nav" className="contents">
+      <SidebarNav
       items={items}
       activeId={activeId}
       onNavigate={(id) => navigate(id)}
@@ -115,7 +116,8 @@ function Sidebar() {
           </div>
         </div>
       }
-    />
+      />
+    </div>
   );
 }
 

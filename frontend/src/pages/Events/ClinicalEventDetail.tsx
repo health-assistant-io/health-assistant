@@ -252,17 +252,22 @@ const ClinicalEventDetail: React.FC = () => {
               </button>
             )}
             <button 
+              type="button"
               onClick={() => setIsEditModalOpen(true)}
+              aria-label={t('common.edit')}
               className="flex items-center space-x-2 px-4 py-2 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border text-gray-700 dark:text-dark-text rounded-xl hover:bg-gray-50 dark:hover:bg-dark-border transition-all font-semibold shadow-xs text-sm"
             >
-              <Edit2 className="w-4 h-4" />
-              <span className="hidden sm:inline">{t('common.edit')}</span>
+              <Edit2 className="w-4 h-4" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">{t('common.edit')}</span>
             </button>
             <button 
+              type="button"
               onClick={handleDelete}
+              aria-label={t('common.delete')}
+              title={t('common.delete')}
               className="p-2 text-gray-400 hover:text-red-600 transition-all"
             >
-              <Trash2 className="w-5 h-5" />
+              <Trash2 className="w-5 h-5" aria-hidden="true" />
             </button>
           </div>
         }

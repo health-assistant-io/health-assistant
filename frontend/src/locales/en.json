@@ -229,7 +229,8 @@
     "expand_sidebar": "Expand Sidebar",
     "primary": "Main navigation",
     "layer_app": "App",
-    "layer_switcher": "Navigation layers"
+    "layer_switcher": "Navigation layers",
+    "open_sidebar": "Open sidebar"
   },
   "footer": {
     "part_of": "Part of",
@@ -326,7 +327,8 @@
     "layout_save_failed": "Could not save the layout.",
     "layout_name_label": "Layout name",
     "smart_overview_name": "Smart Overview",
-    "toggle_sparkline": "Toggle Sparkline"
+    "toggle_sparkline": "Toggle Sparkline",
+    "change_icon": "Change card icon"
   },
   "patients": {
     "directory": "Patients Directory",
@@ -1247,7 +1249,8 @@
     "tabs": {
       "chat": "Chat",
       "insights": "Insights",
-      "actions": "Actions"
+      "actions": "Actions",
+      "label": "Assistant sections"
     },
     "header": {
       "title": "Medical Assistant",
@@ -1536,7 +1539,8 @@
       "show_all_tags": "Show all {{count}} tags",
       "show_fewer_tags": "Show fewer tags",
       "tools_unavailable_reason": "Some tools are not available: {{tools}}"
-    }
+    },
+    "more": "More actions"
   },
   "doctors": {
     "dr": "Dr.",
@@ -2682,7 +2686,11 @@
     "cost_scope_global": "All tenants",
     "cost_scope_tenant": "Current tenant",
     "cost_global_notice": "Instance-wide read-only view. Price overrides remain tenant-scoped and are managed from each tenant's Data & cost page.",
-    "nav_notifications": "Notifications"
+    "nav_notifications": "Notifications",
+    "tools_title_global": "System Tools",
+    "tools_title_tenant": "Tenant Tools",
+    "tools_title_user": "My Tools",
+    "notifications_kind_locked": "This notification type cannot be changed"
   },
   "account": {
     "title": "My Account",
@@ -2890,7 +2898,8 @@
     "atlas_empty_title": "No body figures yet",
     "atlas_empty_description": "Add your first figure to begin placing anatomy markers.",
     "atlas_add_first": "Add first figure",
-    "atlas_delete_failed": "Could not delete the figure."
+    "atlas_delete_failed": "Could not delete the figure.",
+    "figure_select": "Anatomy figure"
   },
   "notifications": {
     "center": "Notification Center",
@@ -2941,7 +2950,8 @@
       "title_override": "Custom title (optional)",
       "delete_failed": "Could not delete the rule.",
       "toggle_failed": "Could not update the rule.",
-      "test_failed": "Could not test the rule."
+      "test_failed": "Could not test the rule.",
+      "toggle_rule": "Enable rule"
     },
     "admin": {
       "title_required": "A title is required.",
@@ -2961,7 +2971,11 @@
       "no_items": "No notifications.",
       "view_delivery": "View delivery details",
       "delivery_per_recipient": "Delivery per recipient",
-      "no_deliveries": "No delivery attempts"
+      "no_deliveries": "No delivery attempts",
+      "severity": "Severity",
+      "scope": "Scope",
+      "notice_title": "Notice title",
+      "notice_body": "Message"
     },
     "mark_selected_read": "Mark selected as read",
     "dismiss_selected": "Dismiss selected",
@@ -4562,7 +4576,8 @@
     "confirm_restore_title": "Restore from backup?",
     "confirm_restore_message": "Importing {{file}} will restore data into the current tenant ({{tenant}}). Existing records with the same id will be updated; new ids will be remapped. Telemetry, integration configs and (if included) documents will also be restored. This cannot be undone.",
     "confirm_restore_ok": "Restore Backup",
-    "import_queued_detail": "Import job {{id}} queued — processing {{file}}"
+    "import_queued_detail": "Import job {{id}} queued — processing {{file}}",
+    "tabs_label": "Export or import"
   },
   "task_monitor": {
     "title": "Task Monitor",

@@ -122,10 +122,13 @@ function OrganizationDetail() {
               <span>{t('common.edit')}</span>
             </button>
             <button 
+              type="button"
               onClick={handleDelete}
+              aria-label={t('organizations.delete_organization_title')}
+              title={t('organizations.delete_organization_title')}
               className="p-2.5 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-colors border border-transparent hover:border-red-100 dark:hover:border-red-900/40 active:scale-95"
             >
-              <Trash2 className="w-5 h-5" />
+              <Trash2 className="w-5 h-5" aria-hidden="true" />
             </button>
           </div>
         }

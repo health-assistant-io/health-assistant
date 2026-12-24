@@ -110,11 +110,16 @@ export function NotificationBell() {
   return (
     <div className="relative" ref={menuRef}>
       <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
         className="relative p-2 text-gray-400 hover:text-gray-500 dark:text-dark-muted dark:hover:text-dark-text transition-colors rounded-full hover:bg-gray-100 dark:hover:bg-dark-border"
-        title={connected ? t('common.notifications') : 'Reconnecting…'}
+        title={connected ? t('common.notifications') : t('common.reconnecting')}
+        aria-label={t('common.notifications')}
+        aria-expanded={isOpen}
+        aria-controls="notification-bell-panel"
+        aria-haspopup="dialog"
       >
-        <Bell className="h-5 w-5" />
+        <Bell className="h-5 w-5" aria-hidden="true" />
         {unreadCount > 0 && (
           <span className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white ring-2 ring-white dark:ring-dark-surface">
             {unreadCount > 9 ? '9+' : unreadCount}
@@ -126,7 +131,12 @@ export function NotificationBell() {
       </button>
 
       {isOpen && (
-        <div className="fixed inset-0 z-550 sm:absolute sm:right-0 sm:mt-3 sm:inset-auto sm:w-96 bg-white dark:bg-dark-surface sm:border border-gray-100 dark:sm:border-dark-border sm:rounded-xl shadow-xl overflow-hidden safe-top sm:safe-top-0 animate-in fade-in slide-in-from-bottom-4 sm:slide-in-from-top-2 duration-200 flex flex-col">
+        <div
+          id="notification-bell-panel"
+          role="dialog"
+          aria-label={t('common.notifications')}
+          className="fixed inset-0 z-550 sm:absolute sm:right-0 sm:mt-3 sm:inset-auto sm:w-96 bg-white dark:bg-dark-surface sm:border border-gray-100 dark:sm:border-dark-border sm:rounded-xl shadow-xl overflow-hidden safe-top sm:safe-top-0 animate-in fade-in slide-in-from-bottom-4 sm:slide-in-from-top-2 duration-200 flex flex-col"
+        >
            <div className="px-4 py-3 border-b border-gray-50 dark:border-dark-border flex items-center justify-between bg-gray-50/50 dark:bg-dark-bg/50 shrink-0">
              <h3 className="text-sm font-bold text-gray-700 dark:text-dark-text">
                {t('common.notifications')}
@@ -247,14 +257,16 @@ export function NotificationBell() {
                       </div>
                       {isUnread && (
                         <button
+                          type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             markRead(item.recipient_id);
                           }}
-                          title={t('common.mark_read', { defaultValue: 'Mark read' })}
-                          className="absolute top-3 right-3 p-1 bg-white dark:bg-dark-bg rounded-md shadow-xs border border-gray-100 dark:border-dark-border text-blue-500 hover:text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity"
+                          title={t('common.mark_read')}
+                          aria-label={t('common.mark_read')}
+                          className="absolute top-3 right-3 p-1 bg-white dark:bg-dark-bg rounded-md shadow-xs border border-gray-100 dark:border-dark-border text-blue-500 hover:text-blue-600 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity"
                         >
-                          <Check className="w-3 h-3" />
+                          <Check className="w-3 h-3" aria-hidden="true" />
                         </button>
                       )}
                     </div>
@@ -277,11 +289,13 @@ export function NotificationBell() {
               {t('common.view_all_notifications', { defaultValue: 'View all notifications' })}
             </a>
             <button
+              type="button"
               onClick={() => fetchInbox()}
               className="text-gray-400 hover:text-blue-600 transition-colors"
-              title={t('common.refresh', { defaultValue: 'Refresh' })}
+              title={t('common.refresh')}
+              aria-label={t('common.refresh')}
             >
-              <RefreshCw className="w-3.5 h-3.5" />
+              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
         </div>

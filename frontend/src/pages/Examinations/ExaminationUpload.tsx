@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useId } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { uploadDocument } from '../../services/documentService';
@@ -59,6 +59,9 @@ function ExaminationUpload() {
   // New states for Smart Mode and Bulk Create
   const [isSmartMode, setIsSmartMode] = useState(true);
   const [isBulkMode, setIsBulkMode] = useState(false);
+  const modeFieldId = useId();
+  const smartModeLabelId = `${modeFieldId}-smart-label`;
+  const bulkModeLabelId = `${modeFieldId}-bulk-label`;
   
   // States for new Bulk Upload Manager
   const [bulkFiles, setBulkFiles] = useState<FileWithGroup[]>([]);
@@ -449,8 +452,8 @@ function ExaminationUpload() {
         <div className="flex flex-col md:flex-row gap-4 p-4 bg-blue-50/50 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-900/30 rounded-2xl">
           <div className="flex-1 flex items-center justify-between">
             <div className="flex flex-col">
-              <span className="text-sm font-bold text-gray-900 dark:text-dark-text flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-blue-500" />
+              <span id={smartModeLabelId} className="text-sm font-bold text-gray-900 dark:text-dark-text flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-blue-500" aria-hidden="true" />
                 {t('ai_labels.smart_extraction_ai', 'Smart Extraction AI')}
                 <ActiveTaskBadge taskType="ocr" className="ml-2" />
               </span>
@@ -458,6 +461,9 @@ function ExaminationUpload() {
             </div>
             <button
               type="button"
+              role="switch"
+              aria-checked={isSmartMode}
+              aria-labelledby={smartModeLabelId}
               onClick={() => setIsSmartMode(!isSmartMode)}
               className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-hidden ${isSmartMode ? 'bg-blue-600' : 'bg-gray-200 dark:bg-dark-border'}`}
             >
@@ -467,12 +473,15 @@ function ExaminationUpload() {
           <div className="w-px bg-blue-100 dark:bg-blue-900/30 hidden md:block" />
           <div className="flex-1 flex items-center justify-between">
             <div className="flex flex-col">
-              <span className="text-sm font-bold text-gray-900 dark:text-dark-text flex items-center gap-2">
-                <FileText className="w-4 h-4 text-indigo-500" />{t('examinations.upload_bulk_create')}</span>
+              <span id={bulkModeLabelId} className="text-sm font-bold text-gray-900 dark:text-dark-text flex items-center gap-2">
+                <FileText className="w-4 h-4 text-indigo-500" aria-hidden="true" />{t('examinations.upload_bulk_create')}</span>
               <span className="text-[10px] text-gray-500 dark:text-dark-muted">{t('examinations.upload_bulk_desc')}</span>
             </div>
             <button
               type="button"
+              role="switch"
+              aria-checked={isBulkMode}
+              aria-labelledby={bulkModeLabelId}
               onClick={() => {
                 const newBulk = !isBulkMode;
                 setIsBulkMode(newBulk);
@@ -667,8 +676,9 @@ function ExaminationUpload() {
             {(!isBulkMode) && (
               <div className="animate-in fade-in slide-in-from-top-4 duration-500 space-y-6">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-dark-muted mb-2">{t('examinations.upload_patient_notes_optional')}</label>
+                  <label htmlFor="examination-patient-notes" className="block text-sm font-medium text-gray-700 dark:text-dark-muted mb-2">{t('examinations.upload_patient_notes_optional')}</label>
                   <textarea
+                    id="examination-patient-notes"
                     value={patientNotes}
                     onChange={(e) => setPatientNotes(e.target.value)}
                     placeholder={t('examinations.upload_patient_notes_placeholder')}
@@ -709,8 +719,9 @@ function ExaminationUpload() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-dark-muted mb-2">{t('examinations.upload_patient_notes_optional')}</label>
+              <label htmlFor="examination-smart-patient-notes" className="block text-sm font-medium text-gray-700 dark:text-dark-muted mb-2">{t('examinations.upload_patient_notes_optional')}</label>
               <textarea
+                id="examination-smart-patient-notes"
                 value={patientNotes}
                 onChange={(e) => setPatientNotes(e.target.value)}
                 placeholder={t('examinations.upload_patient_notes_placeholder')}

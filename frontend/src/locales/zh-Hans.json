@@ -318,7 +318,8 @@
     "tabs": {
       "chat": "聊天",
       "insights": "洞察",
-      "actions": "操作"
+      "actions": "操作",
+      "label": "助手分区"
     },
     "header": {
       "title": "医疗助手",
@@ -514,7 +515,8 @@
       "show_all_tags": "显示全部 {{count}} 个标签",
       "show_fewer_tags": "显示更少标签",
       "tools_unavailable_reason": "部分工具不可用：{{tools}}"
-    }
+    },
+    "more": "更多操作"
   },
   "consent": {
     "delta": {
@@ -862,7 +864,8 @@
     "confirm_restore_title": "从备份恢复？",
     "confirm_restore_message": "导入 {{file}} 将把数据恢复到当前租户（{{tenant}}）。具有相同 ID 的现有记录将被更新；新 ID 将重新映射。遥测数据、集成配置以及（如果备份中包含）文档也会一并恢复。此操作无法撤销。",
     "confirm_restore_ok": "恢复备份",
-    "import_queued_detail": "导入任务 {{id}} 已加入队列，正在处理 {{file}}"
+    "import_queued_detail": "导入任务 {{id}} 已加入队列，正在处理 {{file}}",
+    "tabs_label": "导出或导入"
   },
   "filters": {
     "active_count_other": "{{count}} 个筛选条件",
@@ -1098,7 +1101,8 @@
     "layout_save_failed": "无法保存布局。",
     "layout_name_label": "布局名称",
     "smart_overview_name": "智能概览",
-    "toggle_sparkline": "切换走势线"
+    "toggle_sparkline": "切换走势线",
+    "change_icon": "更改卡片图标"
   },
   "nav": {
     "close_sidebar": "关闭侧边栏",
@@ -1106,7 +1110,8 @@
     "expand_sidebar": "展开侧边栏",
     "primary": "主导航",
     "layer_app": "应用",
-    "layer_switcher": "导航层级"
+    "layer_switcher": "导航层级",
+    "open_sidebar": "打开侧边栏"
   },
   "patients": {
     "directory": "患者列表",
@@ -2946,7 +2951,11 @@
     "cost_scope_global": "所有租户",
     "cost_scope_tenant": "当前租户",
     "cost_global_notice": "实例级只读视图。价格覆盖仍按租户隔离，并在各租户的数据与费用页面管理。",
-    "nav_notifications": "通知"
+    "nav_notifications": "通知",
+    "tools_title_global": "系统工具",
+    "tools_title_tenant": "租户工具",
+    "tools_title_user": "我的工具",
+    "notifications_kind_locked": "无法更改此通知类型"
   },
   "account": {
     "title": "我的账户",
@@ -3154,7 +3163,8 @@
     "atlas_empty_title": "暂无人体图",
     "atlas_empty_description": "添加第一张图以开始放置解剖标记。",
     "atlas_add_first": "添加第一张图",
-    "atlas_delete_failed": "无法删除该图。"
+    "atlas_delete_failed": "无法删除该图。",
+    "figure_select": "解剖图"
   },
   "notifications": {
     "center": "通知中心",
@@ -3205,7 +3215,8 @@
       "title_override": "自定义标题（可选）",
       "delete_failed": "无法删除规则。",
       "toggle_failed": "无法更新规则。",
-      "test_failed": "无法测试规则。"
+      "test_failed": "无法测试规则。",
+      "toggle_rule": "启用规则"
     },
     "admin": {
       "title_required": "必须填写标题。",
@@ -3225,7 +3236,11 @@
       "no_items": "没有通知。",
       "view_delivery": "查看送达详情",
       "delivery_per_recipient": "每位收件人的送达情况",
-      "no_deliveries": "暂无送达尝试"
+      "no_deliveries": "暂无送达尝试",
+      "severity": "严重程度",
+      "scope": "范围",
+      "notice_title": "通知标题",
+      "notice_body": "消息"
     },
     "mark_selected_read": "将所选项标为已读",
     "dismiss_selected": "忽略所选项",

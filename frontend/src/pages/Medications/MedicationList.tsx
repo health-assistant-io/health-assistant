@@ -110,6 +110,8 @@ function MedicationList() {
                 {['all', 'active', 'on-hold', 'stopped'].map((s) => (
                   <button
                     key={s}
+                    type="button"
+                    aria-pressed={statusFilter === s}
                     onClick={() => setStatusFilter(s)}
                     className={`px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${statusFilter === s ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-md' : 'text-gray-400 hover:text-gray-600'}`}
                   >
@@ -120,16 +122,22 @@ function MedicationList() {
              
              <div className="flex items-center bg-gray-100 dark:bg-dark-bg/50 p-1 rounded-2xl border border-gray-100 dark:border-dark-border">
                 <button 
+                  type="button"
+                  aria-label={t('common.grid_view')}
+                  aria-pressed={viewMode === 'grid'}
                   onClick={() => setViewMode('grid')}
                   className={`p-1.5 rounded-xl transition-all ${viewMode === 'grid' ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-md' : 'text-gray-400'}`}
                 >
-                  <LayoutGrid className="w-4 h-4" />
+                  <LayoutGrid className="w-4 h-4" aria-hidden="true" />
                 </button>
                 <button 
+                  type="button"
+                  aria-label={t('common.list_view')}
+                  aria-pressed={viewMode === 'list'}
                   onClick={() => setViewMode('list')}
                   className={`p-1.5 rounded-xl transition-all ${viewMode === 'list' ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-md' : 'text-gray-400'}`}
                 >
-                  <List className="w-4 h-4" />
+                  <List className="w-4 h-4" aria-hidden="true" />
                 </button>
              </div>
           </div>
@@ -137,19 +145,21 @@ function MedicationList() {
         actions={
           <>
             <button
+              type="button"
               onClick={() => navigate('/catalogs?type=medication')}
               className="flex items-center space-x-2 px-6 py-2.5 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border text-brand-navy dark:text-dark-text rounded-xl font-bold text-sm hover:bg-gray-50 transition-all shadow-xs active:scale-95"
             >
-              <ListTree className="w-5 h-5 text-blue-500" />
-              <span className="hidden sm:inline">{t('medications.open_catalog')}</span>
+              <ListTree className="w-5 h-5 text-blue-500" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">{t('medications.open_catalog')}</span>
             </button>
             
             <button 
+              type="button"
               onClick={() => { setSelectedMedication(undefined); setIsModalOpen(true); }}
               className="flex items-center space-x-2 px-8 py-2.5 bg-blue-600 text-white rounded-xl font-bold text-sm hover:bg-blue-700 transition-all shadow-lg shadow-blue-200/50 dark:shadow-none active:scale-95"
             >
-              <Plus className="w-5 h-5" />
-              <span className="hidden sm:inline">{t('medications.add_drug')}</span>
+              <Plus className="w-5 h-5" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">{t('medications.add_drug')}</span>
             </button>
           </>
         }

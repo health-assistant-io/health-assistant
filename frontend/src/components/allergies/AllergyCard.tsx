@@ -152,6 +152,7 @@ const AllergyCard: React.FC<AllergyCardProps> = ({
             </div>
           )}
           <button
+            type="button"
             ref={triggerRef}
             onClick={e => {
               e.stopPropagation();
@@ -159,8 +160,10 @@ const AllergyCard: React.FC<AllergyCardProps> = ({
             }}
             className={`p-2 rounded-xl transition-all ${menuOpen ? 'bg-rose-50 text-rose-600 shadow-inner' : 'text-gray-400 hover:bg-gray-50 hover:text-gray-600'}`}
             aria-label={t('common.actions')}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
           >
-            <MoreVertical className="w-5 h-5" />
+            <MoreVertical className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
       )}

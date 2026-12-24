@@ -467,7 +467,8 @@
     "tabs": {
       "chat": "Chat",
       "insights": "Información",
-      "actions": "Acciones"
+      "actions": "Acciones",
+      "label": "Secciones del asistente"
     },
     "header": {
       "title": "Asistente médico",
@@ -663,7 +664,8 @@
       "title": "Análisis de salud",
       "select_patient": "Seleccione un paciente para activar los análisis clínicos.",
       "select_document": "Seleccione un documento o examen para generar análisis clínicos para {{name}}."
-    }
+    },
+    "more": "Más acciones"
   },
   "consent": {
     "delta": {
@@ -1023,7 +1025,8 @@
     "errors_count_many": "{{count}} errores",
     "toast_import_complete_many": "Importación completada: se restauraron {{count}} registros",
     "toast_import_partial_many": "Importación parcial: {{count}} fallos",
-    "warnings_count_many": "{{count}} advertencias"
+    "warnings_count_many": "{{count}} advertencias",
+    "tabs_label": "Exportar o importar"
   },
   "filters": {
     "active_count_one": "{{count}} filtro",
@@ -1046,7 +1049,8 @@
     "expand_sidebar": "Expandir la barra lateral",
     "primary": "Navegación principal",
     "layer_app": "Aplicación",
-    "layer_switcher": "Niveles de navegación"
+    "layer_switcher": "Niveles de navegación",
+    "open_sidebar": "Abrir barra lateral"
   },
   "sponsor": {
     "title": "Ayude a Health Assistant a crecer"
@@ -1130,7 +1134,8 @@
     "layout_save_failed": "No se pudo guardar el diseño.",
     "layout_name_label": "Nombre del diseño",
     "smart_overview_name": "Resumen inteligente",
-    "toggle_sparkline": "Alternar minigráfico"
+    "toggle_sparkline": "Alternar minigráfico",
+    "change_icon": "Cambiar icono de la tarjeta"
   },
   "patients": {
     "directory": "Directorio de pacientes",
@@ -2970,7 +2975,11 @@
     "cost_scope_global": "Todos los inquilinos",
     "cost_scope_tenant": "Inquilino actual",
     "cost_global_notice": "Vista de solo lectura para toda la instancia. Las anulaciones de precio siguen siendo por inquilino y se gestionan desde la página de Datos y coste de cada inquilino.",
-    "nav_notifications": "Notificaciones"
+    "nav_notifications": "Notificaciones",
+    "tools_title_global": "Herramientas del sistema",
+    "tools_title_tenant": "Herramientas del espacio de trabajo",
+    "tools_title_user": "Mis herramientas",
+    "notifications_kind_locked": "Este tipo de notificación no se puede cambiar"
   },
   "account": {
     "title": "Mi cuenta",
@@ -3178,7 +3187,8 @@
     "atlas_empty_title": "Aún no hay figuras corporales",
     "atlas_empty_description": "Añade tu primera figura para empezar a colocar marcadores de anatomía.",
     "atlas_add_first": "Añadir primera figura",
-    "atlas_delete_failed": "No se pudo eliminar la figura."
+    "atlas_delete_failed": "No se pudo eliminar la figura.",
+    "figure_select": "Figura de anatomía"
   },
   "notifications": {
     "sources_label": "Fuentes",
@@ -3220,7 +3230,8 @@
       "title_override": "Título personalizado (opcional)",
       "delete_failed": "No se pudo eliminar la regla.",
       "toggle_failed": "No se pudo actualizar la regla.",
-      "test_failed": "No se pudo probar la regla."
+      "test_failed": "No se pudo probar la regla.",
+      "toggle_rule": "Activar regla"
     },
     "center": "Centro de notificaciones",
     "subtitle": "Sus notificaciones y recordatorios",
@@ -3249,7 +3260,11 @@
       "no_items": "No hay notificaciones.",
       "view_delivery": "Ver detalles de entrega",
       "delivery_per_recipient": "Entrega por destinatario",
-      "no_deliveries": "No hay intentos de entrega"
+      "no_deliveries": "No hay intentos de entrega",
+      "severity": "Gravedad",
+      "scope": "Alcance",
+      "notice_title": "Título del aviso",
+      "notice_body": "Mensaje"
     },
     "mark_selected_read": "Marcar como leídas las seleccionadas",
     "dismiss_selected": "Descartar las seleccionadas",

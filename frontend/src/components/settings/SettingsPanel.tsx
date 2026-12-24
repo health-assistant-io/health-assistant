@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { RotateCcw, Monitor, Bell, Loader2, Info, AlertCircle } from 'lucide-react';
@@ -356,6 +356,7 @@ const SettingRow: React.FC<SettingRowProps> = ({
   t,
 }) => {
   const isDevice = d.storage === 'device';
+  const labelId = useId();
   const sourceLabel = isDevice
     ? t('settings.source_device', 'This device')
     : overridden
@@ -366,7 +367,10 @@ const SettingRow: React.FC<SettingRowProps> = ({
     <div className="px-6 py-4 flex items-start justify-between gap-4">
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-sm font-bold text-gray-900 dark:text-dark-text">
+          <span
+            id={labelId}
+            className="text-sm font-bold text-gray-900 dark:text-dark-text"
+          >
             {t(d.label_key, d.label_key)}
           </span>
           <SourceBadge
@@ -381,15 +385,17 @@ const SettingRow: React.FC<SettingRowProps> = ({
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
-        {busy && <Loader2 className="w-4 h-4 text-gray-400 animate-spin" />}
-        <SettingControl definition={d} value={value} onChange={onChange} />
+        {busy && <Loader2 className="w-4 h-4 text-gray-400 animate-spin" aria-hidden="true" />}
+        <SettingControl definition={d} value={value} onChange={onChange} labelId={labelId} />
         {!isDevice && overridden && (
           <button
+            type="button"
             onClick={() => onChange(null, true)}
             title={t('settings.reset_to_inherited', 'Reset to inherited')}
+            aria-label={t('settings.reset_to_inherited')}
             className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-dark-text hover:bg-gray-50 dark:hover:bg-dark-border transition-colors"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         )}
       </div>
@@ -415,9 +421,10 @@ interface SettingControlProps {
   definition: SettingDefinition;
   value: any;
   onChange: (value: any, reset?: boolean) => void;
+  labelId: string;
 }
 
-const SettingControl: React.FC<SettingControlProps> = ({ definition: d, value, onChange }) => {
+const SettingControl: React.FC<SettingControlProps> = ({ definition: d, value, onChange, labelId }) => {
   const { t, i18n } = useTranslation();
   const uiLocale = i18n.resolvedLanguage ?? i18n.language;
   const base = 'px-3 py-1.5 rounded-lg border text-sm font-medium transition-colors';
@@ -426,10 +433,12 @@ const SettingControl: React.FC<SettingControlProps> = ({ definition: d, value, o
     const on = !!value;
     return (
       <button
+        type="button"
         onClick={() => onChange(!on)}
         className={`w-12 h-7 rounded-full relative transition-colors shrink-0 ${on ? 'bg-blue-600' : 'bg-gray-300 dark:bg-dark-border'}`}
         role="switch"
         aria-checked={on}
+        aria-labelledby={labelId}
       >
         <span className={`absolute top-1 w-5 h-5 bg-white rounded-full shadow-sm transition-all ${on ? 'left-6' : 'left-1'}`} />
       </button>
@@ -445,6 +454,7 @@ const SettingControl: React.FC<SettingControlProps> = ({ definition: d, value, o
         min={d.min ?? undefined}
         max={d.max ?? undefined}
         value={value ?? ''}
+        aria-labelledby={labelId}
         onChange={(e) => {
           const raw = e.target.value;
           onChange(raw === '' ? null : d.type === 'integer' ? parseInt(raw, 10) : parseFloat(raw));
@@ -458,6 +468,7 @@ const SettingControl: React.FC<SettingControlProps> = ({ definition: d, value, o
     return (
       <select
         value={value ?? ''}
+        aria-labelledby={labelId}
         onChange={(e) => onChange(e.target.value)}
         className={`${base} bg-white dark:bg-dark-bg border-gray-200 dark:border-dark-border text-gray-900 dark:text-dark-text min-w-[140px]`}
       >
@@ -476,6 +487,7 @@ const SettingControl: React.FC<SettingControlProps> = ({ definition: d, value, o
     <input
       type="text"
       value={value ?? ''}
+      aria-labelledby={labelId}
       onChange={(e) => onChange(e.target.value)}
       className={`${base} w-48 bg-white dark:bg-dark-bg border-gray-200 dark:border-dark-border text-gray-900 dark:text-dark-text`}
     />

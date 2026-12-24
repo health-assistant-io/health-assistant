@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import { useUIStore } from '../../store/slices/uiSlice';
@@ -335,29 +335,39 @@ export function NotificationRules({ patientId }: { patientId?: string }) {
                 </div>
                 <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                   <button
+                    type="button"
                     onClick={() => handleTest(rule)}
                     title={t('notifications.rules.test', { defaultValue: 'Test' })}
+                    aria-label={t('notifications.rules.test')}
                     className="p-2 text-gray-400 hover:text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 rounded-lg"
                   >
-                    <Play className="w-4 h-4" />
+                    <Play className="w-4 h-4" aria-hidden="true" />
                   </button>
                   <button
+                    type="button"
                     onClick={() => startEdit(rule)}
                     title={t('common.edit')}
+                    aria-label={t('notifications.rules.edit')}
                     className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg"
                   >
-                    <RefreshCw className="w-4 h-4" />
+                    <RefreshCw className="w-4 h-4" aria-hidden="true" />
                   </button>
                   <button
+                    type="button"
                     onClick={() => handleDelete(rule)}
                     title={t('common.delete')}
+                    aria-label={t('common.delete')}
                     className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-4 h-4" aria-hidden="true" />
                   </button>
                   <button
+                    type="button"
+                    role="switch"
+                    aria-checked={rule.enabled}
+                    aria-label={t('notifications.rules.toggle_rule')}
                     onClick={() => handleToggle(rule)}
-                    title={rule.enabled ? 'Disable' : 'Enable'}
+                    title={t('notifications.rules.toggle_rule')}
                     className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
                       rule.enabled ? 'bg-blue-600' : 'bg-gray-300 dark:bg-dark-border'
                     }`}
@@ -416,6 +426,7 @@ function RuleForm({
   const [biomarkerQuery, setBiomarkerQuery] = useState('');
   const [showPatients, setShowPatients] = useState(false);
   const [showDoctors, setShowDoctors] = useState(false);
+  const fieldId = useId();
 
   const filteredBiomarkers = useMemo(() => {
     const q = biomarkerQuery.trim().toLowerCase();
@@ -443,17 +454,18 @@ function RuleForm({
             ? t('notifications.rules.edit', { defaultValue: 'Edit rule' })
             : t('notifications.rules.create', { defaultValue: 'Create rule' })}
         </h3>
-        <button onClick={onCancel} className="p-1 text-gray-400 hover:text-gray-600 rounded-sm">
-          <X className="w-4 h-4" />
+        <button type="button" onClick={onCancel} aria-label={t('common.close')} className="p-1 text-gray-400 hover:text-gray-600 rounded-sm">
+          <X className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
 
       {/* Biomarker picker */}
       <div>
-        <label className={labelCls}>
+        <label htmlFor={`${fieldId}-biomarker-search`} className={labelCls}>
           {t('notifications.rules.biomarker', { defaultValue: 'Biomarker' })}
         </label>
         <input
+          id={`${fieldId}-biomarker-search`}
           value={biomarkerQuery}
           onChange={(e) => setBiomarkerQuery(e.target.value)}
           placeholder={t('notifications.rules.search_biomarker', {
@@ -470,10 +482,12 @@ function RuleForm({
                 ` · normal ${selectedBiomarker.reference_range_min}–${selectedBiomarker.reference_range_max}${selectedBiomarker.preferred_unit_symbol ?? ''}`}
             </span>
             <button
+              type="button"
               onClick={() => update('biomarker_id', '')}
+              aria-label={t('common.clear_selection')}
               className="text-blue-500 hover:text-blue-700"
             >
-              <X className="w-3 h-3" />
+              <X className="w-3 h-3" aria-hidden="true" />
             </button>
           </div>
         )}
@@ -512,10 +526,11 @@ function RuleForm({
       {/* Condition */}
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className={labelCls}>
+          <label htmlFor={`${fieldId}-operator`} className={labelCls}>
             {t('notifications.rules.condition', { defaultValue: 'Condition' })}
           </label>
           <select
+            id={`${fieldId}-operator`}
             value={form.operator}
             onChange={(e) => update('operator', e.target.value as Operator)}
             className="w-full text-sm border border-gray-200 dark:border-dark-border rounded-lg px-3 py-2 bg-white dark:bg-dark-surface dark:text-dark-text"
@@ -528,10 +543,11 @@ function RuleForm({
           </select>
         </div>
         <div>
-          <label className={labelCls}>
+          <label htmlFor={`${fieldId}-threshold`} className={labelCls}>
             {t('notifications.rules.threshold', { defaultValue: 'Threshold' })}
           </label>
           <input
+            id={`${fieldId}-threshold`}
             type="number"
             value={form.value}
             onChange={(e) => update('value', e.target.value)}
@@ -575,10 +591,11 @@ function RuleForm({
       {/* Severity + cooldown */}
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className={labelCls}>
+          <label htmlFor={`${fieldId}-severity`} className={labelCls}>
             {t('notifications.rules.severity', { defaultValue: 'Severity' })}
           </label>
           <select
+            id={`${fieldId}-severity`}
             value={form.severity}
             onChange={(e) => update('severity', e.target.value as (typeof SEVERITIES)[number])}
             className="w-full text-sm border border-gray-200 dark:border-dark-border rounded-lg px-3 py-2 bg-white dark:bg-dark-surface dark:text-dark-text"
@@ -591,10 +608,11 @@ function RuleForm({
           </select>
         </div>
         <div>
-          <label className={labelCls}>
+          <label htmlFor={`${fieldId}-cooldown`} className={labelCls}>
             {t('notifications.rules.cooldown', { defaultValue: 'Cooldown (min)' })}
           </label>
           <input
+            id={`${fieldId}-cooldown`}
             type="number"
             min={0}
             value={form.cooldown_minutes}
@@ -606,10 +624,11 @@ function RuleForm({
 
       {/* Optional message override */}
       <div>
-        <label className={labelCls}>
+        <label htmlFor={`${fieldId}-title-template`} className={labelCls}>
           {t('notifications.rules.title_override', { defaultValue: 'Custom title (optional)' })}
         </label>
         <input
+          id={`${fieldId}-title-template`}
           value={form.title_template}
           onChange={(e) => update('title_template', e.target.value)}
           placeholder={selectedBiomarker?.name ? `${selectedBiomarker.name} alert` : ''}
@@ -665,6 +684,8 @@ function RecipientPicker({
   return (
     <div>
       <button
+        type="button"
+        aria-expanded={open}
         onClick={() => setOpen(!open)}
         className="w-full flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-1.5"
       >

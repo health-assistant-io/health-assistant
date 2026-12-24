@@ -58,6 +58,7 @@ export const ChatAttachmentPicker: React.FC<Props> = ({
         type="file"
         accept={CHAT_IMAGE_CONSTRAINTS.acceptAttribute}
         multiple
+        aria-label={t('ai_chat.attachments.add')}
         className="hidden"
         onChange={(e) => {
           handleSelect(e.target.files);
@@ -70,6 +71,7 @@ export const ChatAttachmentPicker: React.FC<Props> = ({
         onClick={() => inputRef.current?.click()}
         disabled={disabled || remaining <= 0}
         title={t('ai_chat.attachments.add', { defaultValue: 'Attach images' })}
+        aria-label={t('ai_chat.attachments.add')}
         className={
           variant === 'pill'
             ? 'flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-gray-500 dark:text-dark-muted hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-dark-bg transition-all disabled:opacity-40 disabled:cursor-not-allowed'
