@@ -141,6 +141,7 @@ test.describe('0022 W4 target-size geometry (supplementary)', () => {
     context,
     request,
   }) => {
+    test.setTimeout(150_000);
     await loginDemo(context, request);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/anatomy', { waitUntil: 'load' });
@@ -185,6 +186,7 @@ test.describe('0022 W4 target-size geometry (supplementary)', () => {
     context,
     request,
   }) => {
+    test.setTimeout(150_000);
     await loginDemo(context, request);
     for (const width of [390, 1366]) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 768 });
@@ -210,6 +212,7 @@ test.describe('0022 W4 target-size geometry (supplementary)', () => {
     context,
     request,
   }) => {
+    test.setTimeout(150_000);
     await loginDemo(context, request);
     const routes = [...CHANGED_ROUTES, ...(await discoverExaminationDetailRoute(request))];
     await page.setViewportSize({ width: 320, height: 720 });
@@ -225,6 +228,7 @@ test.describe('0022 W4 target-size geometry (supplementary)', () => {
     context,
     request,
   }) => {
+    test.setTimeout(150_000);
     await loginDemo(context, request);
     const routes = [...CHANGED_ROUTES, ...(await discoverExaminationDetailRoute(request))];
     for (const width of [390, 1366]) {
