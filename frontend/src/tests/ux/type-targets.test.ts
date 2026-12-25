@@ -16,17 +16,19 @@
  * affordances is out of scope (open residuals 0024 W3 / 0028 W1-W2) and is
  * recorded per control in CLICK_ONLY_MECHANISMS below.
  *
- * Claim-width note (plan 0022 W4 DoD): for the changed controls in
+ * Claim-width note (plan 0022 W4 DoD): the changed controls in
  * `BiomarkerList.tsx` (Info icon `min-h-6`/`min-w-6`), `ClinicalEventDetail.tsx`
  * (back button and the View Relations Graph / Open Anatomy Explorer buttons)
  * and `ExaminationDetail.tsx` (organization Link `px-3 py-1.5`, full-report
  * `min-h-6`, show more/less `min-h-6`, 9px error span `min-h-6`, restore-draft
- * `py-1.5` x2, AI toggle `py-1.5`) the AST scanner in this file is the SOLE
- * unit guard for the `min-h-6`/padding classes (jsdom cannot measure
- * geometry); the Playwright overflow/geometry suite
- * (`e2e/target-size.spec.ts`) is supplementary evidence for their rendered
- * size. Source (AST) class assertions for these controls live in the
- * "claim-width" test below.
+ * `py-1.5` x2, AI toggle `py-1.5`) are covered by rendered DOM assertions in
+ * this file (BiomarkerList, ClinicalEventDetail) and in
+ * `src/tests/ux/semantics.test.tsx` (ExaminationDetail); the AST scanner is
+ * the deterministic source guard, and the "claim-width" test below pins the
+ * source classes. Playwright geometry covers the anatomy/AuditViewer targets,
+ * the anatomy phone detail pane, changed-route overflow and the changed
+ * BiomarkerList/ExaminationDetail controls on real routes; the
+ * ClinicalEventDetail browser capture remains W5 seed-dependent.
  *
  * Snapshot regeneration is a documented manual command, not a collected test:
  * `W4_REGEN_SNAPSHOT=1 [W4_SNAPSHOT_OUT=<file>] pnpm exec vitest run
@@ -34,14 +36,14 @@
  * ONCLICK_SNAPSHOT payload regenerated from base `f96b3c37` via `git show`.
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import React from 'react';
 import ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
-import { render, fireEvent, act } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { render, fireEvent, act, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 
 import {
   MASKED_MARKER,
@@ -56,6 +58,10 @@ import {
   SENSITIVE_AUDIT_FIELDS,
 } from '../../utils/auditCaptureGuard';
 import { AnatomyExplorer } from '../../pages/Anatomy/AnatomyExplorer';
+import { BiomarkerList } from '../../components/biomarkers/BiomarkerList';
+import ClinicalEventDetail from '../../pages/Events/ClinicalEventDetail';
+import { getEvent } from '../../services/clinicalEventService';
+import { anatomyService } from '../../services/anatomyService';
 import { anatomyCategoryKeyOf, categoryForeground } from '../../components/anatomy/AnatomyDetail';
 import { CATEGORY_COLORS } from '../../types/anatomy';
 
@@ -1515,7 +1521,54 @@ function resolveRegenOutputPath(raw: string): string {
   if (!allowed) {
     throw new Error(`snapshot regen output must live under ${REGEN_ALLOWED_ROOTS.join(' or ')}`);
   }
+  assertNoSymlinkComponents(abs);
+  const canonical = canonicalizeRegenPath(abs);
+  const canonicallyAllowed = REGEN_ALLOWED_ROOTS.some((root) => {
+    const rel = relative(canonicalizeRegenPath(root), canonical);
+    return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
+  });
+  if (!canonicallyAllowed) {
+    throw new Error(`snapshot regen output must live under ${REGEN_ALLOWED_ROOTS.join(' or ')}`);
+  }
   return abs;
+}
+
+function regenLstatOrNull(path: string): ReturnType<typeof lstatSync> | null {
+  try {
+    return lstatSync(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+function assertNoSymlinkComponents(target: string): void {
+  const abs = resolve(target);
+  const parts = abs.split(sep).filter(Boolean);
+  let current = abs.startsWith(sep) ? sep : '';
+  for (const part of parts) {
+    current = current === sep ? sep + part : join(current, part);
+    const stat = regenLstatOrNull(current);
+    if (stat?.isSymbolicLink()) {
+      throw new Error('snapshot regen output must not traverse a symlinked path component');
+    }
+  }
+}
+
+function canonicalizeRegenPath(target: string): string {
+  const abs = resolve(target);
+  const missing: string[] = [];
+  let existing = abs;
+  while (!existsSync(existing)) {
+    missing.unshift(basename(existing));
+    const parent = dirname(existing);
+    if (parent === existing) {
+      throw new Error(`snapshot regen output cannot be canonicalized: ${target}`);
+    }
+    existing = parent;
+  }
+  const canonicalBase = realpathSync(existing);
+  return missing.length ? resolve(canonicalBase, ...missing) : canonicalBase;
 }
 
 // ---------------------------------------------------------------------------
@@ -1768,6 +1821,26 @@ describe('type-targets scanner fixtures', () => {
       /must live under/,
     );
   });
+
+  it('rejects snapshot regen output paths that traverse a symlinked component', () => {
+    const scratch = '/tmp/opencode/w4-regen-guard-test';
+    rmSync(scratch, { recursive: true, force: true });
+    try {
+      mkdirSync(join(scratch, 'real'), { recursive: true });
+      try {
+        symlinkSync(join(scratch, 'real'), join(scratch, 'link'), 'dir');
+      } catch {
+        expect(() => resolveRegenOutputPath(join(scratch, 'real', 'out.json'))).not.toThrow();
+        return;
+      }
+      expect(() => resolveRegenOutputPath(join(scratch, 'link', 'out.json'))).toThrow(
+        /symlinked path component/,
+      );
+      expect(() => resolveRegenOutputPath(join(scratch, 'real', 'out.json'))).not.toThrow();
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -1963,7 +2036,25 @@ vi.mock('../../components/anatomy/AnatomySearchPopup', () => ({ AnatomySearchPop
 vi.mock('../../components/anatomy/BodyMapSVG', () => ({ BodyMapSVG: () => null }));
 vi.mock('../../components/anatomy/AnatomyStructureForm', () => ({ AnatomyStructureForm: () => null }));
 vi.mock('../../components/anatomy/PositionEditor', () => ({ PositionEditor: () => null }));
-vi.mock('../../components/anatomy/AnatomyGraphModal', () => ({ AnatomyGraphModal: () => null }));
+vi.mock('../../components/anatomy/OrganPreview', () => ({ OrganPreview: () => null }));
+vi.mock('../../components/anatomy/AnatomyGraphModal', () => ({
+  AnatomyGraphModal: (props: { isOpen?: boolean }) =>
+    props.isOpen ? React.createElement('div', { 'data-testid': 'graph-modal-mock' }) : null,
+}));
+vi.mock('../../components/charts/LineChart', () => ({ default: () => null }));
+vi.mock('../../hooks/useBiomarkerPrecision', () => ({
+  useBiomarkerPrecisionProfile: () => ({}),
+}));
+vi.mock('../../components/shared/PatientContextBanner', () => ({ PatientContextBanner: () => null }));
+vi.mock('../../components/events/ClinicalEventModal', () => ({ ClinicalEventModal: () => null }));
+vi.mock('../../services/clinicalEventService', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../services/clinicalEventService')>();
+  return {
+    ...actual,
+    getEvent: vi.fn(),
+    updateEvent: vi.fn(),
+  };
+});
 
 async function renderExplorer(): Promise<HTMLElement> {
   let container!: HTMLElement;
@@ -2017,6 +2108,176 @@ describe('W4 changed controls: rendered target classes and preserved state', () 
     fireEvent.click(clear!);
     expect(chip).toHaveAttribute('aria-pressed', 'false');
     expect(container.querySelectorAll('button').length).toBeGreaterThan(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Tests — rendered DOM assertions for the W4 changed controls (plan DoD):
+// BiomarkerList + ClinicalEventDetail here; ExaminationDetail in
+// src/tests/ux/semantics.test.tsx beside its existing render infrastructure.
+// ---------------------------------------------------------------------------
+
+const LocationProbe: React.FC = () => {
+  const location = useLocation();
+  return React.createElement('div', { 'data-testid': 'location-probe' }, location.pathname);
+};
+
+const biomarkerFixture = {
+  id: 'bm-1',
+  definitionId: 'def-1',
+  displayName: 'Glucose',
+  slug: 'glucose',
+  valueType: 'quantity',
+  interpretation: 'normal',
+  value: { raw: 5, normalized: 5 },
+  unit: { rawSymbol: 'mmol/L', normalizedSymbol: 'mmol/L' },
+  referenceRange: {
+    raw: { min: 4, max: 6 },
+    standard: { min: 4, max: 6 },
+    displayText: '4-6',
+  },
+  source: { date: '2026-01-01T00:00:00Z', filename: 'lab.pdf' },
+  isTelemetry: false,
+  isUnmapped: false,
+  info: 'Glucose marker info',
+  _rawJson: { history: [] },
+};
+
+describe('W4 changed controls: rendered DOM assertions (BiomarkerList / ClinicalEventDetail)', () => {
+  it('BiomarkerList Info icon renders min-h-6/min-w-6 and opens exactly one info modal; sort headers stay TH and toggle', () => {
+    const { container } = render(
+      React.createElement(
+        MemoryRouter,
+        null,
+        React.createElement(BiomarkerList, {
+          biomarkers: [biomarkerFixture],
+          groupedData: [['Group', [biomarkerFixture]]],
+          viewMode: 'table',
+          showCharts: false,
+          showDate: false,
+          showSource: false,
+        } as never),
+      ),
+    );
+    const icon = Array.from(container.querySelectorAll('svg')).find((svg) =>
+      (svg.getAttribute('class') ?? '').includes('min-h-6'),
+    );
+    expect(icon, 'Info icon with min-h-6/min-w-6 must render').toBeDefined();
+    expect(icon!.getAttribute('class')).toContain('min-w-6');
+
+    fireEvent.click(icon!);
+    act(() => undefined);
+    expect(container.querySelectorAll('.z-dropdown')).toHaveLength(1);
+    expect(container.textContent).toContain('Glucose marker info');
+    fireEvent.click(icon!);
+    act(() => undefined);
+    expect(container.querySelectorAll('.z-dropdown')).toHaveLength(1);
+
+    const sortTh = Array.from(container.querySelectorAll('th')).find((th) =>
+      th.textContent?.includes('examination_detail.biomarkers.table.biomarker'),
+    );
+    expect(sortTh, 'click-only sort header must render as TH').toBeDefined();
+    expect(sortTh!.tagName).toBe('TH');
+    fireEvent.click(sortTh!);
+    act(() => undefined);
+    expect(sortTh!.querySelector('svg.lucide-arrow-up'), 'sort handler fires').not.toBeNull();
+    fireEvent.click(sortTh!);
+    act(() => undefined);
+    expect(sortTh!.querySelector('svg.lucide-arrow-down'), 'sort handler toggles').not.toBeNull();
+  });
+
+  it('ClinicalEventDetail back button renders min-h-6 and navigates exactly once per activation', async () => {
+    vi.mocked(getEvent).mockRejectedValueOnce(new Error('missing'));
+    const { container } = render(
+      React.createElement(
+        MemoryRouter,
+        { initialEntries: ['/prev-page', '/events/e1'], initialIndex: 1 },
+        React.createElement(
+          Routes,
+          null,
+          React.createElement(Route, {
+            path: '/events/:eventId',
+            element: React.createElement(ClinicalEventDetail),
+          }),
+          React.createElement(Route, { path: '*', element: React.createElement(LocationProbe) }),
+        ),
+      ),
+    );
+    const back = await waitFor(() => {
+      const found = Array.from(container.querySelectorAll('button')).find(
+        (button) => button.textContent?.trim() === 'common.back',
+      );
+      expect(found, 'not-found back button must render').toBeDefined();
+      return found!;
+    });
+    expect(back.className).toContain('min-h-6');
+    fireEvent.click(back);
+    await waitFor(() =>
+      expect(container.querySelector('[data-testid="location-probe"]')!.textContent).toBe('/prev-page'),
+    );
+  });
+
+  it('ClinicalEventDetail graph/anatomy buttons render min-h-6 and fire their handlers once', async () => {
+    vi.mocked(getEvent).mockResolvedValueOnce({
+      id: 'e1',
+      patient_id: 'p1',
+      title: 'Migraine',
+      status: 'ACTIVE',
+      type_details: { name: 'Neurology', slug: 'migraine', color: '#6366f1' },
+      onset_date: '2026-01-01T00:00:00Z',
+      event_metadata: { body_location: { id: 'bs-1' } },
+      occurrences: [],
+      examinations: [],
+      observations: [],
+    } as never);
+    vi.mocked(anatomyService.get).mockResolvedValueOnce({
+      id: 'bs-1',
+      slug: 'heart',
+      name: 'Heart',
+      category: 'ORGAN',
+      class_concept_slug: 'organ',
+    } as never);
+    const { container } = render(
+      React.createElement(
+        MemoryRouter,
+        { initialEntries: ['/events/e1'] },
+        React.createElement(
+          Routes,
+          null,
+          React.createElement(Route, {
+            path: '/events/:eventId',
+            element: React.createElement(ClinicalEventDetail),
+          }),
+          React.createElement(Route, { path: '*', element: React.createElement(LocationProbe) }),
+        ),
+      ),
+    );
+    const findByTextPart = async (part: string): Promise<HTMLButtonElement> =>
+      waitFor(() => {
+        const found = Array.from(container.querySelectorAll('button')).find((button) =>
+          button.textContent?.includes(part),
+        );
+        expect(found, `button containing ${part} must render`).toBeDefined();
+        return found! as HTMLButtonElement;
+      });
+    const graphButton = await findByTextPart('View Relations Graph');
+    const anatomyButton = await findByTextPart('Open Anatomy Explorer');
+    expect(graphButton.className).toContain('min-h-6');
+    expect(anatomyButton.className).toContain('min-h-6');
+    expect(container.textContent).toContain('events.clinical_overview');
+
+    fireEvent.click(graphButton);
+    await waitFor(() =>
+      expect(container.querySelectorAll('[data-testid="graph-modal-mock"]')).toHaveLength(1),
+    );
+    fireEvent.click(graphButton);
+    act(() => undefined);
+    expect(container.querySelectorAll('[data-testid="graph-modal-mock"]')).toHaveLength(1);
+
+    fireEvent.click(anatomyButton);
+    await waitFor(() =>
+      expect(container.querySelector('[data-testid="location-probe"]')!.textContent).toBe('/anatomy'),
+    );
   });
 });
 

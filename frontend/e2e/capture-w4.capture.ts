@@ -401,42 +401,46 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
 
     const scratch = '/tmp/opencode/w4-capture-guard-selftest';
     rmSync(scratch, { recursive: true, force: true });
-    mkdirSync(join(scratch, 'evidence', 'x'), { recursive: true });
-    mkdirSync(join(scratch, 'outside'), { recursive: true });
-    mkdirSync(join(scratch, 'repo'), { recursive: true });
-    writeFileSync(join(scratch, 'outside', 'sample.txt'), 'x');
-    const symlinkTarget = join(scratch, 'evidence', 'escape');
-    const danglingTarget = join(scratch, 'evidence', 'dangling');
     try {
-      symlinkSync(join(scratch, 'outside'), symlinkTarget, 'dir');
-      symlinkSync(join(scratch, 'missing-target'), danglingTarget, 'dir');
-    } catch {
-      /* symlink support unavailable — the injected-realpath case below still covers the logic */
-    }
-    const scratchOpts: ContainmentOpts = {
-      evidenceRoot: join(scratch, 'evidence'),
-      repoRoot: join(scratch, 'repo'),
-      realpath: realpathSync as RealpathFn,
-      lstat: lstatSync as LstatFn,
-    };
-    expect(() => assertCapturePathContained(join(scratch, 'evidence', 'ok.png'), scratchOpts)).not.toThrow();
-    if (existsSync(symlinkTarget)) {
+      mkdirSync(join(scratch, 'evidence', 'x'), { recursive: true });
+      mkdirSync(join(scratch, 'outside'), { recursive: true });
+      mkdirSync(join(scratch, 'repo'), { recursive: true });
+      writeFileSync(join(scratch, 'outside', 'sample.txt'), 'x');
+      const symlinkTarget = join(scratch, 'evidence', 'escape');
+      const danglingTarget = join(scratch, 'evidence', 'dangling');
+      try {
+        symlinkSync(join(scratch, 'outside'), symlinkTarget, 'dir');
+        symlinkSync(join(scratch, 'missing-target'), danglingTarget, 'dir');
+      } catch {
+        /* symlink support unavailable — the injected-realpath case below still covers the logic */
+      }
+      const scratchOpts: ContainmentOpts = {
+        evidenceRoot: join(scratch, 'evidence'),
+        repoRoot: join(scratch, 'repo'),
+        realpath: realpathSync as RealpathFn,
+        lstat: lstatSync as LstatFn,
+      };
+      expect(() => assertCapturePathContained(join(scratch, 'evidence', 'ok.png'), scratchOpts)).not.toThrow();
+      if (existsSync(symlinkTarget)) {
+        expect(() =>
+          assertCapturePathContained(join(symlinkTarget, 'leak.png'), scratchOpts),
+        ).toThrow(/symlinked path component/);
+      }
+      if (lstatOrNull(danglingTarget, lstatSync as LstatFn)) {
+        expect(() =>
+          assertCapturePathContained(join(danglingTarget, 'leak.png'), scratchOpts),
+        ).toThrow(/symlinked path component/);
+      }
       expect(() =>
-        assertCapturePathContained(join(symlinkTarget, 'leak.png'), scratchOpts),
-      ).toThrow(/symlinked path component/);
+        assertCapturePathContained(join(scratch, 'evidence', 'x', 'y', 'ok.png'), {
+          ...scratchOpts,
+          realpath: ((p: string) =>
+            p === join(scratch, 'evidence', 'x') ? '/definitely/elsewhere' : p) as RealpathFn,
+        }),
+      ).toThrow(/outside the dev evidence root/);
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
     }
-    if (lstatOrNull(danglingTarget, lstatSync as LstatFn)) {
-      expect(() =>
-        assertCapturePathContained(join(danglingTarget, 'leak.png'), scratchOpts),
-      ).toThrow(/symlinked path component/);
-    }
-    expect(() =>
-      assertCapturePathContained(join(scratch, 'evidence', 'x', 'y', 'ok.png'), {
-        ...scratchOpts,
-        realpath: ((p: string) =>
-          p === join(scratch, 'evidence', 'x') ? '/definitely/elsewhere' : p) as RealpathFn,
-      }),
-    ).toThrow(/outside the dev evidence root/);
 
     expect(() => assertDemoServer({ demo_mode: false }, { instance: 'neuronection_health_demo' })).toThrow(
       /demo_mode=true/,
@@ -521,6 +525,16 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
     ).toThrow(/env value/);
     const leakMessage = catchMessage(() => assertNoCredentialLeak({ note: URL_PASSWORD_SAMPLE }, urlEnv));
     expect(leakMessage).not.toContain(URL_PASSWORD_SAMPLE);
+
+    const SHORT_SECRET = assembled('s', 'x');
+    const shortSecretEnv = { HA_DEMO_TOKEN: SHORT_SECRET };
+    expect(() => assertNoCredentialLeak({ note: assembled('leaked ', SHORT_SECRET) }, shortSecretEnv)).toThrow(
+      /env value/,
+    );
+    const shortSecretMessage = catchMessage(() =>
+      assertNoCredentialLeak({ note: assembled('leaked ', SHORT_SECRET) }, shortSecretEnv),
+    );
+    expect(shortSecretMessage).not.toContain(SHORT_SECRET);
 
     expect(() => pushNote([], assembled('note with ', COOKIE_SAMPLE, ' inside'), {})).toThrow(/cookie/);
     const cleanNotes: string[] = [];

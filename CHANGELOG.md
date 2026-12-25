@@ -32,6 +32,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   source scanner (`type-targets.test.ts`), rendered target/state assertions, a
   base-tree handler/visibility snapshot and shared audit-capture guards keep
   the fixes from regressing.
+- **Phone `/anatomy` no longer squeezes the body map and detail pane side by
+  side.** Below the `md` breakpoint the body map now stacks full-width above
+  the detail pane instead of competing for a fixed 240px row, so the detail
+  content is readable and unclipped at 320–390px; the ≥768px desktop side-by
+  side layout is unchanged.
 - **Dashboard calendar view dropdown now works and stays in sync.** The
   calendar card exposes a view-style dropdown; selecting a view previously
   snapped back to the configured default because `UniversalCalendar` reset its

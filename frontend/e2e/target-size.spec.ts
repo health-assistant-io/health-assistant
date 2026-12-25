@@ -4,8 +4,14 @@
  * jsdom cannot measure layout, so this spec proves what the structural scanner
  * claims in pixels: >=24x24 CSS px rendered targets for the changed controls
  * (anatomy chips/figure select/Clear, AuditViewer collapsed-row copy/expand
- * with adjacent-target separation at 390/1366), and no main horizontal overflow
- * at 320 CSS px on the changed routes. It skips cleanly (geometry-unverified)
+ * with adjacent-target separation at 390/1366, the BiomarkerList Info icon on
+ * /biomarkers and the ExaminationDetail full-report/organization-link targets
+ * on /examinations/<id> where the demo seed renders them, plus the
+ * ClinicalEventDetail not-found back button), and no main horizontal overflow
+ * at 320 CSS px on the changed routes. The ClinicalEventDetail graph/anatomy
+ * buttons and the ExaminationDetail draft/error/AI-toggle targets need seed or
+ * state the demo stack does not provide and are covered by the rendered DOM
+ * assertions in `src/tests/ux/` instead. It skips cleanly (geometry-unverified)
  * when the demo stack or `HA_DEMO_EMAIL`/`HA_DEMO_PASSWORD` are unavailable —
  * the availability pre-check is explicit and never relies on `loginDemo`
  * throwing. `HA_SYSTEM_*` is only needed for SYSTEM-only controls; the audit
@@ -247,7 +253,61 @@ test.describe('0022 W4 target-size geometry (supplementary)', () => {
         await page.goto(route, { waitUntil: 'load' });
         await settleApp(page);
         await assertNoMainOverflow(page);
+        if (route === '/biomarkers') {
+          await expectContentReady(
+            page,
+            async () => (await page.locator('[data-loading-state="true"]').count()) === 0,
+          );
+          const icons = page.locator('svg.min-h-6.min-w-6');
+          const iconCount = await icons.count();
+          for (let index = 0; index < Math.min(iconCount, 2); index += 1) {
+            const box = await icons.nth(index).boundingBox();
+            expect(box, `biomarker info icon ${index} geometry @${width}`).not.toBeNull();
+            expect(box!.height, `biomarker info icon ${index} height @${width}`).toBeGreaterThanOrEqual(24);
+            expect(box!.width, `biomarker info icon ${index} width @${width}`).toBeGreaterThanOrEqual(24);
+          }
+          if (iconCount >= 2) {
+            const first = (await icons.nth(0).boundingBox())!;
+            const second = (await icons.nth(1).boundingBox())!;
+            expect(overlaps(first, second), `biomarker info icons must not overlap @${width}`).toBe(false);
+          }
+        }
+        if (route.startsWith('/examinations/')) {
+          await expectContentReady(
+            page,
+            async () => (await page.locator('[data-loading-state="true"]').count()) === 0,
+          );
+          const fullReport = page.getByRole('button', { name: /full report/i });
+          const orgLink = page.locator('a[href^="/organizations/"]');
+          const boxes: Array<{ x: number; y: number; width: number; height: number }> = [];
+          if ((await fullReport.count()) > 0) {
+            const box = await fullReport.first().boundingBox();
+            expect(box, `full-report geometry @${width}`).not.toBeNull();
+            expect(box!.height, `full-report height @${width}`).toBeGreaterThanOrEqual(24);
+            expect(box!.width, `full-report width @${width}`).toBeGreaterThanOrEqual(24);
+            boxes.push(box!);
+          }
+          if ((await orgLink.count()) > 0) {
+            const box = await orgLink.first().boundingBox();
+            expect(box, `org link geometry @${width}`).not.toBeNull();
+            expect(box!.height, `org link height @${width}`).toBeGreaterThanOrEqual(24);
+            expect(box!.width, `org link width @${width}`).toBeGreaterThanOrEqual(24);
+            boxes.push(box!);
+          }
+          if (boxes.length === 2) {
+            expect(overlaps(boxes[0]!, boxes[1]!), `full-report/org-link must not overlap @${width}`).toBe(false);
+          }
+        }
       }
+      await page.goto('/events/w4-geometry-probe', { waitUntil: 'load' });
+      await settleApp(page);
+      await assertNoMainOverflow(page);
+      const back = page.getByRole('button', { name: /^back$/i });
+      await back.waitFor({ state: 'visible', timeout: 20_000 });
+      const backBox = await back.first().boundingBox();
+      expect(backBox, `event not-found back geometry @${width}`).not.toBeNull();
+      expect(backBox!.height, `event not-found back height @${width}`).toBeGreaterThanOrEqual(24);
+      expect(backBox!.width, `event not-found back width @${width}`).toBeGreaterThanOrEqual(24);
     }
     expect(FRONTEND_URL).toBeTruthy();
   });

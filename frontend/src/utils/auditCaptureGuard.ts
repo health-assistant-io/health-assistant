@@ -174,12 +174,15 @@ const JWT_SHAPE = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}/;
 const COOKIE_PAIR_SHAPE = /\b[\w.-]{2,}=[^;\s]{6,}\s*;\s*[\w.-]{2,}=/;
 const SINGLE_COOKIE_SHAPE = /(?:^|[^A-Za-z0-9_=-])[\w.-]{2,}=[A-Za-z0-9_=-]{16,}(?![A-Za-z0-9_=-])/;
 
+const SECRET_KEY_SHAPE = /_(PASSWORD|TOKEN|SECRET|KEY)$/;
+
 function sensitiveEnvValues(env: Record<string, string | undefined>): string[] {
   const values: string[] = [];
   for (const [key, value] of Object.entries(env)) {
-    if (typeof value !== 'string' || value.length < 4) continue;
+    if (typeof value !== 'string' || value.length === 0) continue;
     if (/^HA_(DEMO|SYSTEM)_/.test(key)) {
-      values.push(value);
+      const isSecretKey = SECRET_KEY_SHAPE.test(key);
+      if (isSecretKey || value.length >= 4) values.push(value);
     }
     if (/^HA_[A-Z0-9_]*URL$/.test(key)) {
       const userinfo = /[a-zA-Z][a-zA-Z0-9+.-]*:\/\/([^/@]+)@/.exec(value);

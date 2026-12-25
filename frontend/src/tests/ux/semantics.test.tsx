@@ -715,6 +715,9 @@ import AllergyDetail from '../../pages/Allergies/AllergyDetail';
 import { VaccinationList } from '../../pages/Vaccinations/VaccinationList';
 import { ClinicalEventList } from '../../pages/Events/ClinicalEventList';
 import ClinicalEventDetail from '../../pages/Events/ClinicalEventDetail';
+import { getExamination, getExaminationDocuments } from '../../services/examinationService';
+import { updateDocument } from '../../services/documentService';
+import { offlineService } from '../../services/offlineService';
 import NotificationManagement from '../../pages/Notifications/NotificationManagement';
 
 const SRC_ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -1336,6 +1339,107 @@ describe('W2 tabs, listbox and CatalogBrowser row semantics', () => {
     expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', overviewAgain.id);
     expect(headingOutlineIssues(document.body)).toEqual([]);
     await expectNoAxeViolations();
+  });
+
+  it('W4 changed ExaminationDetail controls render >=24px target classes and keep handlers (rendered DOM)', async () => {
+    const user = userEvent.setup();
+    vi.mocked(getExamination).mockResolvedValueOnce({
+      id: 'exam-1',
+      category: 'Blood Panel',
+      examination_date: '2026-01-02T00:00:00Z',
+      patient_id: 'patient-1',
+      doctors: [],
+      organization: { id: 'org-1', name: 'Clinic One' },
+      documents: [],
+      diagnoses: [],
+      medications: [],
+      extraction_status: 'completed',
+    } as never);
+    vi.mocked(offlineService.getDraft)
+      .mockResolvedValueOnce({ data: 'notes draft' } as never)
+      .mockResolvedValueOnce({ data: 'patient notes draft' } as never);
+    renderWithProviders(
+      <Routes>
+        <Route path="/examinations/:examinationId/:activeTab?" element={<ExaminationDetail />} />
+      </Routes>,
+      '/examinations/exam-1/overview',
+    );
+
+    const orgLink = await screen.findByRole('link', { name: 'Clinic One' });
+    expect(orgLink.className).toContain('px-3 py-1.5');
+
+    const restoreButtons = await screen.findAllByRole('button', {
+      name: en.examination_detail.overview.restore_draft,
+    });
+    expect(restoreButtons).toHaveLength(2);
+    for (const button of restoreButtons) {
+      expect(button.className).toContain('py-1.5');
+    }
+    vi.mocked(offlineService.getDraft).mockClear();
+    await user.click(restoreButtons[0]!);
+    await waitFor(() => expect(offlineService.getDraft).toHaveBeenCalledTimes(1));
+
+    const fullReport = screen.getByRole('button', {
+      name: new RegExp(en.examination_detail.widgets.full_report, 'i'),
+    });
+    expect(fullReport.className).toContain('min-h-6');
+    await user.click(fullReport);
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: en.examination_detail.tabs.biomarkers })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      ),
+    );
+  });
+
+  it('W4 ExaminationDetail repository controls render >=24px target classes and keep handlers (rendered DOM)', async () => {
+    const user = userEvent.setup();
+    vi.mocked(getExaminationDocuments).mockResolvedValueOnce([
+      {
+        id: 'doc-1',
+        filename: 'report.pdf',
+        status: 'failed',
+        include_in_extraction: true,
+        error_message: 'e'.repeat(60),
+        entities: {},
+      },
+    ] as never);
+    const { container } = renderWithProviders(
+      <Routes>
+        <Route path="/examinations/:examinationId/:activeTab?" element={<ExaminationDetail />} />
+      </Routes>,
+      '/examinations/exam-1/documents',
+    );
+
+    const errorSpan = await screen.findByText('e'.repeat(60));
+    expect(errorSpan.className).toContain('min-h-6');
+
+    const showMore = await screen.findByRole('button', { name: en.common.show_more });
+    expect(showMore.className).toContain('min-h-6');
+    await user.click(showMore);
+    const showLess = await screen.findByRole('button', { name: en.common.show_less });
+    expect(showLess.className).toContain('min-h-6');
+    await user.click(showLess);
+    await screen.findByRole('button', { name: en.common.show_more });
+
+    const aiToggle = await screen.findByTitle('AI extraction enabled — click to disable');
+    expect(aiToggle.className).toContain('py-1.5');
+    vi.mocked(updateDocument).mockClear();
+    vi.mocked(getExaminationDocuments).mockResolvedValueOnce([
+      {
+        id: 'doc-1',
+        filename: 'report.pdf',
+        status: 'failed',
+        include_in_extraction: false,
+        error_message: 'e'.repeat(60),
+        entities: {},
+      },
+    ] as never);
+    await user.click(aiToggle);
+    await waitFor(() => expect(updateDocument).toHaveBeenCalledTimes(1));
+
+    expect(screen.getByRole('tablist', { name: en.a11y.exam_tabs })).toBeInTheDocument();
+    expect(container.querySelector('[role="region"]')).not.toBeNull();
   });
 
   it('BiomarkerDetail tabs rove with arrows and keep TabInfoButton outside the tablist', async () => {

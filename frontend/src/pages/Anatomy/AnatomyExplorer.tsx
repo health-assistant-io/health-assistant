@@ -299,9 +299,9 @@ export const AnatomyExplorer: React.FC = () => {
         </div>
 
         {/* Main workspace: body map + detail */}
-        <div className="flex-1 flex gap-4 min-h-0">
+        <div className="flex-1 flex flex-col md:flex-row gap-4 min-h-0">
           {/* Left: body map */}
-          <div className="w-[240px] shrink-0 bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-2xl p-4 flex flex-col items-center">
+          <div className="w-full md:w-[240px] md:shrink-0 bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-2xl p-4 flex flex-col items-center">
             <div className="flex items-center justify-between w-full mb-3 gap-2">
               <p className="text-[10px] font-black uppercase text-muted-fg tracking-widest">
                 {t('anatomy.body_map')}
