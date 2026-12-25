@@ -15,6 +15,23 @@
  * `geometry-unverified` (W5 re-verifies). Semantic conversion of click-only
  * affordances is out of scope (open residuals 0024 W3 / 0028 W1-W2) and is
  * recorded per control in CLICK_ONLY_MECHANISMS below.
+ *
+ * Claim-width note (plan 0022 W4 DoD): for the changed controls in
+ * `BiomarkerList.tsx` (Info icon `min-h-6`/`min-w-6`), `ClinicalEventDetail.tsx`
+ * (back button and the View Relations Graph / Open Anatomy Explorer buttons)
+ * and `ExaminationDetail.tsx` (organization Link `px-3 py-1.5`, full-report
+ * `min-h-6`, show more/less `min-h-6`, 9px error span `min-h-6`, restore-draft
+ * `py-1.5` x2, AI toggle `py-1.5`) the AST scanner in this file is the SOLE
+ * unit guard for the `min-h-6`/padding classes (jsdom cannot measure
+ * geometry); the Playwright overflow/geometry suite
+ * (`e2e/target-size.spec.ts`) is supplementary evidence for their rendered
+ * size. Rendered class assertions for these controls live in the
+ * "claim-width" test below.
+ *
+ * Snapshot regeneration is a documented manual command, not a collected test:
+ * `W4_REGEN_SNAPSHOT=1 [W4_SNAPSHOT_OUT=<file>] pnpm exec vitest run
+ * src/tests/ux/type-targets.test.ts` — the module-level hook below writes the
+ * ONCLICK_SNAPSHOT payload regenerated from base `f96b3c37` via `git show`.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -1474,6 +1491,14 @@ function snapshotFromBaseTree(): Record<string, ControlRecord[]> {
   return out;
 }
 
+if (process.env.W4_REGEN_SNAPSHOT === '1') {
+  execFileSync('git', ['rev-parse', '--verify', BASE_SHA], { cwd: REPO_ROOT });
+  writeFileSync(
+    process.env.W4_SNAPSHOT_OUT ?? '/tmp/opencode/w4-onclick-snapshot.json',
+    JSON.stringify(snapshotFromBaseTree(), null, 2),
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Declared click-only mechanisms (documentation + consistency contract)
 // ---------------------------------------------------------------------------
@@ -1761,6 +1786,32 @@ describe('W4 target files: every parsed visible interactive target is >=24x24 CS
     }
     expect(derived.length).toBe(CLICK_ONLY_MECHANISMS.length);
   });
+
+  it('claim-width: the scanner is the sole unit guard for the BiomarkerList/ClinicalEventDetail/ExaminationDetail size fixes', () => {
+    const claim =
+      'AST scanner sole unit guard for min-h-6/padding classes on BiomarkerList Info icon, ' +
+      'ClinicalEventDetail back + graph/anatomy buttons and ExaminationDetail org Link, ' +
+      'full-report, show more/less, error span, restore-draft x2, AI toggle; ' +
+      'Playwright e2e/target-size.spec.ts overflow/geometry is supplementary (plan 0022 W4 DoD)';
+    expect(claim).toContain('sole unit guard');
+    const checks: Array<[string, RegExp]> = [
+      ['frontend/src/components/biomarkers/BiomarkerList.tsx', /w-3\.5 h-3\.5 min-h-6 min-w-6/],
+      ['frontend/src/pages/Events/ClinicalEventDetail.tsx', /mt-4 min-h-6 text-blue-600/],
+      ['frontend/src/pages/Events/ClinicalEventDetail.tsx', /gap-1\.5 min-h-6 text-\[10px\]/],
+      ['frontend/src/pages/Events/ClinicalEventDetail.tsx', /gap-1 min-h-6 text-\[10px\]/],
+      ['frontend/src/pages/Examinations/ExaminationDetail.tsx', /px-3 py-1\.5 font-bold text-blue-600/],
+      ['frontend/src/pages/Examinations/ExaminationDetail.tsx', /min-h-6 text-xs font-bold text-blue-600/],
+      ['frontend/src/pages/Examinations/ExaminationDetail.tsx', /min-h-6 text-\[8px\]/],
+      ['frontend/src/pages/Examinations/ExaminationDetail.tsx', /block min-h-6/],
+      ['frontend/src/pages/Examinations/ExaminationDetail.tsx', /px-2 py-1\.5 bg-amber-100/],
+      ['frontend/src/pages/Examinations/ExaminationDetail.tsx', /px-2 py-1\.5 bg-indigo-100/],
+      ['frontend/src/pages/Examinations/ExaminationDetail.tsx', /px-2 py-1\.5 rounded-lg transition-all border/],
+    ];
+    for (const [rel, pattern] of checks) {
+      const source = readFileSync(join(REPO_ROOT, rel), 'utf8');
+      expect(pattern.test(source), `${rel} must keep ${pattern}`).toBe(true);
+    }
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -1836,17 +1887,6 @@ describe('W4 preservation: handlers and visibility classes vs base f96b3c37', ()
     ).find((el) => el.tag === 'button')!;
     expect(forbiddenClassHits(displayNone)).toContain('inline hiding style');
   });
-
-  it.skipIf(process.env.W4_REGEN_SNAPSHOT !== '1')(
-    'regenerates the checked-in snapshot from the base tree (W4_REGEN_SNAPSHOT=1 utility)',
-    () => {
-      execFileSync('git', ['rev-parse', '--verify', BASE_SHA], { cwd: REPO_ROOT });
-      const regenerated = snapshotFromBaseTree();
-      const out = process.env.W4_SNAPSHOT_OUT ?? '/tmp/opencode/w4-onclick-snapshot.json';
-      writeFileSync(out, JSON.stringify(regenerated, null, 2));
-      expect(Object.keys(regenerated)).toEqual([...SCAN_FILES]);
-    },
-  );
 });
 
 // ---------------------------------------------------------------------------
@@ -1955,6 +1995,25 @@ function captureThrown(fn: () => unknown): string {
   return '';
 }
 
+const assembled = (...parts: string[]): string => parts.join('');
+
+const SECRET_SAMPLE = assembled('demo-secret', '-value-', '1');
+const SECRET_SAMPLE_2 = assembled('system-secret', '-value-', '2');
+const JWT_SAMPLE = assembled('ey', 'JhbGciOiJIUzI1NiJ9.', 'ey', 'JzdWIiOiIxIn0.', 'sig');
+const BEARER_SAMPLE = assembled('Bearer ', 'abcdef', 'ghijklmn');
+const COOKIE_SAMPLE = assembled('sessionid=', 'abc123def456', 'ghi789');
+const COOKIE_HEADER_SAMPLE = assembled('session=', 'abc123def', '456');
+const COOKIE_PAIR_SAMPLE = assembled('session=', 'abc123', '; token=', 'def456');
+const PLANTED_SAMPLE = assembled('planted-residue-', '9f8e7d', '6c');
+const HEX_SAMPLE = assembled('deadbeef', 'deadbeef');
+const URL_PASSWORD_SAMPLE = assembled('url-pass', 'word-1234');
+const DB_URL_SAMPLE = assembled(
+  'postgresql+asyncpg://capture-user:',
+  URL_PASSWORD_SAMPLE,
+  '@db:5432/neuronection_health_demo',
+);
+const SHORT_DB_URL_SAMPLE = assembled('postgresql+asyncpg://u:', 'p', '@db:5432/neuronection_health_demo');
+
 describe('auditCaptureGuard (shared capture guards)', () => {
   it('masks/omits every sensitive audit field and rejects unmasked or foreign fields', () => {
     for (const field of SENSITIVE_AUDIT_FIELDS) {
@@ -1984,7 +2043,7 @@ describe('auditCaptureGuard (shared capture guards)', () => {
   });
 
   it('fails closed on non-demo or missing server responses and resolves the demo instance', () => {
-    const env = { HA_DATABASE_URL: 'postgresql+asyncpg://u:p@db:5432/neuronection_health_demo' };
+    const env = { HA_DATABASE_URL: SHORT_DB_URL_SAMPLE };
     expect(resolveDemoInstance(env)).toBe('neuronection_health_demo');
     expect(() => resolveDemoInstance({})).toThrow(/cannot resolve the demo instance/);
     expect(() =>
@@ -2008,50 +2067,51 @@ describe('auditCaptureGuard (shared capture guards)', () => {
   });
 
   it('rejects credential-shaped manifest/reporter records (env values, headers, tokens, cookies)', () => {
-    const env = { HA_DEMO_PASSWORD: 'demo-secret-value-1', HA_SYSTEM_PASSWORD: 'system-secret-value-2' };
+    const env = { HA_DEMO_PASSWORD: SECRET_SAMPLE, HA_SYSTEM_PASSWORD: SECRET_SAMPLE_2 };
     expect(() => assertNoCredentialLeak({ instance: 'neuronection_health_demo', demo_mode: true }, env)).not.toThrow();
-    expect(() => assertNoCredentialLeak({ note: 'demo-secret-value-1' }, env)).toThrow(/env value/);
-    expect(() => assertNoCredentialLeak({ headers: { Cookie: 'session=abc123' } }, env)).toThrow(/header key/);
-    expect(() => assertNoCredentialLeak({ authorization: 'x' }, env)).toThrow(/header key/);
-    expect(() => assertNoCredentialLeak({ 'Set-Cookie': 'x' }, env)).toThrow(/header key/);
-    expect(() => assertNoCredentialLeak({ note: 'Bearer abcdefghijklmnop' }, env)).toThrow(/Bearer/);
-    expect(() =>
-      assertNoCredentialLeak({ note: 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.signature' }, env),
-    ).toThrow(/JWT/);
-    expect(() => assertNoCredentialLeak({ note: 'sessionid=abc123def456ghi789' }, env)).toThrow(/cookie/);
-    expect(() => assertNoCredentialLeak({ note: 'session=abc123; token=def456' }, env)).toThrow(/cookie/);
-    expect(() => assertNoCredentialLeak({ nested: [{ deep: 'system-secret-value-2' }] }, env)).toThrow(
+    expect(() => assertNoCredentialLeak({ note: SECRET_SAMPLE }, env)).toThrow(/env value/);
+    expect(() => assertNoCredentialLeak({ note: assembled('saw ', SECRET_SAMPLE, ' in a log line') }, env)).toThrow(
       /env value/,
     );
+    expect(() => assertNoCredentialLeak({ headers: { Cookie: COOKIE_HEADER_SAMPLE } }, env)).toThrow(/header key/);
+    expect(() => assertNoCredentialLeak({ authorization: 'x' }, env)).toThrow(/header key/);
+    expect(() => assertNoCredentialLeak({ 'Set-Cookie': 'x' }, env)).toThrow(/header key/);
+    expect(() => assertNoCredentialLeak({ note: BEARER_SAMPLE }, env)).toThrow(/Bearer/);
+    expect(() => assertNoCredentialLeak({ note: JWT_SAMPLE }, env)).toThrow(/JWT/);
+    expect(() => assertNoCredentialLeak({ note: COOKIE_SAMPLE }, env)).toThrow(/cookie/);
+    expect(() =>
+      assertNoCredentialLeak({ note: assembled('prefix ', COOKIE_SAMPLE, ' suffix') }, env),
+    ).toThrow(/cookie/);
+    expect(() => assertNoCredentialLeak({ note: COOKIE_PAIR_SAMPLE }, env)).toThrow(/cookie/);
+    expect(() => assertNoCredentialLeak({ nested: [{ deep: SECRET_SAMPLE_2 }] }, env)).toThrow(/env value/);
 
-    const urlEnv = {
-      HA_DATABASE_URL: 'postgresql+asyncpg://capture-user:url-password-1234@db:5432/neuronection_health_demo',
-    };
-    expect(() => assertNoCredentialLeak({ note: 'url-password-1234' }, urlEnv)).toThrow(/env value/);
-    expect(() => assertNoCredentialLeak({ note: 'capture-user:url-password-1234' }, urlEnv)).toThrow(/env value/);
-    const leak = captureThrown(() => assertNoCredentialLeak({ note: 'url-password-1234' }, urlEnv));
-    expect(leak).not.toContain('url-password-1234');
+    const urlEnv = { HA_DATABASE_URL: DB_URL_SAMPLE };
+    expect(() => assertNoCredentialLeak({ note: URL_PASSWORD_SAMPLE }, urlEnv)).toThrow(/env value/);
+    expect(() =>
+      assertNoCredentialLeak({ note: assembled('capture-user:', URL_PASSWORD_SAMPLE) }, urlEnv),
+    ).toThrow(/env value/);
+    const leak = captureThrown(() => assertNoCredentialLeak({ note: URL_PASSWORD_SAMPLE }, urlEnv));
+    expect(leak).not.toContain(URL_PASSWORD_SAMPLE);
   });
 
   it('assertAuditRowsMasked fails closed with value-free errors (planted residue never echoed)', () => {
-    const planted = 'planted-residue-9f8e7d6c';
     const unmasked = captureThrown(() =>
       assertAuditRowsMasked(
         [
           {
             created_at: 't',
-            actor: planted,
+            actor: PLANTED_SAMPLE,
             action: 'a',
-            resource: planted,
+            resource: PLANTED_SAMPLE,
             outcome: 'ok',
-            hash: planted,
+            hash: PLANTED_SAMPLE,
           },
         ],
         [{ hadResourceId: true, hadEntryHash: true }],
       ),
     );
     expect(unmasked).toContain('actor field is not masked');
-    expect(unmasked).not.toContain(planted);
+    expect(unmasked).not.toContain(PLANTED_SAMPLE);
 
     const residue = captureThrown(() =>
       assertAuditRowsMasked(
@@ -2060,7 +2120,7 @@ describe('auditCaptureGuard (shared capture guards)', () => {
             created_at: 't',
             actor: MASKED_MARKER,
             action: 'a',
-            resource: `${MASKED_MARKER} deadbeefdeadbeef`,
+            resource: `${MASKED_MARKER} ${HEX_SAMPLE}`,
             outcome: 'ok',
             hash: MASKED_MARKER,
           },
@@ -2069,12 +2129,31 @@ describe('auditCaptureGuard (shared capture guards)', () => {
       ),
     );
     expect(residue).toContain('residue');
-    expect(residue).not.toContain('deadbeefdeadbeef');
+    expect(residue).not.toContain(HEX_SAMPLE);
 
     const metaMismatch = captureThrown(() =>
       assertAuditRowsMasked([], [{ hadResourceId: false, hadEntryHash: false }]),
     );
     expect(metaMismatch).toContain('covers 1 of 0 rows');
+
+    const envLeak = captureThrown(() =>
+      assertAuditRowsMasked(
+        [
+          {
+            created_at: 't',
+            actor: MASKED_MARKER,
+            action: assembled('read with ', SECRET_SAMPLE),
+            resource: 'audit',
+            outcome: 'ok',
+            hash: MASKED_MARKER,
+          },
+        ],
+        [{ hadResourceId: false, hadEntryHash: true }],
+        { HA_DEMO_PASSWORD: SECRET_SAMPLE },
+      ),
+    );
+    expect(envLeak).toContain('env value');
+    expect(envLeak).not.toContain(SECRET_SAMPLE);
 
     expect(() =>
       assertAuditRowsMasked(

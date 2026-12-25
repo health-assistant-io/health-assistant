@@ -129,7 +129,11 @@ const RESIDUE_SHAPE = /[0-9a-f]{6,}|…/i;
  * fully masked. Errors are value-free (field/rule/length only) so a failure
  * can never echo sensitive cell content into logs or reports.
  */
-export function assertAuditRowsMasked(rows: RenderedAuditRow[], meta: MaskedRowMeta[]): void {
+export function assertAuditRowsMasked(
+  rows: RenderedAuditRow[],
+  meta: MaskedRowMeta[],
+  env: Record<string, string | undefined> = {},
+): void {
   if (rows.length !== meta.length) {
     throw new Error(
       `audit capture leak: masked metadata covers ${meta.length} of ${rows.length} rows`,
@@ -160,7 +164,7 @@ export function assertAuditRowsMasked(rows: RenderedAuditRow[], meta: MaskedRowM
       resource_type: row.resource,
       outcome: row.outcome,
     });
-    assertNoCredentialLeak(row);
+    assertNoCredentialLeak(row, env);
   }
 }
 
@@ -168,7 +172,7 @@ const FORBIDDEN_HEADER_KEY = /^(set-cookie|cookie|authorization)$/i;
 const BEARER_SHAPE = /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/;
 const JWT_SHAPE = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}/;
 const COOKIE_PAIR_SHAPE = /\b[\w.-]{2,}=[^;\s]{6,}\s*;\s*[\w.-]{2,}=/;
-const SINGLE_COOKIE_SHAPE = /^[\w.-]+=[A-Za-z0-9_=-]{16,}$/;
+const SINGLE_COOKIE_SHAPE = /(?:^|[^A-Za-z0-9_=-])[\w.-]{2,}=[A-Za-z0-9_=-]{16,}(?![A-Za-z0-9_=-])/;
 
 function sensitiveEnvValues(env: Record<string, string | undefined>): string[] {
   const values: string[] = [];

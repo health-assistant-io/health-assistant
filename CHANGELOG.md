@@ -25,8 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pinned per-hue AA foreground (`#000000` on the category hues + substance,
   `#ffffff` on `#6b7280` other) instead of white-on-hue (1.92–3.96:1), and the
   `View graph` hover no longer alters the pinned background (category-less
-  class-concept-only structures keep the legacy uncolored rendering without
-  crashing). A deterministic
+  class-concept-only structures resolve their `class_concept_slug`/class
+  concept to the matching category hue, falling back to `CATEGORY_COLORS.OTHER`
+  `#6b7280` with pinned `#ffffff` foreground (4.83:1), never
+  white-on-transparent). A deterministic
   source scanner (`type-targets.test.ts`), rendered target/state assertions, a
   base-tree handler/visibility snapshot and shared audit-capture guards keep
   the fixes from regressing.

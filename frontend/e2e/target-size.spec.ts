@@ -160,11 +160,21 @@ test.describe('0022 W4 target-size geometry (supplementary)', () => {
 
     const chipCount = await chips.count();
     expect(chipCount).toBeGreaterThanOrEqual(7);
+    const chipBoxes: Array<{ x: number; y: number; width: number; height: number }> = [];
     for (let index = 0; index < chipCount; index += 1) {
       const box = await chips.nth(index).boundingBox();
       expect(box, `chip ${index} geometry`).not.toBeNull();
       expect(box!.height, `chip ${index} height`).toBeGreaterThanOrEqual(24);
       expect(box!.width, `chip ${index} width`).toBeGreaterThanOrEqual(24);
+      chipBoxes.push(box!);
+    }
+    for (let i = 0; i < chipBoxes.length; i += 1) {
+      for (let j = i + 1; j < chipBoxes.length; j += 1) {
+        expect(
+          overlaps(chipBoxes[i]!, chipBoxes[j]!),
+          `anatomy chips ${i} and ${j} must not overlap`,
+        ).toBe(false);
+      }
     }
 
     const selectBox = await measuredBox(page, 'select[aria-label]');
@@ -174,11 +184,11 @@ test.describe('0022 W4 target-size geometry (supplementary)', () => {
     const firstChip = chips.first();
     const clear = page.locator('button', { hasText: /clear/i }).first();
     await firstChip.click();
+    expect(await clear.count(), 'Clear button must render while a filter is active').toBeGreaterThan(0);
     const clearBox = await clear.boundingBox();
-    if (clearBox) {
-      expect(clearBox.height).toBeGreaterThanOrEqual(24);
-      expect(clearBox.width).toBeGreaterThanOrEqual(24);
-    }
+    expect(clearBox, 'Clear button geometry').not.toBeNull();
+    expect(clearBox!.height).toBeGreaterThanOrEqual(24);
+    expect(clearBox!.width).toBeGreaterThanOrEqual(24);
   });
 
   test('@targets @w4 AuditViewer collapsed copy/expand are >=24px and non-overlapping at 390 and 1366', async ({

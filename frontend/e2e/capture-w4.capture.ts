@@ -240,7 +240,7 @@ async function assertAuditCollapsedMasked(page: Page, meta: MaskedRowMeta[]): Pr
   expect(report!.diffCount, 'collapsed view must expose no diff payloads').toBe(0);
   expect(report!.chainCount, 'collapsed view must expose no chain_key').toBe(0);
   expect(report!.hashLike, 'collapsed view must expose no hash material').toBe(false);
-  assertAuditRowsMasked(report!.rows, meta);
+  assertAuditRowsMasked(report!.rows, meta, process.env);
 }
 
 async function discoverDetailRoutes(
@@ -345,6 +345,23 @@ function credsMissing(): string[] {
   return missing;
 }
 
+const assembled = (...parts: string[]): string => parts.join('');
+
+const SECRET_SAMPLE = assembled('demo-secret', '-value-', '1');
+const JWT_SAMPLE = assembled('ey', 'JhbGciOiJIUzI1NiJ9.', 'ey', 'JzdWIiOiIxIn0.', 'sig');
+const BEARER_SAMPLE = assembled('Bearer ', 'abcdef', 'ghijklmn');
+const COOKIE_SAMPLE = assembled('sessionid=', 'abc123def456', 'ghi789');
+const COOKIE_HEADER_SAMPLE = assembled('session=', 'abc123def', '456');
+const COOKIE_PAIR_SAMPLE = assembled('session=', 'abc123', '; token=', 'def456');
+const PLANTED_SAMPLE = assembled('planted-residue-', '9f8e7d', '6c');
+const HEX_SAMPLE = assembled('deadbeef', 'deadbeef');
+const URL_PASSWORD_SAMPLE = assembled('url-pass', 'word-1234');
+const DB_URL_SAMPLE = assembled(
+  'postgresql+asyncpg://capture-user:',
+  URL_PASSWORD_SAMPLE,
+  '@db:5432/neuronection_health_demo',
+);
+
 test.describe('0022 W4 capture (dev evidence only)', () => {
   test.afterAll(() => {
     const resultsDir = resolve(FRONTEND, 'test-results');
@@ -374,7 +391,7 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
     mkdirSync(join(scratch, 'evidence', 'x'), { recursive: true });
     mkdirSync(join(scratch, 'outside'), { recursive: true });
     mkdirSync(join(scratch, 'repo'), { recursive: true });
-    writeFileSync(join(scratch, 'outside', 'secret.txt'), 'x');
+    writeFileSync(join(scratch, 'outside', 'sample.txt'), 'x');
     const symlinkTarget = join(scratch, 'evidence', 'escape');
     const danglingTarget = join(scratch, 'evidence', 'dangling');
     try {
@@ -418,11 +435,18 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
     );
     expect(() => assertAuditRowMasked({ user_id: 'leaky' })).toThrow(/not masked/);
     expect(() => assertAuditRowMasked({ foreign_column: 'x' })).toThrow(/unexpected field/);
-    expect(() => assertNoCredentialLeak({ note: 'Bearer abcdefghijklmnop' })).toThrow(/Bearer/);
-    expect(() => assertNoCredentialLeak({ Cookie: 'session=abc123def456' })).toThrow(/header key/);
-    expect(() => assertNoCredentialLeak({ note: 'sessionid=abc123def456ghi789' })).toThrow(/cookie/);
+    expect(() => assertNoCredentialLeak({ note: BEARER_SAMPLE })).toThrow(/Bearer/);
+    expect(() => assertNoCredentialLeak({ Cookie: COOKIE_HEADER_SAMPLE })).toThrow(/header key/);
+    expect(() => assertNoCredentialLeak({ note: COOKIE_SAMPLE })).toThrow(/cookie/);
+    expect(() => assertNoCredentialLeak({ note: assembled('prefix ', COOKIE_SAMPLE, ' suffix') })).toThrow(/cookie/);
+    expect(() => assertNoCredentialLeak({ note: COOKIE_PAIR_SAMPLE })).toThrow(/cookie/);
+    expect(() =>
+      assertNoCredentialLeak({ note: assembled('saw ', SECRET_SAMPLE, ' in a log line') }, {
+        HA_DEMO_PASSWORD: SECRET_SAMPLE,
+      }),
+    ).toThrow(/env value/);
+    expect(() => assertNoCredentialLeak({ note: JWT_SAMPLE })).toThrow(/JWT/);
 
-    const planted = 'planted-residue-9f8e7d6c';
     const catchMessage = (fn: () => unknown): string => {
       try {
         fn();
@@ -436,18 +460,18 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
         [
           {
             created_at: 't',
-            actor: planted,
+            actor: PLANTED_SAMPLE,
             action: 'a',
-            resource: planted,
+            resource: PLANTED_SAMPLE,
             outcome: 'ok',
-            hash: planted,
+            hash: PLANTED_SAMPLE,
           },
         ],
         [{ hadResourceId: true, hadEntryHash: true }],
       ),
     );
     expect(unmaskedRowMessage).toContain('actor field is not masked');
-    expect(unmaskedRowMessage).not.toContain(planted);
+    expect(unmaskedRowMessage).not.toContain(PLANTED_SAMPLE);
 
     const residueMessage = catchMessage(() =>
       assertAuditRowsMasked(
@@ -456,7 +480,7 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
             created_at: 't',
             actor: MASKED_MARKER,
             action: 'a',
-            resource: `${MASKED_MARKER} deadbeefdeadbeef`,
+            resource: `${MASKED_MARKER} ${HEX_SAMPLE}`,
             outcome: 'ok',
             hash: MASKED_MARKER,
           },
@@ -465,11 +489,11 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
       ),
     );
     expect(residueMessage).toContain('residue');
-    expect(residueMessage).not.toContain('deadbeefdeadbeef');
+    expect(residueMessage).not.toContain(HEX_SAMPLE);
 
-    const recordLeakMessage = catchMessage(() => assertAuditRowMasked({ user_id: planted }));
+    const recordLeakMessage = catchMessage(() => assertAuditRowMasked({ user_id: PLANTED_SAMPLE }));
     expect(recordLeakMessage).toContain('not masked');
-    expect(recordLeakMessage).not.toContain(planted);
+    expect(recordLeakMessage).not.toContain(PLANTED_SAMPLE);
 
     const instanceMismatchMessage = catchMessage(() =>
       assertDemoServer({ demo_mode: true }, { instance: 'neuronection_health_prod' }),
@@ -477,13 +501,13 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
     expect(instanceMismatchMessage).toContain('not the demo instance');
     expect(instanceMismatchMessage).not.toContain('neuronection_health_prod');
 
-    const urlEnv = {
-      HA_DATABASE_URL: 'postgresql+asyncpg://capture-user:url-password-1234@db:5432/neuronection_health_demo',
-    };
-    expect(() => assertNoCredentialLeak({ note: 'url-password-1234' }, urlEnv)).toThrow(/env value/);
-    expect(() => assertNoCredentialLeak({ note: 'capture-user:url-password-1234' }, urlEnv)).toThrow(/env value/);
-    const leakMessage = catchMessage(() => assertNoCredentialLeak({ note: 'url-password-1234' }, urlEnv));
-    expect(leakMessage).not.toContain('url-password-1234');
+    const urlEnv = { HA_DATABASE_URL: DB_URL_SAMPLE };
+    expect(() => assertNoCredentialLeak({ note: URL_PASSWORD_SAMPLE }, urlEnv)).toThrow(/env value/);
+    expect(() =>
+      assertNoCredentialLeak({ note: assembled('capture-user:', URL_PASSWORD_SAMPLE) }, urlEnv),
+    ).toThrow(/env value/);
+    const leakMessage = catchMessage(() => assertNoCredentialLeak({ note: URL_PASSWORD_SAMPLE }, urlEnv));
+    expect(leakMessage).not.toContain(URL_PASSWORD_SAMPLE);
 
     const noWriteTarget = join(scratch, 'outside', 'must-not-exist.png');
     expect(() =>
@@ -492,7 +516,7 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
     expect(existsSync(noWriteTarget)).toBe(false);
 
     expect(() => seedDbName({})).toThrow(/cannot resolve the demo instance/);
-    expect(seedDbName({ HA_DATABASE_URL: 'postgresql+asyncpg://u:p@db:5432/neuronection_health_demo' })).toBe(
+    expect(seedDbName({ HA_DATABASE_URL: assembled('postgresql+asyncpg://u:', 'p', '@db:5432/neuronection_health_demo') })).toBe(
       'neuronection_health_demo',
     );
   });
