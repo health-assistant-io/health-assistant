@@ -1,0 +1,178 @@
+/**
+ * Plan 0022 W4 — supplementary browser geometry/reflow evidence (demo stack only).
+ *
+ * jsdom cannot measure layout, so this spec proves what the structural scanner
+ * claims in pixels: >=24x24 CSS px rendered targets for the changed controls
+ * (anatomy chips/figure select/Clear, AuditViewer collapsed-row copy/expand
+ * with adjacent-target separation at 390/1366), and no main horizontal overflow
+ * at 320 CSS px on the changed routes. It skips cleanly (geometry-unverified)
+ * when the demo stack or `HA_DEMO_EMAIL`/`HA_DEMO_PASSWORD` are unavailable —
+ * the availability pre-check is explicit and never relies on `loginDemo`
+ * throwing. `HA_SYSTEM_*` is only needed for SYSTEM-only controls; the audit
+ * geometry uses the demo ADMIN credentials for tenant-scoped collapsed rows
+ * and never bypasses the permission gate. Run with a distinct output dir so the
+ * matrix report is never overwritten:
+ * `pnpm exec playwright test -c playwright.ux.config.ts e2e/target-size.spec.ts
+ *  --output=test-results/w4-targets --reporter=line --trace=off`
+ * (Playwright 1.65.2 has no `--video`/`--screenshot` CLI flags — the plan's
+ * verbatim command errors with `unknown option '--video=off'`; the spec forces
+ * `screenshot/video/trace: 'off'` through `test.use` so the intent holds).
+ */
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { rmSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+
+import {
+  API_URL,
+  FRONTEND_URL,
+  assertNoMainOverflow,
+  loginDemo,
+  seriousAxeViolations,
+} from './ux-helpers';
+
+const HERE = typeof __dirname === 'string' ? __dirname : resolve(process.cwd(), 'e2e');
+const FRONTEND = resolve(HERE, '..');
+
+test.use({ screenshot: 'off', video: 'off', trace: 'off' });
+
+const CHANGED_ROUTES = [
+  '/anatomy',
+  '/biomarkers',
+  '/events',
+  '/examinations',
+  '/admin/tenant/audit',
+  '/medications/catalog',
+  '/allergies/catalog',
+  '/biomarkers/catalog',
+];
+
+function credsMissing(): string[] {
+  const missing: string[] = [];
+  if (!process.env.HA_DEMO_EMAIL || !process.env.HA_DEMO_PASSWORD) missing.push('HA_DEMO_EMAIL/HA_DEMO_PASSWORD');
+  return missing;
+}
+
+async function apiAvailable(request: APIRequestContext): Promise<boolean> {
+  try {
+    const response = await request.get(`${API_URL}/config/public`, { timeout: 8000 });
+    return response.ok();
+  } catch {
+    return false;
+  }
+}
+
+async function measuredBox(page: Page, selector: string): Promise<{ width: number; height: number; x: number; y: number }> {
+  const locator = page.locator(selector).first();
+  await locator.waitFor({ state: 'visible', timeout: 15_000 });
+  const box = await locator.boundingBox();
+  expect(box, `no geometry for ${selector}`).not.toBeNull();
+  return box!;
+}
+
+function overlaps(
+  a: { x: number; y: number; width: number; height: number },
+  b: { x: number; y: number; width: number; height: number },
+): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+}
+
+test.describe('0022 W4 target-size geometry (supplementary)', () => {
+  test.afterAll(() => {
+    rmSync(resolve(FRONTEND, 'test-results/w4-targets'), { recursive: true, force: true });
+    rmSync(resolve(FRONTEND, 'test-results/w4-capture'), { recursive: true, force: true });
+  });
+
+  test.beforeEach(async ({ request }) => {
+    const missing = credsMissing();
+    test.skip(missing.length > 0, `geometry-unverified: missing ${missing.join(', ')}`);
+    test.skip(!(await apiAvailable(request)), 'geometry-unverified: demo API unavailable');
+  });
+
+  test('@targets @w4 anatomy chips/figure select are >=24px and /anatomy has zero serious axe findings at 390', async ({
+    page,
+    context,
+    request,
+  }) => {
+    await loginDemo(context, request);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/anatomy', { waitUntil: 'load' });
+
+    const serious = await seriousAxeViolations(page);
+    expect(serious.map((violation) => `${violation.id}: ${violation.nodes.length}`)).toEqual([]);
+
+    const chips = page.locator('button[aria-pressed]');
+    const chipCount = await chips.count();
+    expect(chipCount).toBeGreaterThanOrEqual(7);
+    for (let index = 0; index < chipCount; index += 1) {
+      const box = await chips.nth(index).boundingBox();
+      expect(box, `chip ${index} geometry`).not.toBeNull();
+      expect(box!.height, `chip ${index} height`).toBeGreaterThanOrEqual(24);
+      expect(box!.width, `chip ${index} width`).toBeGreaterThanOrEqual(24);
+    }
+
+    const selectBox = await measuredBox(page, 'select[aria-label]');
+    expect(selectBox.height).toBeGreaterThanOrEqual(24);
+    expect(selectBox.width).toBeGreaterThanOrEqual(24);
+
+    const firstChip = chips.first();
+    const clear = page.locator('button', { hasText: /clear/i }).first();
+    await firstChip.click();
+    const clearBox = await clear.boundingBox();
+    if (clearBox) {
+      expect(clearBox.height).toBeGreaterThanOrEqual(24);
+      expect(clearBox.width).toBeGreaterThanOrEqual(24);
+    }
+  });
+
+  test('@targets @w4 AuditViewer collapsed copy/expand are >=24px and non-overlapping at 390 and 1366', async ({
+    page,
+    context,
+    request,
+  }) => {
+    await loginDemo(context, request);
+    for (const width of [390, 1366]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 768 });
+      await page.goto('/admin/tenant/audit', { waitUntil: 'load' });
+      const copy = page.locator('[data-testid="audit-row"] [aria-label]').first();
+      const toggle = page.locator('[data-testid="audit-row-toggle"]').first();
+      const copyBox = await measuredBox(page, '[data-testid="audit-row"] [aria-label]');
+      const toggleBox = await measuredBox(page, '[data-testid="audit-row-toggle"]');
+      expect(copyBox.height, `copy height @${width}`).toBeGreaterThanOrEqual(24);
+      expect(copyBox.width, `copy width @${width}`).toBeGreaterThanOrEqual(24);
+      expect(toggleBox.height, `expand height @${width}`).toBeGreaterThanOrEqual(24);
+      expect(toggleBox.width, `expand width @${width}`).toBeGreaterThanOrEqual(24);
+      expect(overlaps(copyBox, toggleBox), `copy/expand adjacency @${width}`).toBe(false);
+      expect(await copy.count()).toBeGreaterThan(0);
+      expect(await toggle.count()).toBeGreaterThan(0);
+    }
+  });
+
+  test('@targets @w4 changed routes have no main horizontal overflow at 320 CSS px', async ({
+    page,
+    context,
+    request,
+  }) => {
+    await loginDemo(context, request);
+    await page.setViewportSize({ width: 320, height: 720 });
+    for (const route of CHANGED_ROUTES) {
+      await page.goto(route, { waitUntil: 'load' });
+      await assertNoMainOverflow(page);
+    }
+  });
+
+  test('@targets @w4 anatomy and changed routes have no main overflow at 390/1366', async ({
+    page,
+    context,
+    request,
+  }) => {
+    await loginDemo(context, request);
+    for (const width of [390, 1366]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 768 });
+      for (const route of CHANGED_ROUTES) {
+        await page.goto(route, { waitUntil: 'load' });
+        await assertNoMainOverflow(page);
+      }
+    }
+    expect(FRONTEND_URL).toBeTruthy();
+  });
+});

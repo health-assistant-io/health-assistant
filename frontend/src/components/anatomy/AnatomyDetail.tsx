@@ -27,6 +27,28 @@ interface Props {
   onViewGraph: () => void;
 }
 
+function hexLuminance(hex: string): number {
+  const raw = hex.replace('#', '');
+  const channels = [0, 2, 4].map((offset) => parseInt(raw.slice(offset, offset + 2), 16) / 255);
+  const linear = channels.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * linear[0]! + 0.7152 * linear[1]! + 0.0722 * linear[2]!;
+}
+
+function contrastRatio(fg: string, bg: string): number {
+  const a = hexLuminance(fg);
+  const b = hexLuminance(bg);
+  const [light, dark] = a > b ? [a, b] : [b, a];
+  return (light + 0.05) / (dark + 0.05);
+}
+
+/** Pinned per-hue AA foreground for CATEGORY_COLORS surfaces (HITL-UX-02 C):
+ * `#000000` for the CATEGORY_FILTERS hues + SUBSTANCE, `#ffffff` for OTHER. */
+export function categoryForeground(background: string): string {
+  return contrastRatio('#000000', background) >= contrastRatio('#ffffff', background)
+    ? '#000000'
+    : '#ffffff';
+}
+
 const CATEGORY_ICONS: Record<string, React.ReactNode> = {
   SYSTEM: <Layers className="w-5 h-5" />,
   REGION: <Box className="w-5 h-5" />,
@@ -99,8 +121,8 @@ export const AnatomyDetail: React.FC<Props> = ({
       >
         <div className="flex items-start gap-3">
           <div
-            className="w-12 h-12 rounded-xl flex items-center justify-center text-white shrink-0"
-            style={{ background: categoryColor }}
+            className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
+            style={{ background: categoryColor, color: categoryForeground(categoryColor) }}
           >
             {CATEGORY_ICONS[structure.category]}
           </div>
@@ -110,8 +132,8 @@ export const AnatomyDetail: React.FC<Props> = ({
             </h3>
             <div className="flex items-center gap-2 mt-1 flex-wrap">
               <span
-                className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full text-white"
-                style={{ background: categoryColor }}
+                className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full"
+                style={{ background: categoryColor, color: categoryForeground(categoryColor) }}
               >
                 {anatomyCategoryLabel(t, structure)}
               </span>
@@ -142,8 +164,8 @@ export const AnatomyDetail: React.FC<Props> = ({
         <div className="mt-3 flex gap-2">
           <button
             onClick={onViewGraph}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-white text-[10px] font-black uppercase tracking-widest transition-all hover:brightness-110 active:scale-[0.98]"
-            style={{ background: categoryColor }}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all hover:underline active:scale-[0.98]"
+            style={{ background: categoryColor, color: categoryForeground(categoryColor) }}
           >
             <Network className="w-3 h-3" />
             {t('anatomy.view_graph')}

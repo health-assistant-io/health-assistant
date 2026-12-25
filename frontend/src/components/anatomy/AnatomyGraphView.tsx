@@ -14,6 +14,7 @@ import type {
   AnatomyCategory,
 } from '../../types/anatomy';
 import { CATEGORY_COLORS } from '../../types/anatomy';
+import { categoryForeground } from './AnatomyDetail';
 import { useTranslation } from 'react-i18next';
 
 interface Props {
@@ -97,7 +98,7 @@ export const AnatomyGraphView: React.FC<Props> = ({
         data: { label: n.name },
         position: pos,
         style: {
-          color: '#fff',
+          color: categoryForeground(CATEGORY_COLORS[n.category]),
           borderRadius: '8px',
           background: CATEGORY_COLORS[n.category],
           border: isSelected

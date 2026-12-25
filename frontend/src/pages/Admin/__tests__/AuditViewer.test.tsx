@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -78,9 +78,9 @@ import { listTenants } from '../../../services/tenantService';
 import { useAccessStore } from '../../../store/slices/accessSlice';
 import AuditViewer from '../AuditViewer';
 
-function seedAccess(roles: string[]) {
+function seedAccess(roles: string[], permissions: string[] = ['audit:read', 'settings:read']) {
   useAccessStore.setState({
-    permissions: new Set(['audit:read', 'settings:read']),
+    permissions: new Set(permissions),
     roles,
     tenant: { id: 't1', name: 'Clinic' },
     patientGrants: [],
@@ -326,5 +326,56 @@ describe('AuditViewer (admin audit surface, ADR 0054 phase 3 UI)', () => {
       expect(exportAuditEvents).toHaveBeenCalledTimes(1);
     });
     expect(toast.warning).not.toHaveBeenCalled();
+  });
+
+  it('keeps the non-SYSTEM_ADMIN permission gate and server-side tenant scoping (audit:read only)', async () => {
+    seedAccess(['ADMIN'], ['audit:read']);
+    renderViewer();
+
+    await screen.findAllByTestId('audit-row');
+    expect(screen.queryByTestId('audit-tenant-picker')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('audit-all-toggle')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('audit-verify')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('audit-retention-card')).not.toBeInTheDocument();
+    expect(listTenants).not.toHaveBeenCalled();
+
+    const calls = vi.mocked(listAuditEvents).mock.calls;
+    const last = calls[calls.length - 1]![0]!;
+    expect(last.tenant_id).toBeNull();
+    expect(last.all).toBeUndefined();
+  });
+
+  it('fires copy/expand/export/verify exactly once and keeps >=24px row action targets (W4)', async () => {
+    const user = userEvent.setup();
+    seedAccess(['SYSTEM_ADMIN']);
+    vi.mocked(verifyAuditChain).mockResolvedValue({
+      chain: { chain_key: 'tenant:t1', ok: true, entries: 7, head_seq: 7, first_bad_seq: null, reason: 'ok' },
+    } as never);
+    vi.mocked(exportAuditEvents).mockResolvedValue({ truncated: false, totalMatched: 52 } as never);
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    renderViewer();
+
+    const rows = await screen.findAllByTestId('audit-row');
+    const row = rows[0]!;
+
+    const copyButton = within(row).getAllByLabelText('admin.audit.copy_hash')[0]!;
+    expect(copyButton.className).toContain('p-1.5');
+    await user.click(copyButton);
+    expect(writeText).toHaveBeenCalledTimes(1);
+
+    const toggle = within(row).getByTestId('audit-row-toggle');
+    expect(toggle.className).toContain('p-1.5');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(screen.getByTestId('audit-export-csv'));
+    await waitFor(() => expect(exportAuditEvents).toHaveBeenCalledTimes(1));
+
+    await user.click(screen.getByTestId('audit-verify'));
+    await waitFor(() => expect(verifyAuditChain).toHaveBeenCalledTimes(1));
+    expect(verifyAuditChain).toHaveBeenCalledWith({ tenantId: null, all: false });
   });
 });

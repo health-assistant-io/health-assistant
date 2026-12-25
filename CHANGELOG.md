@@ -13,6 +13,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **WCAG 2.5.8 touch-target hardening (≥24×24 CSS px) and anatomy category-color
+  contrast.** The anatomy category filter chips, figure select and Clear
+  button, the audit viewer row copy/expand controls and page-size select, the
+  biomarker list's 14px info icon, the clinical-event back/graph/anatomy
+  buttons, the examination detail restore-draft/show-more/less/inline controls
+  and the catalog `InfoSection` toggle now carry ≥24×24 hit areas via
+  padding/min-size only (no handler, API, permission or tenant-scoping
+  changes). Active anatomy category surfaces (filter chips, detail category
+  tile/badge/`View graph`, graph-modal `Open`, graph node labels) now use the
+  pinned per-hue AA foreground (`#000000` on the category hues + substance,
+  `#ffffff` on `#6b7280` other) instead of white-on-hue (1.92–3.96:1), and the
+  `View graph` hover no longer alters the pinned background. A deterministic
+  source scanner (`type-targets.test.ts`), rendered target/state assertions, a
+  base-tree handler/visibility snapshot and shared audit-capture guards keep
+  the fixes from regressing.
 - **Dashboard calendar view dropdown now works and stays in sync.** The
   calendar card exposes a view-style dropdown; selecting a view previously
   snapped back to the configured default because `UniversalCalendar` reset its

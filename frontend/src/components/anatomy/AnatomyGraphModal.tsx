@@ -19,6 +19,7 @@ import type {
   AnatomyCategory,
 } from '../../types/anatomy';
 import { CATEGORY_COLORS, CATEGORY_LABELS } from '../../types/anatomy';
+import { categoryForeground } from './AnatomyDetail';
 import { anatomyCategoryLabel } from '../../utils/anatomyCategory';
 
 const MAX_DEPTH = 3;
@@ -240,8 +241,11 @@ export const AnatomyGraphModal: React.FC<Props> = ({
               {onNavigate && (
                 <button
                   onClick={handleOpenSelected}
-                  className="flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest text-white transition-colors"
-                  style={{ background: CATEGORY_COLORS[selectedNode.category] }}
+                  className="flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest transition-colors"
+                  style={{
+                    background: CATEGORY_COLORS[selectedNode.category],
+                    color: categoryForeground(CATEGORY_COLORS[selectedNode.category]),
+                  }}
                 >
                   <ExternalLink className="w-3 h-3" />
                   {t('anatomy.graph_open')}

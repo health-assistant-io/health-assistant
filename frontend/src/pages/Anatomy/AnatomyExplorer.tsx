@@ -16,7 +16,7 @@ import { PageContainer } from '../../components/ui/PageContainer';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { BodyMapSVG, type BodyMapMarkerSpec } from '../../components/anatomy/BodyMapSVG';
 import { AnatomySearchPopup } from '../../components/anatomy/AnatomySearchPopup';
-import { AnatomyDetail } from '../../components/anatomy/AnatomyDetail';
+import { AnatomyDetail, categoryForeground } from '../../components/anatomy/AnatomyDetail';
 import { AnatomyGraphModal } from '../../components/anatomy/AnatomyGraphModal';
 import { AnatomyStructureForm } from '../../components/anatomy/AnatomyStructureForm';
 import { PositionEditor } from '../../components/anatomy/PositionEditor';
@@ -268,12 +268,19 @@ export const AnatomyExplorer: React.FC = () => {
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => toggleCategory(cat)}
-                className={`px-2.5 py-1 text-[10px] font-bold rounded-full transition-all ${
+                className={`px-2.5 py-1.5 text-[10px] font-bold rounded-full transition-all ${
                   isActive
-                    ? 'text-white'
+                    ? ''
                     : 'bg-gray-100 dark:bg-dark-bg text-muted-fg hover:bg-gray-200 dark:hover:bg-dark-border'
                 }`}
-                style={isActive ? { background: CATEGORY_COLORS[cat] } : {}}
+                style={
+                  isActive
+                    ? {
+                        background: CATEGORY_COLORS[cat],
+                        color: categoryForeground(CATEGORY_COLORS[cat]),
+                      }
+                    : {}
+                }
               >
                 {anatomyCategoryLabel(t, { category: cat, name: cat })}
               </button>
@@ -283,7 +290,7 @@ export const AnatomyExplorer: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveCategories(new Set())}
-              className="flex items-center gap-1 text-[10px] text-muted-fg hover:text-red-500 ml-1"
+              className="flex items-center gap-1 min-h-6 text-[10px] text-muted-fg hover:text-red-500 ml-1"
             >
               <X className="w-3 h-3" />
               {t('anatomy.clear')}
@@ -303,7 +310,7 @@ export const AnatomyExplorer: React.FC = () => {
                 value={figureSlug}
                 aria-label={t('anatomy.figure_select')}
                 onChange={(e) => setFigureSlug(e.target.value)}
-                className="text-[10px] font-black uppercase bg-gray-100 dark:bg-dark-bg text-gray-600 dark:text-dark-muted rounded-lg px-2 py-1 outline-hidden cursor-pointer"
+                className="text-[10px] font-black uppercase bg-gray-100 dark:bg-dark-bg text-gray-600 dark:text-dark-muted rounded-lg px-2 py-1 min-h-6 min-w-6 outline-hidden cursor-pointer"
               >
                 {Object.entries(figureGroups).map(([groupKey, figs]) => (
                   <optgroup key={groupKey} label={groupKey}>

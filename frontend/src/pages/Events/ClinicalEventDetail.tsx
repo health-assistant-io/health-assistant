@@ -193,7 +193,7 @@ const ClinicalEventDetail: React.FC = () => {
   if (!event) return (
     <div className="max-w-7xl mx-auto p-8 text-center">
       <h2 className="text-2xl font-bold text-gray-900 dark:text-dark-text">{t('events.not_found')}</h2>
-      <button onClick={() => navigate(-1)} className="mt-4 text-blue-600 hover:underline">{t('common.back')}</button>
+      <button onClick={() => navigate(-1)} className="mt-4 min-h-6 text-blue-600 hover:underline">{t('common.back')}</button>
     </div>
   );
 
@@ -476,14 +476,14 @@ const ClinicalEventDetail: React.FC = () => {
                     <div className="flex items-center gap-4 mt-3 pt-2 border-t border-gray-50 dark:border-dark-border">
                       <button
                         onClick={() => setIsGraphModalOpen(true)}
-                        className="flex items-center gap-1.5 text-[10px] font-bold text-indigo-500 hover:text-indigo-600 transition-colors"
+                        className="flex items-center gap-1.5 min-h-6 text-[10px] font-bold text-indigo-500 hover:text-indigo-600 transition-colors"
                       >
                         <Network className="w-3.5 h-3.5" />
                         View Relations Graph
                       </button>
                       <button
                         onClick={() => navigate('/anatomy')}
-                        className="flex items-center gap-1 text-[10px] font-bold text-blue-500 hover:text-blue-600 transition-colors"
+                        className="flex items-center gap-1 min-h-6 text-[10px] font-bold text-blue-500 hover:text-blue-600 transition-colors"
                       >
                         Open Anatomy Explorer →
                       </button>

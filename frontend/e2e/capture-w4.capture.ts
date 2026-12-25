@@ -1,0 +1,388 @@
+/**
+ * Plan 0022 W4 — scoped before/after capture + fail-closed audit pre-copy check.
+ *
+ * Runs only through `playwright.w4-capture.config.ts` (`.capture.ts` so the
+ * default `.*\.spec\.ts` matrix match excludes it). Every write goes through
+ * `assertCapturePathContained`, which fails closed (no writes) when
+ * `HA_CAPTURE_OUT` is unset, resolves outside
+ * `dev/projects/health-assistant/plans/evidence/ux-2026-12-22/`, or resolves
+ * inside the product repo — including symlink escapes, re-resolved after
+ * `mkdir` and again immediately before each write. The pre-capture server
+ * guard (`assertDemoServer`) aborts on a missing/false/error demo response and
+ * records only the server-reported mode. No storage-state, cookie, HAR,
+ * network or console capture; every manifest/reporter record passes
+ * `assertNoCredentialLeak`. The AuditViewer capture is the collapsed masked
+ * view only, asserted through the shared `auditCaptureGuard` predicates.
+ */
+import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+
+import { API_URL, loginDemo, setDark } from './ux-helpers';
+import {
+  MASKED_MARKER,
+  assertAuditRowMasked,
+  assertDemoServer,
+  assertNoCredentialLeak,
+  resolveDemoInstance,
+} from '../src/utils/auditCaptureGuard';
+
+const HERE = typeof __dirname === 'string' ? __dirname : resolve(process.cwd(), 'e2e');
+const FRONTEND = resolve(HERE, '..');
+const PRODUCT_REPO_ROOT = resolve(FRONTEND, '..');
+
+test.use({ screenshot: 'off', video: 'off', trace: 'off' });
+const EVIDENCE_ROOT = resolve(
+  FRONTEND,
+  '../../../dev/projects/health-assistant/plans/evidence/ux-2026-12-22',
+);
+
+const BASE_SHA = 'f96b3c37fc60787ea8818f3219ee3f21b572a09f';
+const CAPTURE_COMMAND =
+  'pnpm exec playwright test -c playwright.w4-capture.config.ts e2e/capture-w4.capture.ts --reporter=line --trace=off';
+const CAPTURE_COMMAND_PLAN_VERBATIM =
+  'pnpm exec playwright test -c playwright.w4-capture.config.ts e2e/capture-w4.capture.ts --reporter=line --trace=off --video=off --screenshot=off (Playwright 1.65.2 rejects --video/--screenshot CLI flags; the config + test.use force them off)';
+
+const VIEWPORTS = [
+  { name: '390', width: 390, height: 844 },
+  { name: '768', width: 768, height: 1024 },
+  { name: '1366', width: 1366, height: 768 },
+  { name: '1920', width: 1920, height: 1080 },
+  { name: '2560', width: 2560, height: 1440 },
+];
+
+const THEMES = ['light', 'dark'] as const;
+
+interface CaptureRoute {
+  name: string;
+  path: string;
+  maskAudit?: boolean;
+}
+
+const BASE_ROUTES: CaptureRoute[] = [
+  { name: 'anatomy', path: '/anatomy' },
+  { name: 'audit-collapsed-masked', path: '/admin/tenant/audit', maskAudit: true },
+  { name: 'biomarkers', path: '/biomarkers' },
+  { name: 'events', path: '/events' },
+  { name: 'examinations', path: '/examinations' },
+  { name: 'medications-catalog', path: '/medications/catalog' },
+  { name: 'allergies-catalog', path: '/allergies/catalog' },
+  { name: 'biomarkers-catalog', path: '/biomarkers/catalog' },
+];
+
+type RealpathFn = (path: string) => string;
+
+function canonicalize(target: string, realpath: RealpathFn): string {
+  const abs = resolve(target);
+  const missing: string[] = [];
+  let existing = abs;
+  while (!existsSync(existing)) {
+    missing.unshift(basename(existing));
+    const parent = dirname(existing);
+    if (parent === existing) throw new Error(`capture aborted: cannot canonicalize '${target}'`);
+    existing = parent;
+  }
+  const canonicalBase = realpath(existing);
+  return missing.length ? resolve(canonicalBase, ...missing) : canonicalBase;
+}
+
+function isInside(candidate: string, root: string): boolean {
+  const rel = relative(root, candidate);
+  return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
+}
+
+function assertCapturePathContained(
+  target: string,
+  opts: { evidenceRoot: string; repoRoot: string; realpath: RealpathFn },
+): string {
+  const canonical = canonicalize(target, opts.realpath);
+  const root = canonicalize(opts.evidenceRoot, opts.realpath);
+  if (!isInside(canonical, root)) {
+    throw new Error(`capture aborted: '${target}' resolves outside the dev evidence root`);
+  }
+  const repo = canonicalize(opts.repoRoot, opts.realpath);
+  if (isInside(canonical, repo)) {
+    throw new Error(`capture aborted: '${target}' resolves inside the product repo`);
+  }
+  return canonical;
+}
+
+function containmentOpts() {
+  return { evidenceRoot: EVIDENCE_ROOT, repoRoot: PRODUCT_REPO_ROOT, realpath: realpathSync as RealpathFn };
+}
+
+function resolveCaptureOut(raw: string | undefined): string {
+  if (!raw || !raw.trim()) throw new Error('capture aborted: HA_CAPTURE_OUT is unset');
+  return assertCapturePathContained(resolve(raw.trim()), containmentOpts());
+}
+
+function writeCaptureFile(target: string, contents: string): string {
+  const safe = assertCapturePathContained(target, containmentOpts());
+  writeFileSync(safe, contents);
+  return safe;
+}
+
+function screenshotPath(root: string, name: string): string {
+  return assertCapturePathContained(join(root, `${name}.png`), containmentOpts());
+}
+
+function seedDbName(env: Record<string, string | undefined>): string {
+  return resolveDemoInstance(env);
+}
+
+async function maskAuditRows(page: Page): Promise<void> {
+  await page.evaluate((marker) => {
+    const table = document.querySelector('[data-testid="audit-table"]');
+    if (!table) return;
+    table.querySelectorAll('[title]').forEach((el) => el.removeAttribute('title'));
+    table.querySelectorAll('[data-testid="audit-entry_hash"]').forEach((el) => {
+      el.textContent = marker;
+    });
+    table.querySelectorAll('[data-testid="audit-row"]').forEach((row) => {
+      const cells = row.querySelectorAll('td');
+      if (cells[1]) cells[1]!.textContent = marker;
+      if (cells[3]) cells[3]!.querySelectorAll('span').forEach((el) => (el.textContent = marker));
+    });
+  }, MASKED_MARKER);
+}
+
+async function assertAuditCollapsedMasked(page: Page): Promise<void> {
+  const report = await page.evaluate(() => {
+    const table = document.querySelector('[data-testid="audit-table"]');
+    if (!table) return null;
+    const rows = Array.from(table.querySelectorAll('[data-testid="audit-row"]')).map((row) => {
+      const cells = row.querySelectorAll('td');
+      return {
+        created_at: cells[0]?.textContent?.trim() ?? '',
+        actor: cells[1]?.textContent?.trim() ?? '',
+        action: cells[2]?.textContent?.trim() ?? '',
+        resource: cells[3]?.textContent?.trim() ?? '',
+        outcome: cells[4]?.textContent?.trim() ?? '',
+      };
+    });
+    return {
+      titleCount: table.querySelectorAll('[title]').length,
+      diffCount: table.querySelectorAll('[data-testid^="audit-diff-"]').length,
+      chainCount: table.querySelectorAll('[data-testid="audit-chain-key"]').length,
+      hashLike: /[0-9a-f]{16,}/i.test(table.textContent ?? ''),
+      rows,
+    };
+  });
+  expect(report, 'audit table missing').not.toBeNull();
+  expect(report!.titleCount, 'audit title tooltips must be stripped').toBe(0);
+  expect(report!.diffCount, 'collapsed view must expose no diff payloads').toBe(0);
+  expect(report!.chainCount, 'collapsed view must expose no chain_key').toBe(0);
+  expect(report!.hashLike, 'collapsed view must expose no hash material').toBe(false);
+  for (const row of report!.rows) {
+    expect(row.actor).toBe(MASKED_MARKER);
+    expect(row.resource.includes(MASKED_MARKER)).toBe(true);
+    assertAuditRowMasked({
+      created_at: row.created_at,
+      action: row.action,
+      resource_type: row.resource,
+      outcome: row.outcome,
+    });
+    assertNoCredentialLeak(row, process.env);
+  }
+}
+
+async function discoverDetailRoutes(request: APIRequestContext): Promise<CaptureRoute[]> {
+  const extra: CaptureRoute[] = [];
+  const tryList = async (path: string, name: string): Promise<void> => {
+    try {
+      const response = await request.get(`${API_URL}${path}`, { timeout: 8000 });
+      if (!response.ok()) return;
+      const body = await response.json();
+      const items: Array<{ id?: string }> = Array.isArray(body) ? body : body?.items ?? [];
+      const id = items[0]?.id;
+      if (typeof id === 'string' && id) extra.push({ name: `${name}-detail`, path: `/${name}/${id}` });
+    } catch {
+      /* no seeded detail available */
+    }
+  };
+  await tryList('/clinical-events?limit=1', 'events');
+  await tryList('/examinations?limit=1', 'examinations');
+  return extra;
+}
+
+function credsMissing(): string[] {
+  const missing: string[] = [];
+  if (!process.env.HA_DEMO_EMAIL || !process.env.HA_DEMO_PASSWORD) missing.push('HA_DEMO_EMAIL/HA_DEMO_PASSWORD');
+  return missing;
+}
+
+test.describe('0022 W4 capture (dev evidence only)', () => {
+  test.afterAll(() => {
+    for (const dir of ['test-results/w4-capture', 'test-results/w4-targets']) {
+      rmSync(resolve(FRONTEND, dir), { recursive: true, force: true });
+    }
+  });
+
+  test('guard self-tests fail closed (path containment, non-demo, unmasked fields, credential leaks)', () => {
+    expect(() => resolveCaptureOut(undefined)).toThrow(/HA_CAPTURE_OUT is unset/);
+    expect(() => resolveCaptureOut('   ')).toThrow(/HA_CAPTURE_OUT is unset/);
+    expect(() =>
+      assertCapturePathContained(join(PRODUCT_REPO_ROOT, 'frontend', 'evil.png'), containmentOpts()),
+    ).toThrow(/inside the product repo|outside the dev evidence root/);
+    expect(() => assertCapturePathContained('/tmp/opencode/outside.png', containmentOpts())).toThrow(
+      /outside the dev evidence root/,
+    );
+
+    const scratch = '/tmp/opencode/w4-capture-guard-selftest';
+    rmSync(scratch, { recursive: true, force: true });
+    mkdirSync(join(scratch, 'evidence', 'x'), { recursive: true });
+    mkdirSync(join(scratch, 'outside'), { recursive: true });
+    mkdirSync(join(scratch, 'repo'), { recursive: true });
+    writeFileSync(join(scratch, 'outside', 'secret.txt'), 'x');
+    const symlinkTarget = join(scratch, 'evidence', 'escape');
+    try {
+      symlinkSync(join(scratch, 'outside'), symlinkTarget, 'dir');
+    } catch {
+      /* symlink support unavailable — the injected-realpath case below still covers the logic */
+    }
+    const scratchOpts = {
+      evidenceRoot: join(scratch, 'evidence'),
+      repoRoot: join(scratch, 'repo'),
+      realpath: realpathSync as RealpathFn,
+    };
+    expect(() => assertCapturePathContained(join(scratch, 'evidence', 'ok.png'), scratchOpts)).not.toThrow();
+    if (existsSync(symlinkTarget)) {
+      expect(() =>
+        assertCapturePathContained(join(symlinkTarget, 'leak.png'), scratchOpts),
+      ).toThrow(/outside the dev evidence root/);
+    }
+    expect(() =>
+      assertCapturePathContained(join(scratch, 'evidence', 'x', 'y', 'ok.png'), {
+        ...scratchOpts,
+        realpath: ((p: string) =>
+          p === join(scratch, 'evidence', 'x') ? '/definitely/elsewhere' : p) as RealpathFn,
+      }),
+    ).toThrow(/outside the dev evidence root/);
+
+    expect(() => assertDemoServer({ demo_mode: false }, { instance: 'neuronection_health_demo' })).toThrow(
+      /demo_mode=true/,
+    );
+    expect(() => assertDemoServer({}, { instance: 'neuronection_health_demo' })).toThrow(/demo_mode=true/);
+    expect(() => assertDemoServer(null, { instance: 'neuronection_health_demo' })).toThrow(/no server response/);
+    expect(() => assertDemoServer({ demo_mode: true }, { instance: 'neuronection_health_prod' })).toThrow(
+      /not the demo instance/,
+    );
+    expect(() => assertAuditRowMasked({ user_id: 'leaky' })).toThrow(/not masked/);
+    expect(() => assertAuditRowMasked({ foreign_column: 'x' })).toThrow(/unexpected field/);
+    expect(() => assertNoCredentialLeak({ note: 'Bearer abcdefghijklmnop' })).toThrow(/Bearer/);
+    expect(() => assertNoCredentialLeak({ Cookie: 'session=abc123def456' })).toThrow(/header key/);
+    expect(() => assertNoCredentialLeak({ note: 'sessionid=abc123def456ghi789' })).toThrow(/cookie/);
+
+    const noWriteTarget = join(scratch, 'outside', 'must-not-exist.png');
+    expect(() =>
+      writeCaptureFile(noWriteTarget, 'x'),
+    ).toThrow(/outside the dev evidence root|inside the product repo/);
+    expect(existsSync(noWriteTarget)).toBe(false);
+
+    expect(() => seedDbName({})).toThrow(/cannot resolve the demo instance/);
+    expect(seedDbName({ HA_DATABASE_URL: 'postgresql+asyncpg://u:p@db:5432/neuronection_health_demo' })).toBe(
+      'neuronection_health_demo',
+    );
+  });
+
+  test('before/after captures at 390/768/1366/1920/2560 light+dark (demo stack only)', async ({
+    page,
+    context,
+    request,
+  }) => {
+    const missing = credsMissing();
+    test.skip(missing.length > 0, `geometry-unverified: missing ${missing.join(', ')}`);
+
+    let config: unknown;
+    try {
+      const response = await request.get(`${API_URL}/config/public`, { timeout: 8000 });
+      if (!response.ok()) {
+        test.skip(true, 'geometry-unverified: demo API unavailable');
+        return;
+      }
+      config = await response.json();
+    } catch {
+      test.skip(true, 'geometry-unverified: demo API unavailable');
+      return;
+    }
+
+    const instance = seedDbName(process.env);
+    const guard = assertDemoServer(config, { instance, env: process.env });
+
+    const outRoot = resolveCaptureOut(process.env.HA_CAPTURE_OUT);
+    mkdirSync(outRoot, { recursive: true });
+    const finalRoot = assertCapturePathContained(outRoot, containmentOpts());
+
+    await loginDemo(context, request);
+
+    const routes: CaptureRoute[] = [...BASE_ROUTES, ...(await discoverDetailRoutes(request))];
+    const captured: string[] = [];
+    const notes: string[] = [];
+
+    for (const viewport of VIEWPORTS) {
+      for (const theme of THEMES) {
+        await page.setViewportSize({ width: viewport.width, height: viewport.height });
+        await setDark(page, theme === 'dark');
+        for (const route of routes) {
+          await page.goto(route.path, { waitUntil: 'load' });
+          if (route.maskAudit) {
+            await maskAuditRows(page);
+            await assertAuditCollapsedMasked(page);
+          }
+          const name = `${route.name}-${viewport.name}-${theme}`;
+          await page.screenshot({ path: screenshotPath(finalRoot, name), fullPage: true });
+          captured.push(name);
+        }
+        if (viewport.name === '390' && theme === 'light') {
+          await page.goto('/anatomy', { waitUntil: 'load' });
+          try {
+            await page.locator('button:not([aria-pressed])').first().waitFor({ timeout: 8000 });
+            await page.screenshot({ path: screenshotPath(finalRoot, `anatomy-landing-390-light`), fullPage: true });
+            const firstSystem = page.locator('.grid button').first();
+            if (await firstSystem.count()) {
+              await firstSystem.click();
+              await page.waitForTimeout(500);
+              await page.screenshot({ path: screenshotPath(finalRoot, 'anatomy-detail-390-light'), fullPage: true });
+              const viewGraph = page.getByRole('button', { name: /graph/i }).first();
+              if (await viewGraph.count()) {
+                await viewGraph.hover();
+                await page.screenshot({ path: screenshotPath(finalRoot, 'anatomy-detail-hover-390-light') });
+                await viewGraph.click();
+                await page.waitForTimeout(500);
+                await page.screenshot({ path: screenshotPath(finalRoot, 'anatomy-graph-modal-390-light') });
+              }
+            }
+          } catch {
+            notes.push('anatomy selected-structure/graph-modal states unavailable in this seed');
+          }
+        }
+      }
+    }
+
+    const manifest = {
+      wave: '0022-W4',
+      capture_set: process.env.HA_CAPTURE_SET ?? 'after',
+      base_sha: BASE_SHA,
+      implementation_sha: process.env.HA_CAPTURE_SHA ?? 'uncommitted working tree',
+      command: CAPTURE_COMMAND,
+      command_plan_verbatim: CAPTURE_COMMAND_PLAN_VERBATIM,
+      demo_instance: guard.instance,
+      demo_mode: 'true (server-reported)',
+      routes: routes.map((route) => route.path),
+      viewports: VIEWPORTS.map((viewport) => viewport.name),
+      themes: [...THEMES],
+      captured,
+      audit_mask_check: 'passed (collapsed masked view only; diff payloads absent)',
+      reduced_motion: 'n/a (no motion introduced; graph edge animation pre-existing and unchanged)',
+      geometry_status:
+        process.env.HA_GEOMETRY_STATUS ??
+        'geometry-unverified (target-size.spec.ts not run in this capture; W5 re-verifies)',
+      notes,
+    };
+    assertNoCredentialLeak(manifest, process.env);
+    writeCaptureFile(join(finalRoot, 'manifest.json'), JSON.stringify(manifest, null, 2));
+
+    expect(readFileSync(join(finalRoot, 'manifest.json'), 'utf8')).toContain('geometry_status');
+    expect(captured.length).toBeGreaterThan(0);
+  });
+});

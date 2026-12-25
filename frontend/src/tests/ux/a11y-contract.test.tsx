@@ -366,7 +366,10 @@ vi.mock('../../components/anatomy/atlas', () => ({
 
 vi.mock('../../components/anatomy/AnatomySearchPopup', () => ({ AnatomySearchPopup: () => null }));
 vi.mock('../../components/anatomy/BodyMapSVG', () => ({ BodyMapSVG: () => null }));
-vi.mock('../../components/anatomy/AnatomyDetail', () => ({ AnatomyDetail: () => null }));
+vi.mock('../../components/anatomy/AnatomyDetail', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../components/anatomy/AnatomyDetail')>();
+  return { ...actual, AnatomyDetail: () => null };
+});
 vi.mock('../../components/anatomy/AnatomyGraphModal', () => ({ AnatomyGraphModal: () => null }));
 vi.mock('../../components/anatomy/AnatomyStructureForm', () => ({ AnatomyStructureForm: () => null }));
 vi.mock('../../components/anatomy/PositionEditor', () => ({ PositionEditor: () => null }));
