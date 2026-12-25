@@ -60,7 +60,8 @@ export const FALLBACK_HUE = CATEGORY_COLORS.OTHER;
 /**
  * Resolve the AnatomyCategory key for a structure from the backend fields that
  * actually carry taxonomy: the uppercase `category` when present, else the
- * canonical lowercase `class_concept_slug`; unmapped slugs fall back to OTHER.
+ * canonical lowercase `class_concept_slug`; unmapped (and inherited-property)
+ * slugs fall back to OTHER.
  */
 export function anatomyCategoryKeyOf(structure: {
   category?: AnatomyCategory | string | null;
@@ -70,7 +71,10 @@ export function anatomyCategoryKeyOf(structure: {
   if (category && Object.prototype.hasOwnProperty.call(CATEGORY_COLORS, category)) {
     return category as AnatomyCategory;
   }
-  return SLUG_TO_CATEGORY[(structure.class_concept_slug ?? '').toLowerCase()] ?? 'OTHER';
+  const slug = (structure.class_concept_slug ?? '').toLowerCase();
+  return Object.prototype.hasOwnProperty.call(SLUG_TO_CATEGORY, slug)
+    ? SLUG_TO_CATEGORY[slug]!
+    : 'OTHER';
 }
 
 /** CATEGORY_COLORS hue for a structure — never undefined (OTHER fallback). */

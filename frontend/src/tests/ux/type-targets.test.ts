@@ -56,6 +56,8 @@ import {
   SENSITIVE_AUDIT_FIELDS,
 } from '../../utils/auditCaptureGuard';
 import { AnatomyExplorer } from '../../pages/Anatomy/AnatomyExplorer';
+import { anatomyCategoryKeyOf, categoryForeground } from '../../components/anatomy/AnatomyDetail';
+import { CATEGORY_COLORS } from '../../types/anatomy';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, '../..');
@@ -2213,5 +2215,69 @@ describe('auditCaptureGuard (shared capture guards)', () => {
         [{ hadResourceId: false, hadEntryHash: false }],
       ),
     ).not.toThrow();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Tests — anatomy category resolver (inherited-property slug fixtures)
+// ---------------------------------------------------------------------------
+
+function fixtureContrast(fgHex: string, bgHex: string): number {
+  const luminance = (hex: string): number => {
+    const raw = hex.replace('#', '');
+    const lin = [0, 2, 4].map((offset) => {
+      const c = parseInt(raw.slice(offset, offset + 2), 16) / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * lin[0]! + 0.7152 * lin[1]! + 0.0722 * lin[2]!;
+  };
+  const a = luminance(fgHex);
+  const b = luminance(bgHex);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+describe('anatomy category resolver: inherited-property slugs fall back to OTHER', () => {
+  const KNOWN_KEYS = [
+    'SYSTEM',
+    'REGION',
+    'ORGAN',
+    'ORGAN_PART',
+    'TISSUE',
+    'CELL',
+    'SUBSTANCE',
+    'JOINT',
+    'OTHER',
+  ];
+
+  it('resolves crafted prototype slugs to OTHER with the pinned AA pair and keeps normal slugs/categories', () => {
+    for (const slug of [
+      'constructor',
+      'toString',
+      'hasOwnProperty',
+      'valueOf',
+      '__proto__',
+      '__defineGetter__',
+    ]) {
+      expect(anatomyCategoryKeyOf({ category: null, class_concept_slug: slug }), slug).toBe('OTHER');
+      expect(
+        anatomyCategoryKeyOf({ category: null, class_concept_slug: slug.toUpperCase() }),
+        slug,
+      ).toBe('OTHER');
+    }
+    expect(anatomyCategoryKeyOf({ category: null, class_concept_slug: 'system' })).toBe('SYSTEM');
+    expect(anatomyCategoryKeyOf({ category: null, class_concept_slug: 'organ-part' })).toBe('ORGAN_PART');
+    expect(anatomyCategoryKeyOf({ category: 'CELL', class_concept_slug: 'system' })).toBe('CELL');
+
+    const fallbackHue = CATEGORY_COLORS.OTHER;
+    expect(fallbackHue).toBe('#6b7280');
+    expect(categoryForeground(fallbackHue)).toBe('#ffffff');
+    expect(fixtureContrast('#ffffff', fallbackHue)).toBeGreaterThanOrEqual(4.5);
+
+    for (const slug of ['system', 'constructor', '__proto__', null]) {
+      expect(KNOWN_KEYS).toContain(anatomyCategoryKeyOf({ category: null, class_concept_slug: slug }));
+    }
+    for (const category of Object.keys(CATEGORY_COLORS)) {
+      expect(KNOWN_KEYS).toContain(anatomyCategoryKeyOf({ category }));
+    }
   });
 });
