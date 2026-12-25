@@ -22,16 +22,30 @@
  * view only, asserted through the shared `auditCaptureGuard` predicates.
  */
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+  type Stats,
+} from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import { API_URL, loginDemo, setDark } from './ux-helpers';
 import {
   MASKED_MARKER,
   assertAuditRowMasked,
+  assertAuditRowsMasked,
   assertDemoServer,
   assertNoCredentialLeak,
   resolveDemoInstance,
+  type MaskedRowMeta,
+  type RenderedAuditRow,
 } from '../src/utils/auditCaptureGuard';
 
 const HERE = typeof __dirname === 'string' ? __dirname : resolve(process.cwd(), 'e2e');
@@ -45,10 +59,13 @@ const EVIDENCE_ROOT = resolve(
 );
 
 const BASE_SHA = 'f96b3c37fc60787ea8818f3219ee3f21b572a09f';
-const CAPTURE_COMMAND =
-  'pnpm exec playwright test -c playwright.w4-capture.config.ts e2e/capture-w4.capture.ts --reporter=line --trace=off';
+
+function captureCommand(captureSet: string): string {
+  return `pnpm exec playwright test -c playwright.w4-capture.config.ts e2e/capture-w4.capture.ts --output=test-results/w4-capture-${captureSet} --reporter=line`;
+}
+
 const CAPTURE_COMMAND_PLAN_VERBATIM =
-  'pnpm exec playwright test -c playwright.w4-capture.config.ts e2e/capture-w4.capture.ts --reporter=line --trace=off --video=off --screenshot=off (Playwright 1.65.2 rejects --video/--screenshot CLI flags; the config + test.use force them off)';
+  '0022 W4 plan verbatim: pnpm exec playwright test -c playwright.w4-capture.config.ts e2e/capture-w4.capture.ts --reporter=line --trace=off --video=off --screenshot=off — Playwright 1.65.2 rejects --video=off/--screenshot=off (unknown option) and the flags are unnecessary here: the capture config and test.use force trace/video/screenshot off, so the exact runnable command omits them';
 
 const VIEWPORTS = [
   { name: '390', width: 390, height: 844 },
@@ -78,8 +95,32 @@ const BASE_ROUTES: CaptureRoute[] = [
 ];
 
 type RealpathFn = (path: string) => string;
+type LstatFn = (path: string) => Stats;
 
-function canonicalize(target: string, realpath: RealpathFn): string {
+function lstatOrNull(path: string, lstat: LstatFn): Stats | null {
+  try {
+    return lstat(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+function assertNoSymlinkComponents(target: string, lstat: LstatFn): void {
+  const abs = resolve(target);
+  const parts = abs.split(sep).filter(Boolean);
+  let current = abs.startsWith(sep) ? sep : '';
+  for (const part of parts) {
+    current = current === sep ? sep + part : join(current, part);
+    const stat = lstatOrNull(current, lstat);
+    if (stat?.isSymbolicLink()) {
+      throw new Error('capture aborted: symlinked path component');
+    }
+  }
+}
+
+function canonicalize(target: string, realpath: RealpathFn, lstat: LstatFn): string {
+  assertNoSymlinkComponents(target, lstat);
   const abs = resolve(target);
   const missing: string[] = [];
   let existing = abs;
@@ -98,24 +139,33 @@ function isInside(candidate: string, root: string): boolean {
   return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
 }
 
-function assertCapturePathContained(
-  target: string,
-  opts: { evidenceRoot: string; repoRoot: string; realpath: RealpathFn },
-): string {
-  const canonical = canonicalize(target, opts.realpath);
-  const root = canonicalize(opts.evidenceRoot, opts.realpath);
+interface ContainmentOpts {
+  evidenceRoot: string;
+  repoRoot: string;
+  realpath: RealpathFn;
+  lstat: LstatFn;
+}
+
+function assertCapturePathContained(target: string, opts: ContainmentOpts): string {
+  const canonical = canonicalize(target, opts.realpath, opts.lstat);
+  const root = canonicalize(opts.evidenceRoot, opts.realpath, opts.lstat);
   if (!isInside(canonical, root)) {
     throw new Error(`capture aborted: '${target}' resolves outside the dev evidence root`);
   }
-  const repo = canonicalize(opts.repoRoot, opts.realpath);
+  const repo = canonicalize(opts.repoRoot, opts.realpath, opts.lstat);
   if (isInside(canonical, repo)) {
     throw new Error(`capture aborted: '${target}' resolves inside the product repo`);
   }
   return canonical;
 }
 
-function containmentOpts() {
-  return { evidenceRoot: EVIDENCE_ROOT, repoRoot: PRODUCT_REPO_ROOT, realpath: realpathSync as RealpathFn };
+function containmentOpts(): ContainmentOpts {
+  return {
+    evidenceRoot: EVIDENCE_ROOT,
+    repoRoot: PRODUCT_REPO_ROOT,
+    realpath: realpathSync as RealpathFn,
+    lstat: lstatSync as LstatFn,
+  };
 }
 
 function resolveCaptureOut(raw: string | undefined): string {
@@ -137,11 +187,6 @@ function seedDbName(env: Record<string, string | undefined>): string {
   return resolveDemoInstance(env);
 }
 
-interface MaskedRowMeta {
-  hadResourceId: boolean;
-  hadEntryHash: boolean;
-}
-
 async function maskAuditRows(page: Page): Promise<MaskedRowMeta[]> {
   return page.evaluate((marker) => {
     const table = document.querySelector('[data-testid="audit-table"]');
@@ -157,7 +202,11 @@ async function maskAuditRows(page: Page): Promise<MaskedRowMeta[]> {
       const hadEntryHash = Boolean(hashWrap);
       if (cells[1]) cells[1]!.textContent = marker;
       if (idSpan) idSpan.textContent = marker;
-      if (hashWrap) hashWrap.textContent = marker;
+      if (hashWrap) {
+        const code = hashWrap.querySelector('code');
+        if (code) code.textContent = marker;
+        else hashWrap.textContent = marker;
+      }
       return { hadResourceId, hadEntryHash };
     });
   }, MASKED_MARKER);
@@ -183,7 +232,7 @@ async function assertAuditCollapsedMasked(page: Page, meta: MaskedRowMeta[]): Pr
       diffCount: table.querySelectorAll('[data-testid^="audit-diff-"]').length,
       chainCount: table.querySelectorAll('[data-testid="audit-chain-key"]').length,
       hashLike: /[0-9a-f]{16,}/i.test(table.textContent ?? ''),
-      rows,
+      rows: rows as RenderedAuditRow[],
     };
   });
   expect(report, 'audit table missing').not.toBeNull();
@@ -191,29 +240,7 @@ async function assertAuditCollapsedMasked(page: Page, meta: MaskedRowMeta[]): Pr
   expect(report!.diffCount, 'collapsed view must expose no diff payloads').toBe(0);
   expect(report!.chainCount, 'collapsed view must expose no chain_key').toBe(0);
   expect(report!.hashLike, 'collapsed view must expose no hash material').toBe(false);
-  expect(report!.rows.length, 'masked row metadata must cover every row').toBe(meta.length);
-  for (let index = 0; index < report!.rows.length; index += 1) {
-    const row = report!.rows[index]!;
-    const rowMeta = meta[index]!;
-    expect(row.actor).toBe(MASKED_MARKER);
-    if (rowMeta.hadResourceId) {
-      expect(row.resource.includes(MASKED_MARKER), `resource_id must be masked: ${row.resource}`).toBe(true);
-    }
-    if (rowMeta.hadEntryHash) {
-      expect(row.hash).toBe(MASKED_MARKER);
-    }
-    expect(
-      /[0-9a-f]{6,}|…/i.test(row.resource) || /[0-9a-f]{6,}|…/i.test(row.hash),
-      `id/hash residue must be masked: ${row.resource} / ${row.hash}`,
-    ).toBe(false);
-    assertAuditRowMasked({
-      created_at: row.created_at,
-      action: row.action,
-      resource_type: row.resource,
-      outcome: row.outcome,
-    });
-    assertNoCredentialLeak(row, process.env);
-  }
+  assertAuditRowsMasked(report!.rows, meta);
 }
 
 async function discoverDetailRoutes(
@@ -279,26 +306,30 @@ async function captureAnatomyStates(
 
     await chips.first().click();
     await expect(chips.first()).toHaveAttribute('aria-pressed', 'true');
+    await page.waitForTimeout(400);
     await page.screenshot({ path: screenshotPath(finalRoot, `anatomy-chips-active-${suffix}`), fullPage: true });
     captured.push(`anatomy-chips-active-${suffix}`);
     await chips.first().click();
     await expect(chips.first()).toHaveAttribute('aria-pressed', 'false');
+    await page.waitForTimeout(400);
 
     const systemButton = page.locator('div.grid button').first();
     await systemButton.waitFor({ state: 'visible', timeout: 15_000 });
     await systemButton.click();
     const viewGraph = page.getByRole('button', { name: /view graph/i }).first();
     await viewGraph.waitFor({ state: 'visible', timeout: 20_000 });
+    await page.waitForTimeout(400);
     await page.screenshot({ path: screenshotPath(finalRoot, `anatomy-detail-${suffix}`), fullPage: true });
     captured.push(`anatomy-detail-${suffix}`);
 
     await viewGraph.hover();
+    await page.waitForTimeout(400);
     await page.screenshot({ path: screenshotPath(finalRoot, `anatomy-detail-hover-${suffix}`) });
     captured.push(`anatomy-detail-hover-${suffix}`);
 
     await viewGraph.click();
     await page.getByRole('dialog').waitFor({ state: 'visible', timeout: 20_000 });
-    await page.waitForTimeout(600);
+    await page.waitForTimeout(800);
     await page.screenshot({ path: screenshotPath(finalRoot, `anatomy-graph-modal-${suffix}`), fullPage: true });
     captured.push(`anatomy-graph-modal-${suffix}`);
     await page.keyboard.press('Escape');
@@ -326,6 +357,9 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
   });
 
   test('guard self-tests fail closed (path containment, non-demo, unmasked fields, credential leaks)', () => {
+    expect(test.info().title).toBe(
+      'guard self-tests fail closed (path containment, non-demo, unmasked fields, credential leaks)',
+    );
     expect(() => resolveCaptureOut(undefined)).toThrow(/HA_CAPTURE_OUT is unset/);
     expect(() => resolveCaptureOut('   ')).toThrow(/HA_CAPTURE_OUT is unset/);
     expect(() =>
@@ -342,21 +376,29 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
     mkdirSync(join(scratch, 'repo'), { recursive: true });
     writeFileSync(join(scratch, 'outside', 'secret.txt'), 'x');
     const symlinkTarget = join(scratch, 'evidence', 'escape');
+    const danglingTarget = join(scratch, 'evidence', 'dangling');
     try {
       symlinkSync(join(scratch, 'outside'), symlinkTarget, 'dir');
+      symlinkSync(join(scratch, 'missing-target'), danglingTarget, 'dir');
     } catch {
       /* symlink support unavailable — the injected-realpath case below still covers the logic */
     }
-    const scratchOpts = {
+    const scratchOpts: ContainmentOpts = {
       evidenceRoot: join(scratch, 'evidence'),
       repoRoot: join(scratch, 'repo'),
       realpath: realpathSync as RealpathFn,
+      lstat: lstatSync as LstatFn,
     };
     expect(() => assertCapturePathContained(join(scratch, 'evidence', 'ok.png'), scratchOpts)).not.toThrow();
     if (existsSync(symlinkTarget)) {
       expect(() =>
         assertCapturePathContained(join(symlinkTarget, 'leak.png'), scratchOpts),
-      ).toThrow(/outside the dev evidence root/);
+      ).toThrow(/symlinked path component/);
+    }
+    if (lstatOrNull(danglingTarget, lstatSync as LstatFn)) {
+      expect(() =>
+        assertCapturePathContained(join(danglingTarget, 'leak.png'), scratchOpts),
+      ).toThrow(/symlinked path component/);
     }
     expect(() =>
       assertCapturePathContained(join(scratch, 'evidence', 'x', 'y', 'ok.png'), {
@@ -380,10 +422,73 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
     expect(() => assertNoCredentialLeak({ Cookie: 'session=abc123def456' })).toThrow(/header key/);
     expect(() => assertNoCredentialLeak({ note: 'sessionid=abc123def456ghi789' })).toThrow(/cookie/);
 
+    const planted = 'planted-residue-9f8e7d6c';
+    const catchMessage = (fn: () => unknown): string => {
+      try {
+        fn();
+      } catch (error) {
+        return String(error);
+      }
+      return '';
+    };
+    const unmaskedRowMessage = catchMessage(() =>
+      assertAuditRowsMasked(
+        [
+          {
+            created_at: 't',
+            actor: planted,
+            action: 'a',
+            resource: planted,
+            outcome: 'ok',
+            hash: planted,
+          },
+        ],
+        [{ hadResourceId: true, hadEntryHash: true }],
+      ),
+    );
+    expect(unmaskedRowMessage).toContain('actor field is not masked');
+    expect(unmaskedRowMessage).not.toContain(planted);
+
+    const residueMessage = catchMessage(() =>
+      assertAuditRowsMasked(
+        [
+          {
+            created_at: 't',
+            actor: MASKED_MARKER,
+            action: 'a',
+            resource: `${MASKED_MARKER} deadbeefdeadbeef`,
+            outcome: 'ok',
+            hash: MASKED_MARKER,
+          },
+        ],
+        [{ hadResourceId: true, hadEntryHash: true }],
+      ),
+    );
+    expect(residueMessage).toContain('residue');
+    expect(residueMessage).not.toContain('deadbeefdeadbeef');
+
+    const recordLeakMessage = catchMessage(() => assertAuditRowMasked({ user_id: planted }));
+    expect(recordLeakMessage).toContain('not masked');
+    expect(recordLeakMessage).not.toContain(planted);
+
+    const instanceMismatchMessage = catchMessage(() =>
+      assertDemoServer({ demo_mode: true }, { instance: 'neuronection_health_prod' }),
+    );
+    expect(instanceMismatchMessage).toContain('not the demo instance');
+    expect(instanceMismatchMessage).not.toContain('neuronection_health_prod');
+
+    const urlEnv = {
+      HA_DATABASE_URL: 'postgresql+asyncpg://capture-user:url-password-1234@db:5432/neuronection_health_demo',
+    };
+    expect(() => assertNoCredentialLeak({ note: 'url-password-1234' }, urlEnv)).toThrow(/env value/);
+    expect(() => assertNoCredentialLeak({ note: 'capture-user:url-password-1234' }, urlEnv)).toThrow(/env value/);
+    const leakMessage = catchMessage(() => assertNoCredentialLeak({ note: 'url-password-1234' }, urlEnv));
+    expect(leakMessage).not.toContain('url-password-1234');
+
     const noWriteTarget = join(scratch, 'outside', 'must-not-exist.png');
     expect(() =>
       writeCaptureFile(noWriteTarget, 'x'),
-    ).toThrow(/outside the dev evidence root|inside the product repo/);
+    ).toThrow(/outside the dev evidence root|inside the product repo|symlinked path component/);
     expect(existsSync(noWriteTarget)).toBe(false);
 
     expect(() => seedDbName({})).toThrow(/cannot resolve the demo instance/);
@@ -397,6 +502,9 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
     context,
     request,
   }) => {
+    expect(test.info().title).toBe(
+      'before/after captures at 390/768/1366/1920/2560 light+dark (demo stack only)',
+    );
     const missing = credsMissing();
     test.skip(missing.length > 0, `geometry-unverified: missing ${missing.join(', ')}`);
 
@@ -463,7 +571,7 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
       out_dir: basename(finalRoot),
       base_sha: BASE_SHA,
       implementation_sha: process.env.HA_CAPTURE_SHA ?? 'uncommitted working tree',
-      command: CAPTURE_COMMAND,
+      command: captureCommand(captureSet),
       command_plan_verbatim: CAPTURE_COMMAND_PLAN_VERBATIM,
       demo_instance: guard.instance,
       demo_mode: 'true (server-reported)',

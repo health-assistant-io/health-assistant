@@ -8,6 +8,17 @@ if (captureSpecs.length !== 1) {
   throw new Error('playwright.w4-capture.config.ts must discover exactly one e2e/capture-w4.capture.ts');
 }
 
+/**
+ * Test selection contract (documented per impl-gate note): the `testMatch`
+ * glob below (globstar + "/capture-w4.capture.ts") plus the single-spec
+ * assertion above pin discovery to exactly one file whose two test titles are
+ * `guard self-tests fail closed (path containment, non-demo, unmasked fields,
+ * credential leaks)` and `before/after captures at 390/768/1366/1920/2560
+ * light+dark (demo stack only)`, both asserted at runtime via
+ * `test.info().title` inside the capture spec. screenshot/trace/video stay off
+ * here and in the spec's `test.use`.
+ */
+
 const baseURL = process.env.HA_FRONTEND_URL || 'http://127.0.0.1:5173';
 
 export default defineConfig({

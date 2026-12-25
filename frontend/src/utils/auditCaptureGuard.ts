@@ -96,7 +96,7 @@ export function assertDemoServer(
   const expected = opts.expectedInstance ?? EXPECTED_DEMO_INSTANCE;
   const instance = opts.instance ?? resolveDemoInstance(opts.env ?? {});
   if (instance !== expected) {
-    throw new Error(`capture aborted: instance '${instance}' is not the demo instance '${expected}'`);
+    throw new Error('capture aborted: resolved instance is not the demo instance');
   }
   if (!payload || typeof payload !== 'object') {
     throw new Error('capture aborted: demo guard received no server response');
@@ -108,6 +108,62 @@ export function assertDemoServer(
   return { demoMode: true, instance: expected };
 }
 
+export interface RenderedAuditRow {
+  created_at: string;
+  actor: string;
+  action: string;
+  resource: string;
+  outcome: string;
+  hash: string;
+}
+
+export interface MaskedRowMeta {
+  hadResourceId: boolean;
+  hadEntryHash: boolean;
+}
+
+const RESIDUE_SHAPE = /[0-9a-f]{6,}|…/i;
+
+/**
+ * Fail-closed check that a rendered/serialized collapsed audit row set is
+ * fully masked. Errors are value-free (field/rule/length only) so a failure
+ * can never echo sensitive cell content into logs or reports.
+ */
+export function assertAuditRowsMasked(rows: RenderedAuditRow[], meta: MaskedRowMeta[]): void {
+  if (rows.length !== meta.length) {
+    throw new Error(
+      `audit capture leak: masked metadata covers ${meta.length} of ${rows.length} rows`,
+    );
+  }
+  for (let index = 0; index < rows.length; index += 1) {
+    const row = rows[index]!;
+    const rowMeta = meta[index]!;
+    if (row.actor !== MASKED_MARKER) {
+      throw new Error(`audit capture leak: row ${index} actor field is not masked (length ${row.actor.length})`);
+    }
+    if (rowMeta.hadResourceId && !row.resource.includes(MASKED_MARKER)) {
+      throw new Error(
+        `audit capture leak: row ${index} resource_id field is not masked (length ${row.resource.length})`,
+      );
+    }
+    if (rowMeta.hadEntryHash && row.hash !== MASKED_MARKER) {
+      throw new Error(`audit capture leak: row ${index} entry_hash field is not masked (length ${row.hash.length})`);
+    }
+    if (RESIDUE_SHAPE.test(row.resource) || RESIDUE_SHAPE.test(row.hash)) {
+      throw new Error(
+        `audit capture leak: row ${index} carries id/hash residue (resource length ${row.resource.length}, hash length ${row.hash.length})`,
+      );
+    }
+    assertAuditRowMasked({
+      created_at: row.created_at,
+      action: row.action,
+      resource_type: row.resource,
+      outcome: row.outcome,
+    });
+    assertNoCredentialLeak(row);
+  }
+}
+
 const FORBIDDEN_HEADER_KEY = /^(set-cookie|cookie|authorization)$/i;
 const BEARER_SHAPE = /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/;
 const JWT_SHAPE = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}/;
@@ -117,11 +173,20 @@ const SINGLE_COOKIE_SHAPE = /^[\w.-]+=[A-Za-z0-9_=-]{16,}$/;
 function sensitiveEnvValues(env: Record<string, string | undefined>): string[] {
   const values: string[] = [];
   for (const [key, value] of Object.entries(env)) {
-    if (/^HA_(DEMO|SYSTEM)_/.test(key) && typeof value === 'string' && value.length >= 4) {
+    if (typeof value !== 'string' || value.length < 4) continue;
+    if (/^HA_(DEMO|SYSTEM)_/.test(key)) {
       values.push(value);
     }
+    if (/^HA_[A-Z0-9_]*URL$/.test(key)) {
+      const userinfo = /[a-zA-Z][a-zA-Z0-9+.-]*:\/\/([^/@]+)@/.exec(value);
+      if (userinfo?.[1]) {
+        values.push(userinfo[1]);
+        const password = userinfo[1].split(':').slice(1).join(':');
+        if (password.length >= 4) values.push(password);
+      }
+    }
   }
-  return values;
+  return [...new Set(values)];
 }
 
 function walkRecord(value: unknown, visit: (key: string | null, text: string) => void, key: string | null = null): void {

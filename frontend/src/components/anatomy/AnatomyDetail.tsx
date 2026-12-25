@@ -13,7 +13,7 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { AnatomyStructure, AnatomyRelatedResponse } from '../../types/anatomy';
+import type { AnatomyStructure, AnatomyRelatedResponse, AnatomyCategory } from '../../types/anatomy';
 import { CATEGORY_COLORS } from '../../types/anatomy';
 import { OrganPreview } from './OrganPreview';
 import { markerForStructure, useAnatomyAtlas } from './atlas';
@@ -41,16 +41,53 @@ function contrastRatio(fg: string, bg: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
+const SLUG_TO_CATEGORY: Record<string, AnatomyCategory> = {
+  system: 'SYSTEM',
+  region: 'REGION',
+  organ: 'ORGAN',
+  'organ-part': 'ORGAN_PART',
+  tissue: 'TISSUE',
+  cell: 'CELL',
+  substance: 'SUBSTANCE',
+  joint: 'JOINT',
+  other: 'OTHER',
+  'other-anatomy': 'OTHER',
+};
+
+/** Visible contrast-safe default: OTHER hue with its pinned white foreground. */
+export const FALLBACK_HUE = CATEGORY_COLORS.OTHER;
+
+/**
+ * Resolve the AnatomyCategory key for a structure from the backend fields that
+ * actually carry taxonomy: the uppercase `category` when present, else the
+ * canonical lowercase `class_concept_slug`; unmapped slugs fall back to OTHER.
+ */
+export function anatomyCategoryKeyOf(structure: {
+  category?: AnatomyCategory | string | null;
+  class_concept_slug?: string | null;
+}): AnatomyCategory {
+  const category = structure.category;
+  if (category && Object.prototype.hasOwnProperty.call(CATEGORY_COLORS, category)) {
+    return category as AnatomyCategory;
+  }
+  return SLUG_TO_CATEGORY[(structure.class_concept_slug ?? '').toLowerCase()] ?? 'OTHER';
+}
+
+/** CATEGORY_COLORS hue for a structure — never undefined (OTHER fallback). */
+export function anatomyHue(structure: {
+  category?: AnatomyCategory | string | null;
+  class_concept_slug?: string | null;
+}): string {
+  return CATEGORY_COLORS[anatomyCategoryKeyOf(structure)];
+}
+
 /** Pinned per-hue AA foreground for CATEGORY_COLORS surfaces (HITL-UX-02 C):
  * `#000000` for the CATEGORY_FILTERS hues + SUBSTANCE, `#ffffff` for OTHER.
- * Structures without a category hue (category-less/class-concept-only seed
- * rows) keep the legacy white foreground — there is no pinned pair for a
- * missing hue, and the derivation must never throw on one. */
+ * A missing/invalid hue pairs with the visible OTHER fallback — the returned
+ * foreground is always AA against its paired background, never white-on-white. */
 export function categoryForeground(background?: string | null): string {
-  if (!background || !/^#[0-9a-fA-F]{6}$/.test(background)) return '#ffffff';
-  return contrastRatio('#000000', background) >= contrastRatio('#ffffff', background)
-    ? '#000000'
-    : '#ffffff';
+  const hue = background && /^#[0-9a-fA-F]{6}$/.test(background) ? background : FALLBACK_HUE;
+  return contrastRatio('#000000', hue) >= contrastRatio('#ffffff', hue) ? '#000000' : '#ffffff';
 }
 
 const CATEGORY_ICONS: Record<string, React.ReactNode> = {
@@ -77,7 +114,7 @@ export const AnatomyDetail: React.FC<Props> = ({
   const children = related?.outgoing ?? [];
   const parentCount = parents.length;
   const childCount = children.length;
-  const categoryColor = CATEGORY_COLORS[structure.category];
+  const categoryColor = anatomyHue(structure);
   const { figureSlug: markerFigure, marker } = markerForStructure(structure, figureOrder);
 
   const [showParents, setShowParents] = useState(false);
@@ -101,7 +138,7 @@ export const AnatomyDetail: React.FC<Props> = ({
             <div className="flex items-center gap-2 min-w-0">
               <span
                 className="w-2 h-2 rounded-full shrink-0"
-                style={{ background: CATEGORY_COLORS[rel.structure.category] }}
+                style={{ background: anatomyHue(rel.structure) }}
               />
               <span className="font-medium text-gray-700 dark:text-dark-text truncate">
                 {rel.structure.name}
@@ -128,7 +165,7 @@ export const AnatomyDetail: React.FC<Props> = ({
             className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
             style={{ background: categoryColor, color: categoryForeground(categoryColor) }}
           >
-            {CATEGORY_ICONS[structure.category]}
+            {CATEGORY_ICONS[anatomyCategoryKeyOf(structure)]}
           </div>
           <div className="flex-1 min-w-0">
             <h3 className="text-lg font-bold text-gray-900 dark:text-dark-text truncate">

@@ -28,7 +28,14 @@ import { SettingsPanel } from '../components/settings/SettingsPanel';
 import CreateMenu, { DEFAULT_CREATE_ITEMS } from '../components/ui/CreateMenu';
 import { SidebarFooter } from '../components/layout/SidebarFooter';
 import Security from '../pages/Settings/Security';
-import { AnatomyDetail, categoryForeground } from '../components/anatomy/AnatomyDetail';
+import { anatomyService } from '../services/anatomyService';
+import {
+  AnatomyDetail,
+  FALLBACK_HUE,
+  anatomyCategoryKeyOf,
+  anatomyHue,
+  categoryForeground,
+} from '../components/anatomy/AnatomyDetail';
 import { AnatomyGraphModal } from '../components/anatomy/AnatomyGraphModal';
 import { AnatomyGraphView } from '../components/anatomy/AnatomyGraphView';
 import { AnatomyExplorer } from '../pages/Anatomy/AnatomyExplorer';
@@ -979,11 +986,16 @@ describe('W3 component DOM assertions', () => {
 
 const flowCapture = vi.hoisted(() => ({
   nodes: [] as Array<{ style?: { color?: string; background?: string } }>,
+  edges: [] as Array<{ labelStyle?: { fill?: string }; labelBgStyle?: { fill?: string } }>,
 }));
 
 vi.mock('reactflow', () => {
-  const ReactFlowMock = (props: { nodes?: Array<{ style?: { color?: string; background?: string } }> }) => {
+  const ReactFlowMock = (props: {
+    nodes?: Array<{ style?: { color?: string; background?: string } }>;
+    edges?: Array<{ labelStyle?: { fill?: string }; labelBgStyle?: { fill?: string } }>;
+  }) => {
     flowCapture.nodes = props.nodes ?? [];
+    flowCapture.edges = props.edges ?? [];
     return null;
   };
   return {
@@ -1013,8 +1025,20 @@ vi.mock('../services/anatomyService', () => ({
     getRelated: vi.fn(async () => ({ incoming: [], outgoing: [] })),
     getGraph: vi.fn(async () => ({
       nodes: [
-        { id: 's1', category: 'SUBSTANCE', name: 'Structure One', depth: 0 },
-        { id: 's2', category: 'OTHER', name: 'Structure Two', depth: 1 },
+        {
+          id: 's1',
+          category: null,
+          class_concept_slug: 'system',
+          name: 'Structure One',
+          depth: 0,
+        },
+        {
+          id: 's2',
+          category: null,
+          class_concept_slug: 'other-anatomy',
+          name: 'Structure Two',
+          depth: 1,
+        },
       ],
       edges: [],
     })),
@@ -1059,13 +1083,16 @@ function normalizeHex(color: string): string {
   return trimmed;
 }
 
-function anatomyStructure(category: AnatomyCategory): AnatomyStructure {
+function anatomyStructure(
+  category: AnatomyCategory | null,
+  classConceptSlug: string | null = null,
+): AnatomyStructure {
   return {
     id: 's1',
     slug: 'structure-one',
     name: 'Structure One',
     category,
-    class_concept_slug: null,
+    class_concept_slug: classConceptSlug,
     class_concept_name: null,
     standard_code: null,
     standard_system: null,
@@ -1092,25 +1119,58 @@ describe('W4 anatomy category-color contrast (HITL-UX-02 C)', () => {
     for (const [hue, fg] of Object.entries(PINNED_FG)) {
       expect(categoryForeground(hue), hue).toBe(fg);
     }
-    expect(categoryForeground(undefined)).toBe('#ffffff');
-    expect(categoryForeground(null)).toBe('#ffffff');
-    expect(categoryForeground('rgb(1, 2, 3)')).toBe('#ffffff');
-    expect(categoryForeground('#12345')).toBe('#ffffff');
+    for (const invalid of [undefined, null, 'rgb(1, 2, 3)', '#12345']) {
+      expect(categoryForeground(invalid), String(invalid)).toBe('#ffffff');
+      expect(
+        contrastFgBg(categoryForeground(invalid), FALLBACK_HUE),
+        `fallback pair for ${String(invalid)}`,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(anatomyHue({ category: null, class_concept_slug: 'system' })).toBe('#3b82f6');
+    expect(anatomyHue({ category: null, class_concept_slug: 'organ-part' })).toBe('#f97316');
+    expect(anatomyHue({ category: null, class_concept_slug: 'unknown-slug' })).toBe(FALLBACK_HUE);
+    expect(anatomyHue({ category: 'TISSUE' })).toBe('#a855f7');
+    expect(anatomyCategoryKeyOf({ category: null, class_concept_slug: 'system' })).toBe('SYSTEM');
+    expect(anatomyCategoryKeyOf({ category: null, class_concept_slug: 'unknown-slug' })).toBe('OTHER');
+    expect(anatomyCategoryKeyOf({ category: 'CELL', class_concept_slug: 'system' })).toBe('CELL');
   });
 
-  it('renders category-less (class-concept-only) structures without crashing and without a pinned pair', () => {
-    const { unmount } = renderInTheme(
-      React.createElement(AnatomyDetail, {
-        structure: anatomyStructure(null as unknown as AnatomyCategory),
-        related: null,
-        onSelectRelated: () => {},
-        onViewGraph: () => {},
-      }),
-      true,
-    );
-    expect(document.body.textContent).toContain('Structure One');
-    expect(renderedCategorySurfaces(document.body)).toEqual([]);
-    unmount();
+  it('white-on-white and black-on-OTHER fail as negative fixtures for the fallback pair', () => {
+    expect(contrastFgBg('#ffffff', '#ffffff')).toBeLessThan(4.5);
+    expect(contrastFgBg('#000000', FALLBACK_HUE)).toBeLessThan(4.5);
+    expect(Math.abs(contrastFgBg('#000000', FALLBACK_HUE) - 4.34)).toBeLessThan(0.05);
+    expect(contrastFgBg('#ffffff', FALLBACK_HUE)).toBeGreaterThanOrEqual(4.5);
+    expect(Math.abs(contrastFgBg('#ffffff', FALLBACK_HUE) - 4.83)).toBeLessThan(0.05);
+  });
+
+  it('renders category-less structures AA on tile/badge/View graph via the resolved hue (light and .dark)', () => {
+    for (const dark of [false, true]) {
+      for (const [slug, hue] of [
+        ['system', '#3b82f6'],
+        ['unknown-slug', FALLBACK_HUE],
+      ] as const) {
+        const { unmount } = renderInTheme(
+          React.createElement(AnatomyDetail, {
+            structure: anatomyStructure(null, slug),
+            related: null,
+            onSelectRelated: () => {},
+            onViewGraph: () => {},
+          }),
+          dark,
+        );
+        const surfaces = renderedCategorySurfaces(document.body);
+        expect(surfaces.length, `tile/badge/View graph ${slug} dark=${dark}`).toBeGreaterThanOrEqual(3);
+        for (const surface of surfaces) {
+          expect(surface.bg, slug).toBe(hue);
+          expect(surface.fg, slug).toBe(categoryForeground(hue));
+          expect(contrastFgBg(surface.fg, surface.bg), slug).toBeGreaterThanOrEqual(4.5);
+        }
+        const viewGraph = surfaces.map((surface) => surface.el).find((el) => el.tagName === 'BUTTON');
+        expect(viewGraph).toBeDefined();
+        expect(viewGraph!.className).not.toMatch(/brightness|hover:bg-|focus:bg-/);
+        unmount();
+      }
+    }
   });
 
   it('computes each hue ratio once against its pinned foreground polarity (>=4.5:1, pinned table)', () => {
@@ -1186,50 +1246,103 @@ describe('W4 anatomy category-color contrast (HITL-UX-02 C)', () => {
     }
   });
 
-  it('AnatomyGraphModal Open button and AnatomyGraphView node labels render the pinned pair for every hue', async () => {
-    const { unmount } = renderInTheme(
-      React.createElement(AnatomyGraphModal, {
-        isOpen: true,
-        onClose: () => {},
-        initialStructure: anatomyStructure('SUBSTANCE'),
-        onNavigate: () => {},
-      }),
-      true,
-    );
-    const openEl = await waitFor(() => {
-      const found = Array.from(document.body.querySelectorAll('button')).find(
-        (b) => normalizeHex(b.style.background) === '#14b8a6',
-      );
-      expect(found).toBeDefined();
-      return found!;
-    });
-    expect(normalizeHex(openEl.style.background)).toBe('#14b8a6');
-    expect(normalizeHex(openEl.style.color)).toBe('#000000');
-    expect(contrastFgBg(openEl.style.color, openEl.style.background)).toBeGreaterThanOrEqual(4.5);
-    unmount();
+  it('AnatomyGraphModal Open button renders the resolved AA pair (light and .dark)', async () => {
+    for (const dark of [false, true]) {
+      for (const [slug, hue] of [
+        ['system', '#3b82f6'],
+        ['unknown-slug', FALLBACK_HUE],
+      ] as const) {
+        vi.mocked(anatomyService.getGraph).mockResolvedValueOnce({
+          root_id: 's1',
+          nodes: [
+            {
+              id: 's1',
+              category: null,
+              class_concept_slug: slug,
+              name: 'Structure One',
+              depth: 0,
+            },
+          ],
+          edges: [],
+        } as never);
+        const { unmount } = renderInTheme(
+          React.createElement(AnatomyGraphModal, {
+            isOpen: true,
+            onClose: () => {},
+            initialStructure: anatomyStructure(null, slug),
+            onNavigate: () => {},
+          }),
+          dark,
+        );
+        const openEl = await waitFor(() => {
+          const found = Array.from(document.body.querySelectorAll('button')).find(
+            (b) => normalizeHex(b.style.background) === hue,
+          );
+          expect(found, `Open button ${slug} dark=${dark}`).toBeDefined();
+          return found!;
+        });
+        expect(normalizeHex(openEl.style.background), slug).toBe(hue);
+        expect(normalizeHex(openEl.style.color), slug).toBe(categoryForeground(hue));
+        expect(
+          contrastFgBg(normalizeHex(openEl.style.color), normalizeHex(openEl.style.background)),
+          slug,
+        ).toBeGreaterThanOrEqual(4.5);
+        for (const surface of renderedCategorySurfaces(document.body)) {
+          expect(surface.bg, slug).toBe(hue);
+          if (!surface.fg) {
+            expect(
+              Math.max(contrastFgBg('#ffffff', surface.bg), contrastFgBg('#000000', surface.bg)),
+              `${slug} dot visibility`,
+            ).toBeGreaterThanOrEqual(3);
+            continue;
+          }
+          expect(contrastFgBg(surface.fg, surface.bg), slug).toBeGreaterThanOrEqual(4.5);
+        }
+        unmount();
+      }
+    }
+  });
 
-    flowCapture.nodes = [];
-    const nodes = (Object.keys(CATEGORY_COLORS) as AnatomyCategory[]).map((category, index) => ({
-      id: `n${index}`,
-      category,
-      name: category,
-      depth: index === 0 ? 0 : 1,
-    }));
-    renderInTheme(
-      React.createElement(AnatomyGraphView, {
-        rootId: 'n0',
-        nodes: nodes as never,
-        edges: [],
-        onSelectNode: () => {},
-      }),
-      false,
-    );
-    expect(flowCapture.nodes.length).toBe(nodes.length);
-    for (const node of flowCapture.nodes) {
-      const bg = node.style?.background as string;
-      expect(Object.values(CATEGORY_COLORS)).toContain(bg);
-      expect(node.style?.color, bg).toBe(PINNED_FG[bg]);
-      expect(contrastFgBg(node.style!.color!, bg)).toBeGreaterThanOrEqual(4.5);
+  it('AnatomyGraphView node labels and edge labels render AA pairs (light and .dark)', () => {
+    for (const dark of [false, true]) {
+      flowCapture.nodes = [];
+      flowCapture.edges = [];
+      const nodes = (Object.keys(CATEGORY_COLORS) as AnatomyCategory[]).map((category, index) => ({
+        id: `n${index}`,
+        category,
+        name: category,
+        depth: index === 0 ? 0 : 1,
+      })) as never[];
+      nodes.push({
+        id: 'nx',
+        category: null,
+        class_concept_slug: 'unknown-slug',
+        name: 'Category-less',
+        depth: 1,
+      } as never);
+      const { unmount } = renderInTheme(
+        React.createElement(AnatomyGraphView, {
+          rootId: 'n0',
+          nodes: nodes as never,
+          edges: [{ source_id: 'n0', target_id: 'n1', relation_type: 'PART_OF' } as never],
+          onSelectNode: () => {},
+        }),
+        dark,
+      );
+      expect(flowCapture.nodes.length).toBe(nodes.length);
+      for (const node of flowCapture.nodes) {
+        const bg = node.style?.background as string;
+        expect(Object.values(CATEGORY_COLORS), bg).toContain(bg);
+        expect(node.style?.color, bg).toBe(categoryForeground(bg));
+        expect(contrastFgBg(node.style!.color!, bg), bg).toBeGreaterThanOrEqual(4.5);
+      }
+      expect(flowCapture.edges.length).toBe(1);
+      for (const edge of flowCapture.edges) {
+        const fill = edge.labelStyle?.fill as string;
+        const labelBg = edge.labelBgStyle?.fill as string;
+        expect(contrastFgBg(fill, labelBg)).toBeGreaterThanOrEqual(4.5);
+      }
+      unmount();
     }
   });
 });

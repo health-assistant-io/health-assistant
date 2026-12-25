@@ -27,7 +27,9 @@ import { render, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 import {
+  MASKED_MARKER,
   assertAuditRowMasked,
+  assertAuditRowsMasked,
   assertDemoServer,
   assertNoCredentialLeak,
   isSensitiveAuditField,
@@ -1835,14 +1837,16 @@ describe('W4 preservation: handlers and visibility classes vs base f96b3c37', ()
     expect(forbiddenClassHits(displayNone)).toContain('inline hiding style');
   });
 
-  it('regenerates the checked-in snapshot from the base tree when W4_REGEN_SNAPSHOT=1', () => {
-    if (process.env.W4_REGEN_SNAPSHOT !== '1') return;
-    execFileSync('git', ['rev-parse', '--verify', BASE_SHA], { cwd: REPO_ROOT });
-    const regenerated = snapshotFromBaseTree();
-    const out = process.env.W4_SNAPSHOT_OUT ?? '/tmp/opencode/w4-onclick-snapshot.json';
-    writeFileSync(out, JSON.stringify(regenerated, null, 2));
-    expect(Object.keys(regenerated)).toEqual([...SCAN_FILES]);
-  });
+  it.skipIf(process.env.W4_REGEN_SNAPSHOT !== '1')(
+    'regenerates the checked-in snapshot from the base tree (W4_REGEN_SNAPSHOT=1 utility)',
+    () => {
+      execFileSync('git', ['rev-parse', '--verify', BASE_SHA], { cwd: REPO_ROOT });
+      const regenerated = snapshotFromBaseTree();
+      const out = process.env.W4_SNAPSHOT_OUT ?? '/tmp/opencode/w4-onclick-snapshot.json';
+      writeFileSync(out, JSON.stringify(regenerated, null, 2));
+      expect(Object.keys(regenerated)).toEqual([...SCAN_FILES]);
+    },
+  );
 });
 
 // ---------------------------------------------------------------------------
@@ -1942,6 +1946,15 @@ describe('W4 changed controls: rendered target classes and preserved state', () 
 // Tests — auditCaptureGuard negative fixtures (shared with capture-w4)
 // ---------------------------------------------------------------------------
 
+function captureThrown(fn: () => unknown): string {
+  try {
+    fn();
+  } catch (error) {
+    return String(error);
+  }
+  return '';
+}
+
 describe('auditCaptureGuard (shared capture guards)', () => {
   it('masks/omits every sensitive audit field and rejects unmasked or foreign fields', () => {
     for (const field of SENSITIVE_AUDIT_FIELDS) {
@@ -1987,6 +2000,11 @@ describe('auditCaptureGuard (shared capture guards)', () => {
     expect(() => assertDemoServer({ demo_mode: true }, { instance: 'neuronection_health_prod' })).toThrow(
       /not the demo instance/,
     );
+    const mismatch = captureThrown(() =>
+      assertDemoServer({ demo_mode: true }, { instance: 'neuronection_health_prod' }),
+    );
+    expect(mismatch).toContain('not the demo instance');
+    expect(mismatch).not.toContain('neuronection_health_prod');
   });
 
   it('rejects credential-shaped manifest/reporter records (env values, headers, tokens, cookies)', () => {
@@ -2005,5 +2023,80 @@ describe('auditCaptureGuard (shared capture guards)', () => {
     expect(() => assertNoCredentialLeak({ nested: [{ deep: 'system-secret-value-2' }] }, env)).toThrow(
       /env value/,
     );
+
+    const urlEnv = {
+      HA_DATABASE_URL: 'postgresql+asyncpg://capture-user:url-password-1234@db:5432/neuronection_health_demo',
+    };
+    expect(() => assertNoCredentialLeak({ note: 'url-password-1234' }, urlEnv)).toThrow(/env value/);
+    expect(() => assertNoCredentialLeak({ note: 'capture-user:url-password-1234' }, urlEnv)).toThrow(/env value/);
+    const leak = captureThrown(() => assertNoCredentialLeak({ note: 'url-password-1234' }, urlEnv));
+    expect(leak).not.toContain('url-password-1234');
+  });
+
+  it('assertAuditRowsMasked fails closed with value-free errors (planted residue never echoed)', () => {
+    const planted = 'planted-residue-9f8e7d6c';
+    const unmasked = captureThrown(() =>
+      assertAuditRowsMasked(
+        [
+          {
+            created_at: 't',
+            actor: planted,
+            action: 'a',
+            resource: planted,
+            outcome: 'ok',
+            hash: planted,
+          },
+        ],
+        [{ hadResourceId: true, hadEntryHash: true }],
+      ),
+    );
+    expect(unmasked).toContain('actor field is not masked');
+    expect(unmasked).not.toContain(planted);
+
+    const residue = captureThrown(() =>
+      assertAuditRowsMasked(
+        [
+          {
+            created_at: 't',
+            actor: MASKED_MARKER,
+            action: 'a',
+            resource: `${MASKED_MARKER} deadbeefdeadbeef`,
+            outcome: 'ok',
+            hash: MASKED_MARKER,
+          },
+        ],
+        [{ hadResourceId: true, hadEntryHash: true }],
+      ),
+    );
+    expect(residue).toContain('residue');
+    expect(residue).not.toContain('deadbeefdeadbeef');
+
+    const metaMismatch = captureThrown(() =>
+      assertAuditRowsMasked([], [{ hadResourceId: false, hadEntryHash: false }]),
+    );
+    expect(metaMismatch).toContain('covers 1 of 0 rows');
+
+    expect(() =>
+      assertAuditRowsMasked(
+        [
+          {
+            created_at: 't',
+            actor: MASKED_MARKER,
+            action: 'a',
+            resource: `Examination ${MASKED_MARKER}`,
+            outcome: 'ok',
+            hash: MASKED_MARKER,
+          },
+        ],
+        [{ hadResourceId: true, hadEntryHash: true }],
+      ),
+    ).not.toThrow();
+
+    expect(() =>
+      assertAuditRowsMasked(
+        [{ created_at: 't', actor: MASKED_MARKER, action: 'a', resource: 'audit', outcome: 'ok', hash: '' }],
+        [{ hadResourceId: false, hadEntryHash: false }],
+      ),
+    ).not.toThrow();
   });
 });

@@ -13,10 +13,12 @@
  * and never bypasses the permission gate. Run with a distinct output dir so the
  * matrix report is never overwritten:
  * `pnpm exec playwright test -c playwright.ux.config.ts e2e/target-size.spec.ts
- *  --output=test-results/w4-targets --reporter=line --trace=off`
- * (Playwright 1.65.2 has no `--video`/`--screenshot` CLI flags — the plan's
- * verbatim command errors with `unknown option '--video=off'`; the spec forces
- * `screenshot/video/trace: 'off'` through `test.use` so the intent holds).
+ *  --output=test-results/w4-targets --reporter=line`
+ * (exact executable command; Playwright 1.65.2 has no `--video`/`--screenshot`
+ * CLI flags, and the plan's verbatim `--trace=off --video=off --screenshot=off`
+ * variant errors as `unknown option` — the spec forces `screenshot/video/trace:
+ * 'off'` through `test.use` and the ux config pins trace/video off, so no CLI
+ * flags are needed).
  *
  * Determinism note (tester defect 0022-W4/2): `waitUntil: 'load'` returns
  * before the SPA has hydrated, so axe/geometry used to race transient boot
@@ -55,6 +57,23 @@ const CHANGED_ROUTES = [
   '/allergies/catalog',
   '/biomarkers/catalog',
 ];
+
+async function discoverExaminationDetailRoute(request: APIRequestContext): Promise<string[]> {
+  const firstId = async (path: string): Promise<string | null> => {
+    try {
+      const response = await request.get(`${API_URL}${path}`, { timeout: 8000 });
+      if (!response.ok()) return null;
+      const body = await response.json();
+      const items: Array<{ id?: string }> = Array.isArray(body) ? body : body?.items ?? [];
+      const id = items[0]?.id;
+      return typeof id === 'string' && id ? id : null;
+    } catch {
+      return null;
+    }
+  };
+  const id = (await firstId('/examinations?limit=1')) ?? (await firstId('/examinations'));
+  return id ? [`/examinations/${id}`] : [];
+}
 
 function credsMissing(): string[] {
   const missing: string[] = [];
@@ -192,8 +211,9 @@ test.describe('0022 W4 target-size geometry (supplementary)', () => {
     request,
   }) => {
     await loginDemo(context, request);
+    const routes = [...CHANGED_ROUTES, ...(await discoverExaminationDetailRoute(request))];
     await page.setViewportSize({ width: 320, height: 720 });
-    for (const route of CHANGED_ROUTES) {
+    for (const route of routes) {
       await page.goto(route, { waitUntil: 'load' });
       await settleApp(page);
       await assertNoMainOverflow(page);
@@ -206,9 +226,10 @@ test.describe('0022 W4 target-size geometry (supplementary)', () => {
     request,
   }) => {
     await loginDemo(context, request);
+    const routes = [...CHANGED_ROUTES, ...(await discoverExaminationDetailRoute(request))];
     for (const width of [390, 1366]) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 768 });
-      for (const route of CHANGED_ROUTES) {
+      for (const route of routes) {
         await page.goto(route, { waitUntil: 'load' });
         await settleApp(page);
         await assertNoMainOverflow(page);
