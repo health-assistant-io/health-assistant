@@ -1092,6 +1092,25 @@ describe('W4 anatomy category-color contrast (HITL-UX-02 C)', () => {
     for (const [hue, fg] of Object.entries(PINNED_FG)) {
       expect(categoryForeground(hue), hue).toBe(fg);
     }
+    expect(categoryForeground(undefined)).toBe('#ffffff');
+    expect(categoryForeground(null)).toBe('#ffffff');
+    expect(categoryForeground('rgb(1, 2, 3)')).toBe('#ffffff');
+    expect(categoryForeground('#12345')).toBe('#ffffff');
+  });
+
+  it('renders category-less (class-concept-only) structures without crashing and without a pinned pair', () => {
+    const { unmount } = renderInTheme(
+      React.createElement(AnatomyDetail, {
+        structure: anatomyStructure(null as unknown as AnatomyCategory),
+        related: null,
+        onSelectRelated: () => {},
+        onViewGraph: () => {},
+      }),
+      true,
+    );
+    expect(document.body.textContent).toContain('Structure One');
+    expect(renderedCategorySurfaces(document.body)).toEqual([]);
+    unmount();
   });
 
   it('computes each hue ratio once against its pinned foreground polarity (>=4.5:1, pinned table)', () => {

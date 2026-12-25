@@ -17,10 +17,20 @@
  * (Playwright 1.65.2 has no `--video`/`--screenshot` CLI flags — the plan's
  * verbatim command errors with `unknown option '--video=off'`; the spec forces
  * `screenshot/video/trace: 'off'` through `test.use` so the intent holds).
+ *
+ * Determinism note (tester defect 0022-W4/2): `waitUntil: 'load'` returns
+ * before the SPA has hydrated, so axe/geometry used to race transient boot
+ * DOM. Every measurement now waits for content-ready state first: `main`
+ * visible, the seven category chips rendered, and all `[data-loading-state]`
+ * skeletons/spinners gone. The transient `aria-prohibited-attr` seen mid-boot
+ * is the pre-existing `SessionGate` boot spinner (generic `div` with
+ * `aria-label`, `components/auth/SessionGate.tsx`) — a loading-state artifact
+ * outside the W4 allowlist (auth chrome, not AnatomyExplorer markup); it is
+ * gone once the session resolves, and axe now only runs on the settled page.
  */
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
-import { rmSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { existsSync, readdirSync, rmSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 
 import {
   API_URL,
@@ -61,6 +71,20 @@ async function apiAvailable(request: APIRequestContext): Promise<boolean> {
   }
 }
 
+async function settleApp(page: Page): Promise<void> {
+  await page.locator('main').waitFor({ state: 'visible', timeout: 20_000 });
+  await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => undefined);
+  for (const button of await page.locator('.Toastify__close-button:visible').all()) {
+    await button.click().catch(() => undefined);
+  }
+}
+
+async function expectContentReady(page: Page, ready: () => Promise<boolean>): Promise<void> {
+  await expect
+    .poll(ready, { timeout: 20_000, message: 'app content did not become ready' })
+    .toBe(true);
+}
+
 async function measuredBox(page: Page, selector: string): Promise<{ width: number; height: number; x: number; y: number }> {
   const locator = page.locator(selector).first();
   await locator.waitFor({ state: 'visible', timeout: 15_000 });
@@ -78,8 +102,13 @@ function overlaps(
 
 test.describe('0022 W4 target-size geometry (supplementary)', () => {
   test.afterAll(() => {
-    rmSync(resolve(FRONTEND, 'test-results/w4-targets'), { recursive: true, force: true });
-    rmSync(resolve(FRONTEND, 'test-results/w4-capture'), { recursive: true, force: true });
+    const resultsDir = resolve(FRONTEND, 'test-results');
+    if (!existsSync(resultsDir)) return;
+    for (const entry of readdirSync(resultsDir, { withFileTypes: true })) {
+      if (/^w4-(capture|targets)/.test(entry.name)) {
+        rmSync(join(resultsDir, entry.name), { recursive: true, force: true });
+      }
+    }
   });
 
   test.beforeEach(async ({ request }) => {
@@ -96,11 +125,19 @@ test.describe('0022 W4 target-size geometry (supplementary)', () => {
     await loginDemo(context, request);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/anatomy', { waitUntil: 'load' });
-
-    const serious = await seriousAxeViolations(page);
-    expect(serious.map((violation) => `${violation.id}: ${violation.nodes.length}`)).toEqual([]);
+    await settleApp(page);
 
     const chips = page.locator('button[aria-pressed]');
+    await chips.nth(6).waitFor({ state: 'visible', timeout: 20_000 });
+    await expectContentReady(page, async () => (await chips.count()) >= 7);
+    await expectContentReady(
+      page,
+      async () => (await page.locator('[data-loading-state="true"]').count()) === 0,
+    );
+
+    const serious = await seriousAxeViolations(page);
+    expect(serious.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`)).toEqual([]);
+
     const chipCount = await chips.count();
     expect(chipCount).toBeGreaterThanOrEqual(7);
     for (let index = 0; index < chipCount; index += 1) {
@@ -133,6 +170,8 @@ test.describe('0022 W4 target-size geometry (supplementary)', () => {
     for (const width of [390, 1366]) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 768 });
       await page.goto('/admin/tenant/audit', { waitUntil: 'load' });
+      await settleApp(page);
+      await page.locator('[data-testid="audit-row"]').first().waitFor({ state: 'visible', timeout: 20_000 });
       const copy = page.locator('[data-testid="audit-row"] [aria-label]').first();
       const toggle = page.locator('[data-testid="audit-row-toggle"]').first();
       const copyBox = await measuredBox(page, '[data-testid="audit-row"] [aria-label]');
@@ -156,6 +195,7 @@ test.describe('0022 W4 target-size geometry (supplementary)', () => {
     await page.setViewportSize({ width: 320, height: 720 });
     for (const route of CHANGED_ROUTES) {
       await page.goto(route, { waitUntil: 'load' });
+      await settleApp(page);
       await assertNoMainOverflow(page);
     }
   });
@@ -170,6 +210,7 @@ test.describe('0022 W4 target-size geometry (supplementary)', () => {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 768 });
       for (const route of CHANGED_ROUTES) {
         await page.goto(route, { waitUntil: 'load' });
+        await settleApp(page);
         await assertNoMainOverflow(page);
       }
     }

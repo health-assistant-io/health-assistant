@@ -1,6 +1,13 @@
 /**
  * Plan 0022 W4 — scoped before/after capture + fail-closed audit pre-copy check.
  *
+ * Theme ordering (tester defect 0022-W4/1): every navigation `goto`s a real
+ * origin first and only then calls `setDark` — `localStorage` access is denied
+ * on `about:blank`, so applying the theme before the first `goto` threw and
+ * the run died with zero screenshots. Each viewport/theme iteration now starts
+ * from a loaded app page and the theme persists via `localStorage` across
+ * route navigations.
+ *
  * Runs only through `playwright.w4-capture.config.ts` (`.capture.ts` so the
  * default `.*\.spec\.ts` matrix match excludes it). Every write goes through
  * `assertCapturePathContained`, which fails closed (no writes) when
@@ -15,7 +22,7 @@
  * view only, asserted through the shared `auditCaptureGuard` predicates.
  */
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 import { API_URL, loginDemo, setDark } from './ux-helpers';
@@ -130,23 +137,33 @@ function seedDbName(env: Record<string, string | undefined>): string {
   return resolveDemoInstance(env);
 }
 
-async function maskAuditRows(page: Page): Promise<void> {
-  await page.evaluate((marker) => {
+interface MaskedRowMeta {
+  hadResourceId: boolean;
+  hadEntryHash: boolean;
+}
+
+async function maskAuditRows(page: Page): Promise<MaskedRowMeta[]> {
+  return page.evaluate((marker) => {
     const table = document.querySelector('[data-testid="audit-table"]');
-    if (!table) return;
+    if (!table) return [];
     table.querySelectorAll('[title]').forEach((el) => el.removeAttribute('title'));
-    table.querySelectorAll('[data-testid="audit-entry_hash"]').forEach((el) => {
-      el.textContent = marker;
-    });
-    table.querySelectorAll('[data-testid="audit-row"]').forEach((row) => {
+    return Array.from(table.querySelectorAll('[data-testid="audit-row"]')).map((row) => {
       const cells = row.querySelectorAll('td');
+      const idSpan = cells[3]?.querySelector('span') ?? null;
+      const hadResourceId = Boolean(
+        idSpan?.textContent?.trim() && idSpan.textContent.trim() !== '—',
+      );
+      const hashWrap = row.querySelector('[data-testid="audit-entry_hash"]');
+      const hadEntryHash = Boolean(hashWrap);
       if (cells[1]) cells[1]!.textContent = marker;
-      if (cells[3]) cells[3]!.querySelectorAll('span').forEach((el) => (el.textContent = marker));
+      if (idSpan) idSpan.textContent = marker;
+      if (hashWrap) hashWrap.textContent = marker;
+      return { hadResourceId, hadEntryHash };
     });
   }, MASKED_MARKER);
 }
 
-async function assertAuditCollapsedMasked(page: Page): Promise<void> {
+async function assertAuditCollapsedMasked(page: Page, meta: MaskedRowMeta[]): Promise<void> {
   const report = await page.evaluate(() => {
     const table = document.querySelector('[data-testid="audit-table"]');
     if (!table) return null;
@@ -158,6 +175,7 @@ async function assertAuditCollapsedMasked(page: Page): Promise<void> {
         action: cells[2]?.textContent?.trim() ?? '',
         resource: cells[3]?.textContent?.trim() ?? '',
         outcome: cells[4]?.textContent?.trim() ?? '',
+        hash: row.querySelector('[data-testid="audit-entry_hash"]')?.textContent?.trim() ?? '',
       };
     });
     return {
@@ -173,9 +191,21 @@ async function assertAuditCollapsedMasked(page: Page): Promise<void> {
   expect(report!.diffCount, 'collapsed view must expose no diff payloads').toBe(0);
   expect(report!.chainCount, 'collapsed view must expose no chain_key').toBe(0);
   expect(report!.hashLike, 'collapsed view must expose no hash material').toBe(false);
-  for (const row of report!.rows) {
+  expect(report!.rows.length, 'masked row metadata must cover every row').toBe(meta.length);
+  for (let index = 0; index < report!.rows.length; index += 1) {
+    const row = report!.rows[index]!;
+    const rowMeta = meta[index]!;
     expect(row.actor).toBe(MASKED_MARKER);
-    expect(row.resource.includes(MASKED_MARKER)).toBe(true);
+    if (rowMeta.hadResourceId) {
+      expect(row.resource.includes(MASKED_MARKER), `resource_id must be masked: ${row.resource}`).toBe(true);
+    }
+    if (rowMeta.hadEntryHash) {
+      expect(row.hash).toBe(MASKED_MARKER);
+    }
+    expect(
+      /[0-9a-f]{6,}|…/i.test(row.resource) || /[0-9a-f]{6,}|…/i.test(row.hash),
+      `id/hash residue must be masked: ${row.resource} / ${row.hash}`,
+    ).toBe(false);
     assertAuditRowMasked({
       created_at: row.created_at,
       action: row.action,
@@ -186,23 +216,96 @@ async function assertAuditCollapsedMasked(page: Page): Promise<void> {
   }
 }
 
-async function discoverDetailRoutes(request: APIRequestContext): Promise<CaptureRoute[]> {
+async function discoverDetailRoutes(
+  request: APIRequestContext,
+  notes: string[],
+): Promise<CaptureRoute[]> {
   const extra: CaptureRoute[] = [];
-  const tryList = async (path: string, name: string): Promise<void> => {
+  const firstId = async (path: string): Promise<string | null> => {
     try {
       const response = await request.get(`${API_URL}${path}`, { timeout: 8000 });
-      if (!response.ok()) return;
+      if (!response.ok()) return null;
       const body = await response.json();
       const items: Array<{ id?: string }> = Array.isArray(body) ? body : body?.items ?? [];
       const id = items[0]?.id;
-      if (typeof id === 'string' && id) extra.push({ name: `${name}-detail`, path: `/${name}/${id}` });
+      return typeof id === 'string' && id ? id : null;
     } catch {
-      /* no seeded detail available */
+      return null;
     }
   };
-  await tryList('/clinical-events?limit=1', 'events');
-  await tryList('/examinations?limit=1', 'examinations');
+  const eventId =
+    (await firstId('/clinical-events?limit=1')) ??
+    (await (async () => {
+      const patientId = await firstId('/patients?limit=1');
+      return patientId ? firstId(`/clinical-events?patient_id=${patientId}`) : null;
+    })());
+  if (eventId) {
+    extra.push({ name: 'events-detail', path: `/events/${eventId}` });
+  } else {
+    notes.push('events-detail: not available — the demo seed has no clinical events (GET /clinical-events returns 0 items); the /events list is captured');
+  }
+  const examinationId = (await firstId('/examinations?limit=1')) ?? (await firstId('/examinations'));
+  if (examinationId) {
+    extra.push({ name: 'examinations-detail', path: `/examinations/${examinationId}` });
+  } else {
+    notes.push('examinations-detail: not available — no seeded examination found');
+  }
   return extra;
+}
+
+async function settleApp(page: Page): Promise<void> {
+  await page.locator('main').waitFor({ state: 'visible', timeout: 20_000 });
+  await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => undefined);
+  for (const button of await page.locator('.Toastify__close-button:visible').all()) {
+    await button.click().catch(() => undefined);
+  }
+}
+
+async function captureAnatomyStates(
+  page: Page,
+  finalRoot: string,
+  suffix: string,
+  notes: string[],
+): Promise<string[]> {
+  const captured: string[] = [];
+  try {
+    await page.goto('/anatomy', { waitUntil: 'load' });
+    await setDark(page, suffix.endsWith('dark'));
+    await settleApp(page);
+    const chips = page.locator('button[aria-pressed]');
+    await chips.nth(6).waitFor({ state: 'visible', timeout: 20_000 });
+    await page.screenshot({ path: screenshotPath(finalRoot, `anatomy-chips-inactive-${suffix}`), fullPage: true });
+    captured.push(`anatomy-chips-inactive-${suffix}`);
+
+    await chips.first().click();
+    await expect(chips.first()).toHaveAttribute('aria-pressed', 'true');
+    await page.screenshot({ path: screenshotPath(finalRoot, `anatomy-chips-active-${suffix}`), fullPage: true });
+    captured.push(`anatomy-chips-active-${suffix}`);
+    await chips.first().click();
+    await expect(chips.first()).toHaveAttribute('aria-pressed', 'false');
+
+    const systemButton = page.locator('div.grid button').first();
+    await systemButton.waitFor({ state: 'visible', timeout: 15_000 });
+    await systemButton.click();
+    const viewGraph = page.getByRole('button', { name: /view graph/i }).first();
+    await viewGraph.waitFor({ state: 'visible', timeout: 20_000 });
+    await page.screenshot({ path: screenshotPath(finalRoot, `anatomy-detail-${suffix}`), fullPage: true });
+    captured.push(`anatomy-detail-${suffix}`);
+
+    await viewGraph.hover();
+    await page.screenshot({ path: screenshotPath(finalRoot, `anatomy-detail-hover-${suffix}`) });
+    captured.push(`anatomy-detail-hover-${suffix}`);
+
+    await viewGraph.click();
+    await page.getByRole('dialog').waitFor({ state: 'visible', timeout: 20_000 });
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: screenshotPath(finalRoot, `anatomy-graph-modal-${suffix}`), fullPage: true });
+    captured.push(`anatomy-graph-modal-${suffix}`);
+    await page.keyboard.press('Escape');
+  } catch (error) {
+    notes.push(`anatomy states ${suffix}: ${String(error).slice(0, 240)}`);
+  }
+  return captured;
 }
 
 function credsMissing(): string[] {
@@ -213,8 +316,12 @@ function credsMissing(): string[] {
 
 test.describe('0022 W4 capture (dev evidence only)', () => {
   test.afterAll(() => {
-    for (const dir of ['test-results/w4-capture', 'test-results/w4-targets']) {
-      rmSync(resolve(FRONTEND, dir), { recursive: true, force: true });
+    const resultsDir = resolve(FRONTEND, 'test-results');
+    if (!existsSync(resultsDir)) return;
+    for (const entry of readdirSync(resultsDir, { withFileTypes: true })) {
+      if (/^w4-(capture|targets)/.test(entry.name)) {
+        rmSync(join(resultsDir, entry.name), { recursive: true, force: true });
+      }
     }
   });
 
@@ -309,59 +416,51 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
     const instance = seedDbName(process.env);
     const guard = assertDemoServer(config, { instance, env: process.env });
 
-    const outRoot = resolveCaptureOut(process.env.HA_CAPTURE_OUT);
+    const captureSet =
+      (process.env.HA_CAPTURE_SET ?? '').trim().replace(/[^A-Za-z0-9_-]/g, '') || 'after';
+    const requestedOut = resolveCaptureOut(process.env.HA_CAPTURE_OUT);
+    const outRoot =
+      basename(requestedOut) === captureSet
+        ? requestedOut
+        : assertCapturePathContained(join(requestedOut, captureSet), containmentOpts());
     mkdirSync(outRoot, { recursive: true });
     const finalRoot = assertCapturePathContained(outRoot, containmentOpts());
 
     await loginDemo(context, request);
 
-    const routes: CaptureRoute[] = [...BASE_ROUTES, ...(await discoverDetailRoutes(request))];
     const captured: string[] = [];
     const notes: string[] = [];
+    const routes: CaptureRoute[] = [...BASE_ROUTES, ...(await discoverDetailRoutes(request, notes))];
 
     for (const viewport of VIEWPORTS) {
       for (const theme of THEMES) {
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
-        await setDark(page, theme === 'dark');
         for (const route of routes) {
           await page.goto(route.path, { waitUntil: 'load' });
+          await setDark(page, theme === 'dark');
+          await settleApp(page);
           if (route.maskAudit) {
-            await maskAuditRows(page);
-            await assertAuditCollapsedMasked(page);
+            await page
+              .locator('[data-testid="audit-row"]')
+              .first()
+              .waitFor({ state: 'visible', timeout: 20_000 });
+            const maskedMeta = await maskAuditRows(page);
+            await assertAuditCollapsedMasked(page, maskedMeta);
           }
           const name = `${route.name}-${viewport.name}-${theme}`;
           await page.screenshot({ path: screenshotPath(finalRoot, name), fullPage: true });
           captured.push(name);
         }
-        if (viewport.name === '390' && theme === 'light') {
-          await page.goto('/anatomy', { waitUntil: 'load' });
-          try {
-            await page.locator('button:not([aria-pressed])').first().waitFor({ timeout: 8000 });
-            await page.screenshot({ path: screenshotPath(finalRoot, `anatomy-landing-390-light`), fullPage: true });
-            const firstSystem = page.locator('.grid button').first();
-            if (await firstSystem.count()) {
-              await firstSystem.click();
-              await page.waitForTimeout(500);
-              await page.screenshot({ path: screenshotPath(finalRoot, 'anatomy-detail-390-light'), fullPage: true });
-              const viewGraph = page.getByRole('button', { name: /graph/i }).first();
-              if (await viewGraph.count()) {
-                await viewGraph.hover();
-                await page.screenshot({ path: screenshotPath(finalRoot, 'anatomy-detail-hover-390-light') });
-                await viewGraph.click();
-                await page.waitForTimeout(500);
-                await page.screenshot({ path: screenshotPath(finalRoot, 'anatomy-graph-modal-390-light') });
-              }
-            }
-          } catch {
-            notes.push('anatomy selected-structure/graph-modal states unavailable in this seed');
-          }
-        }
+        captured.push(
+          ...(await captureAnatomyStates(page, finalRoot, `${viewport.name}-${theme}`, notes)),
+        );
       }
     }
 
     const manifest = {
       wave: '0022-W4',
-      capture_set: process.env.HA_CAPTURE_SET ?? 'after',
+      capture_set: captureSet,
+      out_dir: basename(finalRoot),
       base_sha: BASE_SHA,
       implementation_sha: process.env.HA_CAPTURE_SHA ?? 'uncommitted working tree',
       command: CAPTURE_COMMAND,
@@ -372,6 +471,14 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
       viewports: VIEWPORTS.map((viewport) => viewport.name),
       themes: [...THEMES],
       captured,
+      anatomy_states: [
+        'anatomy-chips-inactive',
+        'anatomy-chips-active',
+        'anatomy-detail',
+        'anatomy-detail-hover',
+        'anatomy-graph-modal (selected node + Open + node labels)',
+      ],
+      set_dark_after_goto: true,
       audit_mask_check: 'passed (collapsed masked view only; diff payloads absent)',
       reduced_motion: 'n/a (no motion introduced; graph edge animation pre-existing and unchanged)',
       geometry_status:

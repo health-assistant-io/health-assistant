@@ -17,7 +17,7 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: false,
   retries: 0,
-  timeout: 300_000,
+  timeout: 1_800_000,
   expect: { timeout: 15_000 },
   workers: 1,
   reporter: [['line']],

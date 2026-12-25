@@ -42,8 +42,12 @@ function contrastRatio(fg: string, bg: string): number {
 }
 
 /** Pinned per-hue AA foreground for CATEGORY_COLORS surfaces (HITL-UX-02 C):
- * `#000000` for the CATEGORY_FILTERS hues + SUBSTANCE, `#ffffff` for OTHER. */
-export function categoryForeground(background: string): string {
+ * `#000000` for the CATEGORY_FILTERS hues + SUBSTANCE, `#ffffff` for OTHER.
+ * Structures without a category hue (category-less/class-concept-only seed
+ * rows) keep the legacy white foreground — there is no pinned pair for a
+ * missing hue, and the derivation must never throw on one. */
+export function categoryForeground(background?: string | null): string {
+  if (!background || !/^#[0-9a-fA-F]{6}$/.test(background)) return '#ffffff';
   return contrastRatio('#000000', background) >= contrastRatio('#ffffff', background)
     ? '#000000'
     : '#ffffff';
