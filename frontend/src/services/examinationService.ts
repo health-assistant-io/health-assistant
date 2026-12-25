@@ -76,9 +76,15 @@ export async function getCachedExaminations(patientId: string) {
   return await db.examinations.where('patient_id').equals(patientId).reverse().sortBy('examination_date');
 }
 
-export async function getExaminations(patientId?: string, limit: number = 50, offset: number = 0) {
+export async function getExaminations(
+  patientId?: string,
+  limit: number = 50,
+  offset: number = 0,
+  doctorId?: string
+) {
   const params: any = { limit, offset };
   if (patientId) params.patient_id = patientId;
+  if (doctorId) params.doctor_id = doctorId;
   
   try {
     const response = await api.get('/examinations', { params });
@@ -110,6 +116,16 @@ export async function getExaminations(patientId?: string, limit: number = 50, of
       return await db.examinations.where('patient_id').equals(patientId).reverse().sortBy('examination_date');
     }
     throw error;
+  }
+}
+
+export async function getDoctorExaminations(doctorId: string) {
+  const pageSize = 200;
+  const all: any[] = [];
+  for (;;) {
+    const page = await getExaminations(undefined, pageSize, all.length, doctorId);
+    all.push(...page);
+    if (page.length < pageSize) return all;
   }
 }
 

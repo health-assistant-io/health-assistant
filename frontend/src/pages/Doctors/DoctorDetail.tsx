@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { getDoctor, deleteDoctor, Doctor } from '../../services/doctorService';
-import { getExaminations } from '../../services/examinationService';
+import { getDoctorExaminations } from '../../services/examinationService';
 import { useUIStore } from '../../store/slices/uiSlice';
 import { 
   User, Stethoscope, Mail, Phone, ShieldCheck, 
@@ -38,16 +38,11 @@ function DoctorDetail() {
     setLoading(true);
     setError(null);
     try {
-      const [doctorData, allExams] = await Promise.all([
+      const [doctorData, doctorExams] = await Promise.all([
         getDoctor(doctorId!),
-        getExaminations() // Fetching all and filtering below for now
+        getDoctorExaminations(doctorId!)
       ]);
       setDoctor(doctorData);
-      
-      // Filter examinations where this doctor is involved
-      const doctorExams = allExams.filter((exam: any) => 
-        exam.doctors?.some((d: any) => d.id === doctorId)
-      );
       setExaminations(doctorExams);
     } catch (err) {
       console.error('Failed to load doctor details:', err);

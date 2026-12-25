@@ -229,6 +229,7 @@ async def list_examination_categories(
 @router.get("", response_model=list[ExaminationSummaryResponse])
 async def list_examinations(
     patient_id: str | None = None,
+    doctor_id: UUID | None = None,
     limit: int = 50,
     offset: int = 0,
     current_user: TokenData = Depends(get_current_user),
@@ -258,7 +259,14 @@ async def list_examinations(
         # the tenant-wide list.
         query = await apply_patient_scope(query, ExaminationModel.patient_id, current_user, db)
 
-    query = query.order_by(ExaminationModel.examination_date.desc()).limit(limit).offset(offset)
+    if doctor_id:
+        query = query.where(ExaminationModel.doctors.any(DoctorModel.id == doctor_id))
+
+    query = (
+        query.order_by(ExaminationModel.examination_date.desc(), ExaminationModel.id)
+        .limit(limit)
+        .offset(offset)
+    )
     result = await db.execute(query)
     examinations = result.scalars().unique().all()
 

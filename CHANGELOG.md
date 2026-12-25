@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The doctor page lists every visit the doctor is on.** It filtered the 50
+  newest visits in the browser, so a doctor seen only earlier showed "0
+  examinations". `GET /api/v1/examinations` now takes a `doctor_id` filter, and
+  its pages are ordered by date and then id, so visits on the same day cannot
+  repeat or go missing between pages.
 - **Dashboard calendar view dropdown now works and stays in sync.** The
   calendar card exposes a view-style dropdown; selecting a view previously
   snapped back to the configured default because `UniversalCalendar` reset its
