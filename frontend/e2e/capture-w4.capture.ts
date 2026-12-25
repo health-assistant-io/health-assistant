@@ -269,13 +269,17 @@ async function discoverDetailRoutes(
   if (eventId) {
     extra.push({ name: 'events-detail', path: `/events/${eventId}` });
   } else {
-    notes.push('events-detail: not available — the demo seed has no clinical events (GET /clinical-events returns 0 items); the /events list is captured');
+    pushNote(
+      notes,
+      'events-detail: not available — the demo seed has no clinical events (GET /clinical-events returns 0 items); the /events list is captured',
+      process.env,
+    );
   }
   const examinationId = (await firstId('/examinations?limit=1')) ?? (await firstId('/examinations'));
   if (examinationId) {
     extra.push({ name: 'examinations-detail', path: `/examinations/${examinationId}` });
   } else {
-    notes.push('examinations-detail: not available — no seeded examination found');
+    pushNote(notes, 'examinations-detail: not available — no seeded examination found', process.env);
   }
   return extra;
 }
@@ -295,20 +299,23 @@ async function captureAnatomyStates(
   notes: string[],
 ): Promise<string[]> {
   const captured: string[] = [];
+  const shot = async (name: string, fullPage: boolean): Promise<void> => {
+    assertCleanCaptureMeta({ route: '/anatomy', target: name, notes }, process.env);
+    await page.screenshot({ path: screenshotPath(finalRoot, name), fullPage });
+    captured.push(name);
+  };
   try {
     await page.goto('/anatomy', { waitUntil: 'load' });
     await setDark(page, suffix.endsWith('dark'));
     await settleApp(page);
     const chips = page.locator('button[aria-pressed]');
     await chips.nth(6).waitFor({ state: 'visible', timeout: 20_000 });
-    await page.screenshot({ path: screenshotPath(finalRoot, `anatomy-chips-inactive-${suffix}`), fullPage: true });
-    captured.push(`anatomy-chips-inactive-${suffix}`);
+    await shot(`anatomy-chips-inactive-${suffix}`, true);
 
     await chips.first().click();
     await expect(chips.first()).toHaveAttribute('aria-pressed', 'true');
     await page.waitForTimeout(400);
-    await page.screenshot({ path: screenshotPath(finalRoot, `anatomy-chips-active-${suffix}`), fullPage: true });
-    captured.push(`anatomy-chips-active-${suffix}`);
+    await shot(`anatomy-chips-active-${suffix}`, true);
     await chips.first().click();
     await expect(chips.first()).toHaveAttribute('aria-pressed', 'false');
     await page.waitForTimeout(400);
@@ -319,22 +326,19 @@ async function captureAnatomyStates(
     const viewGraph = page.getByRole('button', { name: /view graph/i }).first();
     await viewGraph.waitFor({ state: 'visible', timeout: 20_000 });
     await page.waitForTimeout(400);
-    await page.screenshot({ path: screenshotPath(finalRoot, `anatomy-detail-${suffix}`), fullPage: true });
-    captured.push(`anatomy-detail-${suffix}`);
+    await shot(`anatomy-detail-${suffix}`, true);
 
     await viewGraph.hover();
     await page.waitForTimeout(400);
-    await page.screenshot({ path: screenshotPath(finalRoot, `anatomy-detail-hover-${suffix}`) });
-    captured.push(`anatomy-detail-hover-${suffix}`);
+    await shot(`anatomy-detail-hover-${suffix}`, false);
 
     await viewGraph.click();
     await page.getByRole('dialog').waitFor({ state: 'visible', timeout: 20_000 });
     await page.waitForTimeout(800);
-    await page.screenshot({ path: screenshotPath(finalRoot, `anatomy-graph-modal-${suffix}`), fullPage: true });
-    captured.push(`anatomy-graph-modal-${suffix}`);
+    await shot(`anatomy-graph-modal-${suffix}`, true);
     await page.keyboard.press('Escape');
   } catch (error) {
-    notes.push(`anatomy states ${suffix}: ${String(error).slice(0, 240)}`);
+    pushNote(notes, `anatomy states ${suffix}: ${String(error).slice(0, 240)}`, process.env);
   }
   return captured;
 }
@@ -343,6 +347,15 @@ function credsMissing(): string[] {
   const missing: string[] = [];
   if (!process.env.HA_DEMO_EMAIL || !process.env.HA_DEMO_PASSWORD) missing.push('HA_DEMO_EMAIL/HA_DEMO_PASSWORD');
   return missing;
+}
+
+function pushNote(notes: string[], text: string, env: Record<string, string | undefined>): void {
+  assertNoCredentialLeak({ note: text }, env);
+  notes.push(text);
+}
+
+function assertCleanCaptureMeta(meta: Record<string, unknown>, env: Record<string, string | undefined>): void {
+  assertNoCredentialLeak(meta, env);
 }
 
 const assembled = (...parts: string[]): string => parts.join('');
@@ -509,6 +522,20 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
     const leakMessage = catchMessage(() => assertNoCredentialLeak({ note: URL_PASSWORD_SAMPLE }, urlEnv));
     expect(leakMessage).not.toContain(URL_PASSWORD_SAMPLE);
 
+    expect(() => pushNote([], assembled('note with ', COOKIE_SAMPLE, ' inside'), {})).toThrow(/cookie/);
+    const cleanNotes: string[] = [];
+    pushNote(cleanNotes, 'plain capture note', {});
+    expect(cleanNotes).toEqual(['plain capture note']);
+    expect(() =>
+      assertCleanCaptureMeta(
+        { route: '/x', target: 'y', notes: [assembled('saw ', SECRET_SAMPLE, ' here')] },
+        { HA_DEMO_PASSWORD: SECRET_SAMPLE },
+      ),
+    ).toThrow(/env value/);
+    expect(() =>
+      assertCleanCaptureMeta({ route: '/x', target: 'y', notes: [] }, {}),
+    ).not.toThrow();
+
     const noWriteTarget = join(scratch, 'outside', 'must-not-exist.png');
     expect(() =>
       writeCaptureFile(noWriteTarget, 'x'),
@@ -563,6 +590,11 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
     const captured: string[] = [];
     const notes: string[] = [];
     const routes: CaptureRoute[] = [...BASE_ROUTES, ...(await discoverDetailRoutes(request, notes))];
+    pushNote(
+      notes,
+      'demo_instance is env-asserted (HA_CAPTURE_INSTANCE or HA_DATABASE_URL); only demo_mode is server-verified',
+      process.env,
+    );
 
     for (const viewport of VIEWPORTS) {
       for (const theme of THEMES) {
@@ -580,6 +612,7 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
             await assertAuditCollapsedMasked(page, maskedMeta);
           }
           const name = `${route.name}-${viewport.name}-${theme}`;
+          assertCleanCaptureMeta({ route: route.path, target: name, notes }, process.env);
           await page.screenshot({ path: screenshotPath(finalRoot, name), fullPage: true });
           captured.push(name);
         }
@@ -599,6 +632,8 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
       command_plan_verbatim: CAPTURE_COMMAND_PLAN_VERBATIM,
       demo_instance: guard.instance,
       demo_mode: 'true (server-reported)',
+      demo_instance_source:
+        'env-asserted (HA_CAPTURE_INSTANCE or HA_DATABASE_URL); only demo_mode is server-verified',
       routes: routes.map((route) => route.path),
       viewports: VIEWPORTS.map((viewport) => viewport.name),
       themes: [...THEMES],

@@ -25,7 +25,7 @@
  * unit guard for the `min-h-6`/padding classes (jsdom cannot measure
  * geometry); the Playwright overflow/geometry suite
  * (`e2e/target-size.spec.ts`) is supplementary evidence for their rendered
- * size. Rendered class assertions for these controls live in the
+ * size. Source (AST) class assertions for these controls live in the
  * "claim-width" test below.
  *
  * Snapshot regeneration is a documented manual command, not a collected test:
@@ -35,7 +35,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import React from 'react';
 import ts from 'typescript';
@@ -1494,13 +1494,34 @@ function snapshotFromBaseTree(): Record<string, ControlRecord[]> {
 if (process.env.W4_REGEN_SNAPSHOT === '1') {
   execFileSync('git', ['rev-parse', '--verify', BASE_SHA], { cwd: REPO_ROOT });
   writeFileSync(
-    process.env.W4_SNAPSHOT_OUT ?? '/tmp/opencode/w4-onclick-snapshot.json',
+    resolveRegenOutputPath(process.env.W4_SNAPSHOT_OUT ?? '/tmp/opencode/w4-onclick-snapshot.json'),
     JSON.stringify(snapshotFromBaseTree(), null, 2),
   );
 }
 
+const REGEN_ALLOWED_ROOTS = [
+  '/tmp/opencode',
+  resolve(REPO_ROOT, '../../dev/projects/health-assistant/plans/evidence/ux-2026-12-22'),
+];
+
+function resolveRegenOutputPath(raw: string): string {
+  const abs = resolve(raw);
+  const allowed = REGEN_ALLOWED_ROOTS.some((root) => {
+    const rel = relative(root, abs);
+    return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
+  });
+  if (!allowed) {
+    throw new Error(`snapshot regen output must live under ${REGEN_ALLOWED_ROOTS.join(' or ')}`);
+  }
+  return abs;
+}
+
 // ---------------------------------------------------------------------------
-// Declared click-only mechanisms (documentation + consistency contract)
+// Declared click-only mechanisms (documentation + consistency contract).
+// `composed-derived` is a documented exception class, never a silent pass:
+// the target composes its sizing from a non-JSX-AST child component, so the
+// scanner records it here as recognizability-only and the rendered geometry
+// basis is e2e/target-size.spec.ts (changed routes) plus the W5 matrix.
 // ---------------------------------------------------------------------------
 
 interface ClickOnlyDeclaration {
@@ -1533,7 +1554,7 @@ const CLICK_ONLY_MECHANISMS: ClickOnlyDeclaration[] = [
     file: 'frontend/src/components/biomarkers/BiomarkerList.tsx',
     onClick: '(e) => e.stopPropagation()',
     mechanism: 'composed-derived',
-    note: 'shrink-0 shield wrapping UnmappedBiomarkerMenu; geometry from the composed trigger, Playwright-verified',
+    note: 'documented exception: shrink-0 shield wrapping UnmappedBiomarkerMenu; sizing derives from the composed trigger (>=24px menu button); rendered geometry basis: e2e/target-size.spec.ts changed-route walks + W5 matrix',
   },
   {
     file: 'frontend/src/components/biomarkers/BiomarkerList.tsx',
@@ -1581,7 +1602,7 @@ const CLICK_ONLY_MECHANISMS: ClickOnlyDeclaration[] = [
     file: 'frontend/src/pages/Events/ClinicalEventDetail.tsx',
     onClick: '() => navigate(`/examinations/${link.id}`)',
     mechanism: 'composed-derived',
-    note: 'ExaminationCard composed container; geometry from the card subtree, Playwright-verified',
+    note: 'documented exception: ExaminationCard whole-card composed container; sizing derives from the card subtree (compact card >24px); rendered geometry basis: e2e/target-size.spec.ts changed-route walks + W5 matrix',
   },
   {
     file: 'frontend/src/pages/Events/ClinicalEventDetail.tsx',
@@ -1729,6 +1750,21 @@ describe('type-targets scanner fixtures', () => {
     }));
     expect(validateAllowlist(tooMany).join(' ')).toContain('max 8');
     expect(validateAllowlist(ALLOWLIST)).toEqual([]);
+  });
+
+  it('constrains the snapshot regen output path to /tmp/opencode or the dev evidence root', () => {
+    expect(resolveRegenOutputPath('/tmp/opencode/w4-onclick-snapshot.json')).toBe(
+      resolve('/tmp/opencode/w4-onclick-snapshot.json'),
+    );
+    expect(
+      resolveRegenOutputPath(join(REGEN_ALLOWED_ROOTS[1]!, '0022-w4-2026-12-25', 'snapshot.json')),
+    ).toContain('ux-2026-12-22');
+    expect(() => resolveRegenOutputPath('/etc/w4-snapshot.json')).toThrow(/must live under/);
+    expect(() => resolveRegenOutputPath('/tmp/other/w4-snapshot.json')).toThrow(/must live under/);
+    expect(() => resolveRegenOutputPath('/tmp/opencode/../escape.json')).toThrow(/must live under/);
+    expect(() => resolveRegenOutputPath(join(REGEN_ALLOWED_ROOTS[1]!, '..', 'escape.json'))).toThrow(
+      /must live under/,
+    );
   });
 });
 
