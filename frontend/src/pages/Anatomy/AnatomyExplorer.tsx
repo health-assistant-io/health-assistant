@@ -332,7 +332,7 @@ export const AnatomyExplorer: React.FC = () => {
           </div>
 
           {/* Middle: detail or landing overview */}
-          <div className="flex-1 min-w-0 max-w-4xl md:overflow-y-auto custom-scrollbar pr-1">
+          <div className="order-first md:order-none flex-1 min-w-0 max-w-4xl md:overflow-y-auto custom-scrollbar pr-1">
             {selected ? (
               <AnatomyDetail
                 key={selected.id}

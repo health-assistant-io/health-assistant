@@ -1756,7 +1756,7 @@ describe('type-targets scanner fixtures', () => {
     expect(scanSource(NEGATIVE_SMALL_SELECT, 'fixture.tsx').failures).toHaveLength(1);
   });
 
-  it('fails an inline short Link unless an inline allowlist entry applies', () => {
+  it('fails an inline short Link; the allowlist entry only validates — the strict scanner never consumes allowlist entries', () => {
     expect(scanSource(NEGATIVE_INLINE_SHORT_LINK, 'fixture.tsx').failures).toHaveLength(1);
     const entry: AllowlistEntry = {
       file: 'fixture.tsx',
@@ -1767,6 +1767,7 @@ describe('type-targets scanner fixtures', () => {
       reviewer: 'ux-designer',
     };
     expect(validateAllowlist([entry])).toEqual([]);
+    expect(ALLOWLIST, 'the checked-in allowlist stays empty: scanSource is strict by design').toEqual([]);
   });
 
   it('fails a click-only span with no sizing floor', () => {
@@ -1779,7 +1780,7 @@ describe('type-targets scanner fixtures', () => {
     expect(failures[0]!.line).toBeGreaterThan(0);
   });
 
-  it('rejects a spacing-exception allowlist entry, missing fields and more than 8 entries', () => {
+  it('validateAllowlist rejects a spacing-exception entry, missing fields and more than 8 entries (validator contract only — not consumed by the scanner)', () => {
     const spacingEntry: AllowlistEntry = {
       file: 'f',
       line: 1,
@@ -1903,13 +1904,12 @@ describe('W4 target files: every parsed visible interactive target is >=24x24 CS
   });
 
   it('claim-width: the scanner is the sole unit guard for the BiomarkerList/ClinicalEventDetail/ExaminationDetail/AuditViewer size fixes', () => {
-    const claim =
-      'AST scanner sole unit guard for min-h-6/padding classes on BiomarkerList Info icon, ' +
-      'ClinicalEventDetail back + graph/anatomy buttons and ExaminationDetail org Link, ' +
-      'full-report, show more/less, error span, restore-draft x2, AI toggle, ' +
-      'and AuditViewer row copy p-1.5, expand toggle p-1.5, page-size select px-2 py-1.5 min-w-6; ' +
-      'Playwright e2e/target-size.spec.ts overflow/geometry is supplementary (plan 0022 W4 DoD)';
-    expect(claim).toContain('sole unit guard');
+    // Claim (plan 0022 W4 DoD): the AST scanner is the sole unit guard for the
+    // min-h-6/padding classes below (BiomarkerList Info icon, ClinicalEventDetail
+    // back + graph/anatomy, ExaminationDetail org Link/full-report/show more/less/
+    // error span/restore-draft x2/AI toggle, AuditViewer row copy + expand toggle +
+    // page-size select); Playwright e2e/target-size.spec.ts geometry is
+    // supplementary. Each check pins the live source line that carries the fix.
     const checks: Array<[string, RegExp]> = [
       ['frontend/src/components/biomarkers/BiomarkerList.tsx', /w-3\.5 h-3\.5 min-h-6 min-w-6/],
       ['frontend/src/pages/Events/ClinicalEventDetail.tsx', /mt-4 min-h-6 text-blue-600/],

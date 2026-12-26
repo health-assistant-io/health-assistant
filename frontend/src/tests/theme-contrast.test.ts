@@ -1221,7 +1221,9 @@ describe('W4 anatomy category-color contrast (HITL-UX-02 C)', () => {
         const viewGraph = surfaces.map((surface) => surface.el).find((el) => el.tagName === 'BUTTON');
         expect(viewGraph).toBeDefined();
         expect(viewGraph!.className).toContain('hover:underline');
-        expect(viewGraph!.className).not.toMatch(/brightness|hover:bg-|focus:bg-/);
+        expect(viewGraph!.className).not.toMatch(
+          /brightness|hover:bg-|focus:bg-|active:bg-|hover:text-|focus:text-|active:text-/,
+        );
         unmount();
       }
     }

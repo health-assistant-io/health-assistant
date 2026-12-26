@@ -52,6 +52,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   could shrink to zero height (flex scroll containers lose their automatic
   minimum); below `md` the pane now flows naturally and the page scrolls,
   keeping the detail/landing content visible and reachable.
+- **Phone `/anatomy` shows the selection result immediately.** Below `md` the
+  selected-structure detail/landing pane now stacks above the body map, so a
+  tapped structure is visible in the first screenful instead of below the
+  full-height figure; the ≥768px desktop map-left/detail-right layout is
+  unchanged.
 - **Dashboard calendar view dropdown now works and stays in sync.** The
   calendar card exposes a view-style dropdown; selecting a view previously
   snapped back to the configured default because `UniversalCalendar` reset its

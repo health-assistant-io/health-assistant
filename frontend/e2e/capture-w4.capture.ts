@@ -872,20 +872,9 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
             const maskedMeta = await maskAuditRows(page);
             await assertAuditCollapsedMasked(page, maskedMeta);
             if (viewport.width <= 768) {
-              await page
-                .locator('[data-testid="audit-row"]')
-                .first()
-                .scrollIntoViewIfNeeded();
-              await page
-                .locator('[data-testid="audit-row"] [aria-label]')
-                .first()
-                .scrollIntoViewIfNeeded()
-                .catch(() => undefined);
-              await page
-                .locator('[data-testid="audit-row-toggle"]')
-                .first()
-                .scrollIntoViewIfNeeded()
-                .catch(() => undefined);
+              await page.locator('[data-testid="audit-row"]').first().evaluate((row) => {
+                row.scrollIntoView({ block: 'start', inline: 'end', behavior: 'instant' });
+              });
               await page.waitForTimeout(200);
             }
           }
