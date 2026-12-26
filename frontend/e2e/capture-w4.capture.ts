@@ -880,12 +880,14 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
           const name = `${route.name}-${viewport.name}-${theme}`;
           assertCleanCaptureMeta({ route: route.path, target: name, notes }, process.env);
           if (route.maskAudit) {
+            // Settle wait + frame-pin scroll/anchor run BEFORE the final mask +
+            // assert: the initial mask above already turned the text into
+            // `[masked]`, so the anchor measures the masked layout, and the
+            // final mask/assert pass is idempotent (no reflow → the frame
+            // stays pinned). The final mask/assert is the LAST DOM action
+            // immediately before the screenshot (security ordering).
             if (viewport.width <= 768) {
               await page.waitForTimeout(200);
-            }
-            const freshMeta = await maskAuditRows(page);
-            await assertAuditCollapsedMasked(page, freshMeta);
-            if (viewport.width <= 768) {
               await page.locator('[data-testid="audit-row"]').first().evaluate((row) => {
                 row.scrollIntoView({ block: 'start', behavior: 'instant' });
                 const wrapper = row.closest('div');
@@ -904,6 +906,8 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
                 }
               });
             }
+            const freshMeta = await maskAuditRows(page);
+            await assertAuditCollapsedMasked(page, freshMeta);
           }
           await page.screenshot({ path: screenshotPath(finalRoot, name), fullPage: true });
           captured.push(name);
