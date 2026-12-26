@@ -47,6 +47,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   legend showed hard-coded English category names (e.g. "Organ Part"); it now
   renders the same localized category labels as the anatomy explorer chips and
   the legend tooltip (no new copy — existing category keys).
+- **Phone `/anatomy` detail pane no longer collapses under a tall body map.**
+  Once the seeded body figure renders at phone widths, the stacked detail pane
+  could shrink to zero height (flex scroll containers lose their automatic
+  minimum); below `md` the pane now flows naturally and the page scrolls,
+  keeping the detail/landing content visible and reachable.
 - **Dashboard calendar view dropdown now works and stays in sync.** The
   calendar card exposes a view-style dropdown; selecting a view previously
   snapped back to the configured default because `UniversalCalendar` reset its
