@@ -73,6 +73,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **API tokens can import a FHIR bundle into one patient.** `POST /api/v1/import/fhir` refused every
+  scoped credential ("Scoped credentials cannot satisfy a role gate") even with `import:fhir` and
+  the patient granted, so sync services had to sign in with a Manager's password. A token with
+  `import:fhir` may now import when it names a `patient_id` it can write to; the bundle must hold
+  only that patient's resources (no `Patient` resource, every patient reference the named patient;
+  practitioners, organizations, devices and locations may ride along). Sessions are unchanged.
+  A bundle over the upload size limit now answers 413 instead of 500.
+
 - **UX viewport/accessibility matrix harness (advisory CI).** Added the
   Playwright + axe route/tag inventory (`frontend/e2e/routes.ts`,
   `ux-matrix.spec.ts`, `playwright.ux.config.ts`), `test:ux`,
