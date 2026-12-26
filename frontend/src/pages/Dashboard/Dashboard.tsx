@@ -4,7 +4,7 @@ import { Responsive, WidthProvider } from 'react-grid-layout/legacy';  // # gate
 import { useDashboardStore } from '../../store/slices/dashboardSlice';
 import { usePatientStore } from '../../store/slices/patientSlice';
 import { useChartStore } from '../../store/slices/chartSlice';
-import { getDashboardData, getBiomarkerTrends, getCachedDashboardData, getCachedBiomarkerTrends } from '../../services/analyticsService';
+import { getDashboardData, getBiomarkerTrends, getDashboardBiomarkerTrends, getCachedDashboardData, getCachedBiomarkerTrends } from '../../services/analyticsService';
 import { getPatientMedications } from '../../services/medicationService';
 import { getPatientAllergies } from '../../services/allergyService';
 import { getExaminations } from '../../services/examinationService';
@@ -351,7 +351,7 @@ function Dashboard() {
          }
       }
 
-      const data = await getBiomarkerTrends('', biomarkerCodes, 'all-time', currentPatient.id, '1 month');
+      const data = await getDashboardBiomarkerTrends('', biomarkerCodes, currentPatient.id);
       
       if (data && data.biomarkers) {
         setCardsData(data.biomarkers);
