@@ -1,7 +1,7 @@
 {
   "version": 1,
   "baseSha": "3dabdb364953743a23f0cd7bc58652f94bf81dfd",
-  "baseJsonSha256": "101b94daa6d9f1147a1beafb56e77a8b6cda73fe9ecdca7df2bea8608edb843f",
+  "baseJsonSha256": "ad5133a1df08fe79fa0beba8ed442e80b1d46eebc1f876d37601a9a6d95b62d7",
   "entries": [
     {
       "ruleId": "color-contrast",
