@@ -310,7 +310,7 @@ export const AnatomyExplorer: React.FC = () => {
                 value={figureSlug}
                 aria-label={t('anatomy.figure_select')}
                 onChange={(e) => setFigureSlug(e.target.value)}
-                className="text-[10px] font-black uppercase bg-gray-100 dark:bg-dark-bg text-gray-600 dark:text-dark-muted rounded-lg px-2 py-1 min-h-6 min-w-6 outline-hidden cursor-pointer"
+                className="text-[10px] font-black uppercase bg-gray-100 dark:bg-dark-bg text-gray-600 dark:text-dark-muted rounded-lg px-2 py-1 min-h-6 min-w-6 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)] cursor-pointer"
               >
                 {Object.entries(figureGroups).map(([groupKey, figs]) => (
                   <optgroup key={groupKey} label={groupKey}>

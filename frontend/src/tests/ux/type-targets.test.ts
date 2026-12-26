@@ -2089,12 +2089,27 @@ describe('W4 changed controls: rendered target classes and preserved state', () 
     expect(chip).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('the figure select keeps its label and >=24px min size, and Clear clears active chips once', async () => {
+  it('the figure select keeps its label, >=24px min size and a visible keyboard focus ring, and Clear clears active chips once', async () => {
     const container = await renderExplorer();
     const select = container.querySelector<HTMLSelectElement>('select');
     expect(select).not.toBeNull();
     expect(select!.className).toContain('min-h-6');
     expect(select!.getAttribute('aria-label')).toBe('anatomy.figure_select');
+    expect(select!.className, 'select must keep an explicit focus-visible ring').toContain(
+      'focus-visible:outline-2',
+    );
+    expect(select!.className).toContain('focus-visible:outline-offset-2');
+    expect(select!.className).toContain('focus-visible:outline-[var(--as-focus-ring)]');
+    expect(select!.className, 'outline-hidden needs a focus-visible replacement').toContain(
+      'focus-visible:outline-solid',
+    );
+    const selectSource = readFileSync(join(REPO_ROOT, 'frontend/src/pages/Anatomy/AnatomyExplorer.tsx'), 'utf8');
+    expect(
+      /min-h-6 min-w-6 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-\[var\(--as-focus-ring\)\]/.test(
+        selectSource,
+      ),
+      'AnatomyExplorer figure select source must pin the focus-visible ring classes',
+    ).toBe(true);
     fireEvent.change(select!, { target: { value: 'man-front' } });
     expect(select!.value).toBe('man-front');
 

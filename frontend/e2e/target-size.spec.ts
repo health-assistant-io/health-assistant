@@ -6,12 +6,18 @@
  * (anatomy chips/figure select/Clear, AuditViewer collapsed-row copy/expand
  * with adjacent-target separation at 390/1366, the BiomarkerList Info icon on
  * /biomarkers and the ExaminationDetail full-report/organization-link targets
- * on /examinations/<id> where the demo seed renders them, plus the
- * ClinicalEventDetail not-found back button), and no main horizontal overflow
- * at 320 CSS px on the changed routes. The ClinicalEventDetail graph/anatomy
- * buttons and the ExaminationDetail draft/error/AI-toggle targets need seed or
- * state the demo stack does not provide and are covered by the rendered DOM
- * assertions in `src/tests/ux/` instead. It skips cleanly (geometry-unverified)
+ * on /examinations/<id> where the demo seed renders them, the
+ * ClinicalEventDetail not-found back button, and — via the synthetic
+ * clinical-event fixture and a seed-selected catalog item — the
+ * ClinicalEventDetail back (not-found state), graph and anatomy buttons and
+ * the catalog InfoSection toggle), a visible keyboard focus ring on the
+ * resized anatomy figure select
+ * in both themes (computed outlineStyle/outlineWidth/outlineColor, with the
+ * category chips as audit evidence for the un-suppressed UA default), and no
+ * main horizontal overflow at 320 CSS px on the changed routes. The
+ * ExaminationDetail draft/error/AI-toggle targets need state the demo stack
+ * does not provide and are covered by the rendered DOM assertions in
+ * `src/tests/ux/` instead. It skips cleanly (geometry-unverified)
  * when the demo stack or `HA_DEMO_EMAIL`/`HA_DEMO_PASSWORD` are unavailable —
  * the availability pre-check is explicit and never relies on `loginDemo`
  * throwing. `HA_SYSTEM_*` is only needed for SYSTEM-only controls; the audit
@@ -36,7 +42,7 @@
  * outside the W4 allowlist (auth chrome, not AnatomyExplorer markup); it is
  * gone once the session resolves, and axe now only runs on the settled page.
  */
-import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
@@ -46,7 +52,109 @@ import {
   assertNoMainOverflow,
   loginDemo,
   seriousAxeViolations,
+  setDark,
 } from './ux-helpers';
+
+// Synthetic clinical-event fixture (round 5, duplicated in
+// e2e/capture-w4.capture.ts — the W4 allowlist has no shared helper file).
+// Intercepts ONLY the three GET endpoints the ClinicalEventDetail page needs
+// with a minimal, clearly synthetic, PHI-free API-shaped payload; the real
+// `/events` list endpoint stays unintercepted and no backend writes occur.
+const SYNTHETIC_EVENT_ID = 'w4-synthetic-event';
+const SYNTHETIC_STRUCTURE_ID = 'w4-synthetic-structure';
+const SYNTHETIC_RELATED_ID = 'w4-synthetic-related';
+
+/** The collapsible InfoSection header toggle in the visible catalog preview. */
+const INFO_SECTION_TOGGLE = '[role="tabpanel"]:visible button[aria-expanded]';
+
+function syntheticStructure(
+  id: string = SYNTHETIC_STRUCTURE_ID,
+  name = 'Synthetic Demo Structure (W4 fixture)',
+): Record<string, unknown> {
+  return {
+    id,
+    name,
+    slug: id,
+    category: 'ORGAN',
+    class_concept_slug: 'organ',
+    class_concept_name: 'Organ',
+    standard_system: 'snomed',
+    standard_code: 'w4-synthetic',
+    description: 'Synthetic demo fixture for W4 capture geometry. Not clinical data.',
+    scope: 'global',
+    display: null,
+  };
+}
+
+function syntheticEvent(): Record<string, unknown> {
+  return {
+    id: SYNTHETIC_EVENT_ID,
+    patient_id: 'w4-synthetic-patient',
+    title: 'Synthetic Demo Event (W4 fixture)',
+    status: 'ACTIVE',
+    type_details: {
+      id: 'w4-synthetic-type',
+      name: 'Synthetic Demo Type',
+      slug: 'w4-synthetic',
+      color: '#6366f1',
+    },
+    onset_date: '2026-01-01T00:00:00Z',
+    event_metadata: { body_location: { id: SYNTHETIC_STRUCTURE_ID, type: 'anatomy_structure' } },
+    occurrences: [],
+    examinations: [],
+    observations: [],
+    coding_system: 'SNOMED',
+    code: 'w4-synthetic',
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  };
+}
+
+function syntheticGraph(): Record<string, unknown> {
+  return {
+    root_id: SYNTHETIC_STRUCTURE_ID,
+    nodes: [
+      { ...syntheticStructure(), depth: 0 },
+      { ...syntheticStructure(SYNTHETIC_RELATED_ID, 'Synthetic Related Structure (W4 fixture)'), depth: 1 },
+    ],
+    edges: [
+      {
+        source_id: SYNTHETIC_STRUCTURE_ID,
+        target_id: SYNTHETIC_RELATED_ID,
+        relation_type: 'PART_OF',
+      },
+    ],
+  };
+}
+
+async function installSyntheticClinicalEventFixture(page: Page): Promise<void> {
+  const fulfillJson = (body: Record<string, unknown>) => ({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify(body),
+  });
+  await page.route(
+    (url) => url.pathname === `/api/v1/clinical-events/${SYNTHETIC_EVENT_ID}`,
+    (route) => route.fulfill(fulfillJson(syntheticEvent())),
+  );
+  await page.route(
+    (url) => url.pathname === `/api/v1/anatomy/${SYNTHETIC_STRUCTURE_ID}/graph`,
+    (route) => route.fulfill(fulfillJson(syntheticGraph())),
+  );
+  await page.route(
+    (url) => url.pathname === `/api/v1/anatomy/${SYNTHETIC_STRUCTURE_ID}`,
+    (route) => route.fulfill(fulfillJson(syntheticStructure())),
+  );
+}
+
+async function selectCatalogFirstItem(page: Page): Promise<Locator> {
+  const rows = page.locator('[data-catalog-row-button]');
+  await rows.first().waitFor({ state: 'visible', timeout: 20_000 });
+  await rows.first().click();
+  const toggle = page.locator(INFO_SECTION_TOGGLE).first();
+  await toggle.waitFor({ state: 'visible', timeout: 20_000 });
+  return toggle;
+}
 
 const HERE = typeof __dirname === 'string' ? __dirname : resolve(process.cwd(), 'e2e');
 const FRONTEND = resolve(HERE, '..');
@@ -310,5 +418,119 @@ test.describe('0022 W4 target-size geometry (supplementary)', () => {
       expect(backBox!.width, `event not-found back width @${width}`).toBeGreaterThanOrEqual(24);
     }
     expect(FRONTEND_URL).toBeTruthy();
+  });
+
+  test('@targets @w4 anatomy figure select keeps a visible keyboard focus ring in light and dark', async ({
+    page,
+    context,
+    request,
+  }) => {
+    test.setTimeout(150_000);
+    await loginDemo(context, request);
+    for (const dark of [false, true]) {
+      const label = dark ? 'dark' : 'light';
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('/anatomy', { waitUntil: 'load' });
+      await setDark(page, dark);
+      await settleApp(page);
+      const chips = page.locator('button[aria-pressed]');
+      await chips.nth(6).waitFor({ state: 'visible', timeout: 20_000 });
+      const select = page.locator('select[aria-label]').first();
+      await select.waitFor({ state: 'visible', timeout: 20_000 });
+
+      await select.focus();
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Shift+Tab');
+      const state = await select.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return {
+          focusVisible: el.matches(':focus-visible'),
+          outlineStyle: style.outlineStyle,
+          outlineWidth: style.outlineWidth,
+          outlineColor: style.outlineColor,
+        };
+      });
+      expect(state.focusVisible, `figure select must match :focus-visible @${label}`).toBe(true);
+      expect(state.outlineStyle, `figure select outlineStyle @${label}`).not.toBe('none');
+      expect(state.outlineStyle, `figure select outlineStyle hidden @${label}`).not.toBe('hidden');
+      expect(state.outlineWidth, `figure select outlineWidth @${label}`).not.toBe('0px');
+      expect(state.outlineColor, `figure select outlineColor @${label}`).not.toBe('transparent');
+
+      const chip = chips.first();
+      await chip.focus();
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Shift+Tab');
+      const chipState = await chip.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return {
+          outlineStyle: style.outlineStyle,
+          outlineColor: style.outlineColor,
+        };
+      });
+      expect(chipState.outlineStyle, `category chip outlineStyle @${label}`).not.toBe('none');
+      expect(chipState.outlineStyle, `category chip outlineStyle hidden @${label}`).not.toBe('hidden');
+      expect(chipState.outlineColor, `category chip outlineColor @${label}`).not.toBe('transparent');
+    }
+  });
+
+  test('@targets @w4 synthetic event detail and catalog InfoSection controls are >=24px at 390/1366', async ({
+    page,
+    context,
+    request,
+  }) => {
+    test.setTimeout(150_000);
+    await loginDemo(context, request);
+    for (const width of [390, 1366]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 768 });
+
+      await installSyntheticClinicalEventFixture(page);
+      await page.goto(`/events/${SYNTHETIC_EVENT_ID}`, { waitUntil: 'load' });
+      await settleApp(page);
+      const graph = page.getByRole('button', { name: /view relations graph/i }).first();
+      const anatomy = page.getByRole('button', { name: /open anatomy explorer/i }).first();
+      await graph.waitFor({ state: 'visible', timeout: 20_000 });
+      await anatomy.waitFor({ state: 'visible', timeout: 20_000 });
+      const boxes: Array<{ x: number; y: number; width: number; height: number }> = [];
+      for (const [control, locator] of [
+        ['graph', graph],
+        ['anatomy', anatomy],
+      ] as const) {
+        const box = await locator.boundingBox();
+        expect(box, `${control} geometry @${width}`).not.toBeNull();
+        expect(box!.height, `${control} height @${width}`).toBeGreaterThanOrEqual(24);
+        expect(box!.width, `${control} width @${width}`).toBeGreaterThanOrEqual(24);
+        boxes.push(box!);
+      }
+      for (let i = 0; i < boxes.length; i += 1) {
+        for (let j = i + 1; j < boxes.length; j += 1) {
+          expect(
+            overlaps(boxes[i]!, boxes[j]!),
+            `event detail controls ${i}/${j} must not overlap @${width}`,
+          ).toBe(false);
+        }
+      }
+      await graph.click();
+      await page.getByRole('dialog').waitFor({ state: 'visible', timeout: 20_000 });
+      await page.keyboard.press('Escape');
+
+      await page.goto('/events/w4-missing-probe', { waitUntil: 'load' });
+      await settleApp(page);
+      const back = page.getByRole('button', { name: /^back$/i }).first();
+      await back.waitFor({ state: 'visible', timeout: 20_000 });
+      const backBox = await back.boundingBox();
+      expect(backBox, `event not-found back geometry @${width}`).not.toBeNull();
+      expect(backBox!.height, `event not-found back height @${width}`).toBeGreaterThanOrEqual(24);
+      expect(backBox!.width, `event not-found back width @${width}`).toBeGreaterThanOrEqual(24);
+
+      await page.goto('/medications/catalog', { waitUntil: 'load' });
+      await settleApp(page);
+      const toggle = await selectCatalogFirstItem(page);
+      const toggleBox = await toggle.boundingBox();
+      expect(toggleBox, `InfoSection toggle geometry @${width}`).not.toBeNull();
+      expect(toggleBox!.height, `InfoSection toggle height @${width}`).toBeGreaterThanOrEqual(24);
+      expect(toggleBox!.width, `InfoSection toggle width @${width}`).toBeGreaterThanOrEqual(24);
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    }
   });
 });

@@ -189,7 +189,7 @@ function sensitiveEnvValues(env: Record<string, string | undefined>): string[] {
       if (userinfo?.[1]) {
         values.push(userinfo[1]);
         const password = userinfo[1].split(':').slice(1).join(':');
-        if (password.length >= 4) values.push(password);
+        if (password.length > 0) values.push(password);
       }
     }
   }

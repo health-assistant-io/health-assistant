@@ -37,6 +37,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the detail pane instead of competing for a fixed 240px row, so the detail
   content is readable and unclipped at 320–390px; the ≥768px desktop side-by
   side layout is unchanged.
+- **Keyboard focus is now visible on the anatomy figure select in light
+  theme.** The resized figure select suppressed the browser focus outline
+  without a replacement, leaving keyboard users without a focus indicator in
+  light theme; it now carries the family focus ring (`2px` solid
+  `--as-focus-ring` outline, `2px` offset) on `:focus-visible`, matching the
+  dark-theme ring and the other resized controls.
 - **Dashboard calendar view dropdown now works and stays in sync.** The
   calendar card exposes a view-style dropdown; selecting a view previously
   snapped back to the configured default because `UniversalCalendar` reset its

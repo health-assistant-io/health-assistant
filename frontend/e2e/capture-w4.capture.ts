@@ -21,7 +21,7 @@
  * `assertNoCredentialLeak`. The AuditViewer capture is the collapsed masked
  * view only, asserted through the shared `auditCaptureGuard` predicates.
  */
-import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
+import { test, expect, type Locator, type Page, type APIRequestContext } from '@playwright/test';
 import {
   existsSync,
   lstatSync,
@@ -37,6 +37,111 @@ import {
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import { API_URL, loginDemo, setDark } from './ux-helpers';
+
+// Synthetic clinical-event fixture (round 5, duplicated in
+// e2e/target-size.spec.ts — the W4 allowlist has no shared helper file).
+// The demo seed has 0 clinical events, so `/events/<id>` renders the
+// not-found state and the ClinicalEventDetail changed controls never appear
+// in evidence. The fixture intercepts ONLY the three GET endpoints the detail
+// page needs (event detail, body structure, anatomy graph) with a minimal,
+// clearly synthetic, PHI-free API-shaped payload. The real `/events` list
+// capture stays real: the list endpoint is NOT intercepted. No backend writes
+// occur — every interception is `route.fulfill` on a GET.
+const SYNTHETIC_EVENT_ID = 'w4-synthetic-event';
+const SYNTHETIC_STRUCTURE_ID = 'w4-synthetic-structure';
+const SYNTHETIC_RELATED_ID = 'w4-synthetic-related';
+
+/** The collapsible InfoSection header toggle in the visible catalog preview. */
+const INFO_SECTION_TOGGLE = '[role="tabpanel"]:visible button[aria-expanded]';
+
+function syntheticStructure(
+  id: string = SYNTHETIC_STRUCTURE_ID,
+  name = 'Synthetic Demo Structure (W4 fixture)',
+): Record<string, unknown> {
+  return {
+    id,
+    name,
+    slug: id,
+    category: 'ORGAN',
+    class_concept_slug: 'organ',
+    class_concept_name: 'Organ',
+    standard_system: 'snomed',
+    standard_code: 'w4-synthetic',
+    description: 'Synthetic demo fixture for W4 capture geometry. Not clinical data.',
+    scope: 'global',
+    display: null,
+  };
+}
+
+function syntheticEvent(): Record<string, unknown> {
+  return {
+    id: SYNTHETIC_EVENT_ID,
+    patient_id: 'w4-synthetic-patient',
+    title: 'Synthetic Demo Event (W4 fixture)',
+    status: 'ACTIVE',
+    type_details: {
+      id: 'w4-synthetic-type',
+      name: 'Synthetic Demo Type',
+      slug: 'w4-synthetic',
+      color: '#6366f1',
+    },
+    onset_date: '2026-01-01T00:00:00Z',
+    event_metadata: { body_location: { id: SYNTHETIC_STRUCTURE_ID, type: 'anatomy_structure' } },
+    occurrences: [],
+    examinations: [],
+    observations: [],
+    coding_system: 'SNOMED',
+    code: 'w4-synthetic',
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  };
+}
+
+function syntheticGraph(): Record<string, unknown> {
+  return {
+    root_id: SYNTHETIC_STRUCTURE_ID,
+    nodes: [
+      { ...syntheticStructure(), depth: 0 },
+      { ...syntheticStructure(SYNTHETIC_RELATED_ID, 'Synthetic Related Structure (W4 fixture)'), depth: 1 },
+    ],
+    edges: [
+      {
+        source_id: SYNTHETIC_STRUCTURE_ID,
+        target_id: SYNTHETIC_RELATED_ID,
+        relation_type: 'PART_OF',
+      },
+    ],
+  };
+}
+
+async function installSyntheticClinicalEventFixture(page: Page): Promise<void> {
+  const fulfillJson = (body: Record<string, unknown>) => ({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify(body),
+  });
+  await page.route(
+    (url) => url.pathname === `/api/v1/clinical-events/${SYNTHETIC_EVENT_ID}`,
+    (route) => route.fulfill(fulfillJson(syntheticEvent())),
+  );
+  await page.route(
+    (url) => url.pathname === `/api/v1/anatomy/${SYNTHETIC_STRUCTURE_ID}/graph`,
+    (route) => route.fulfill(fulfillJson(syntheticGraph())),
+  );
+  await page.route(
+    (url) => url.pathname === `/api/v1/anatomy/${SYNTHETIC_STRUCTURE_ID}`,
+    (route) => route.fulfill(fulfillJson(syntheticStructure())),
+  );
+}
+
+async function selectCatalogFirstItem(page: Page): Promise<Locator> {
+  const rows = page.locator('[data-catalog-row-button]');
+  await rows.first().waitFor({ state: 'visible', timeout: 20_000 });
+  await rows.first().click();
+  const toggle = page.locator(INFO_SECTION_TOGGLE).first();
+  await toggle.waitFor({ state: 'visible', timeout: 20_000 });
+  return toggle;
+}
 import {
   MASKED_MARKER,
   assertAuditRowMasked,
@@ -343,6 +448,118 @@ async function captureAnatomyStates(
   return captured;
 }
 
+/**
+ * Round-5 scenario (d) evidence: the keyboard focus ring of the resized
+ * anatomy figure select, the catalog InfoSection toggle on a seed-selected
+ * item, and the synthetic clinical-event detail fixture. Runs at 390/1366 x
+ * light/dark with names identical on the base and impl stacks; failures are
+ * hard (no notes-based skipping) so the two sets can never diverge silently.
+ */
+async function captureScenarioEvidence(
+  page: Page,
+  finalRoot: string,
+  notes: string[],
+): Promise<string[]> {
+  const captured: string[] = [];
+  const shot = async (
+    name: string,
+    opts: { fullPage?: boolean; clip?: { x: number; y: number; width: number; height: number } } = {},
+  ): Promise<void> => {
+    assertCleanCaptureMeta({ route: '/w4-scenario', target: name, notes }, process.env);
+    await page.screenshot({
+      path: screenshotPath(finalRoot, name),
+      fullPage: opts.clip ? false : (opts.fullPage ?? true),
+      clip: opts.clip,
+    });
+    captured.push(name);
+  };
+  pushNote(
+    notes,
+    'anatomy-focus: keyboard-focused figure select (focus, Tab, Shift+Tab) for focus-ring evidence',
+    process.env,
+  );
+  pushNote(
+    notes,
+    'catalog-item-info: first seeded medication catalog item selected (real demo seed; deterministic first-row selection)',
+    process.env,
+  );
+  pushNote(
+    notes,
+    'events-detail synthetic fixture: synthetic clinical-event API fixture via Playwright route interception (no seed change); demo-only synthetic data; the /events list capture stays real (list endpoint not intercepted); the changed Back button renders only in the not-found state, captured as events-detail-missing',
+    process.env,
+  );
+
+  for (const width of [390, 1366]) {
+    for (const theme of ['light', 'dark'] as const) {
+      const suffix = `${width}-${theme}`;
+      const height = width === 390 ? 844 : 768;
+      await page.setViewportSize({ width, height });
+
+      await page.goto('/anatomy', { waitUntil: 'load' });
+      await setDark(page, theme === 'dark');
+      await settleApp(page);
+      const chips = page.locator('button[aria-pressed]');
+      await chips.nth(6).waitFor({ state: 'visible', timeout: 20_000 });
+      const select = page.locator('select[aria-label]').first();
+      await select.waitFor({ state: 'visible', timeout: 20_000 });
+      await select.focus();
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Shift+Tab');
+      await expect(select).toBeFocused();
+      await page.waitForTimeout(200);
+      const selectBox = await select.boundingBox();
+      expect(selectBox, `figure select geometry for ${suffix}`).not.toBeNull();
+      const margin = 48;
+      const clip = {
+        x: Math.max(0, selectBox!.x - margin),
+        y: Math.max(0, selectBox!.y - margin),
+        width: 0,
+        height: 0,
+      };
+      clip.width = Math.min(width - clip.x, selectBox!.width + margin * 2);
+      clip.height = Math.min(height - clip.y, selectBox!.height + margin * 2);
+      await shot(`anatomy-focus-${suffix}`, { clip });
+
+      await page.goto('/medications/catalog', { waitUntil: 'load' });
+      await setDark(page, theme === 'dark');
+      await settleApp(page);
+      const toggle = await selectCatalogFirstItem(page);
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await page.waitForTimeout(300);
+      await shot(`catalog-item-info-${suffix}`, { fullPage: width !== 390 });
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      await page.waitForTimeout(300);
+      await shot(`catalog-item-info-open-${suffix}`, { fullPage: width !== 390 });
+
+      await installSyntheticClinicalEventFixture(page);
+      await page.goto(`/events/${SYNTHETIC_EVENT_ID}`, { waitUntil: 'load' });
+      await setDark(page, theme === 'dark');
+      await settleApp(page);
+      const graphButton = page.getByRole('button', { name: /view relations graph/i }).first();
+      const anatomyButton = page.getByRole('button', { name: /open anatomy explorer/i }).first();
+      await graphButton.waitFor({ state: 'visible', timeout: 20_000 });
+      await anatomyButton.waitFor({ state: 'visible', timeout: 20_000 });
+      await page.waitForTimeout(300);
+      await shot(`events-detail-${suffix}`);
+      await graphButton.click();
+      await page.getByRole('dialog').waitFor({ state: 'visible', timeout: 20_000 });
+      await page.waitForTimeout(800);
+      await shot(`events-detail-graph-${suffix}`);
+      await page.keyboard.press('Escape');
+
+      await page.goto('/events/w4-missing-probe', { waitUntil: 'load' });
+      await setDark(page, theme === 'dark');
+      await settleApp(page);
+      const missingBack = page.getByRole('button', { name: /^back$/i }).first();
+      await missingBack.waitFor({ state: 'visible', timeout: 20_000 });
+      await page.waitForTimeout(300);
+      await shot(`events-detail-missing-${suffix}`);
+    }
+  }
+  return captured;
+}
+
 function credsMissing(): string[] {
   const missing: string[] = [];
   if (!process.env.HA_DEMO_EMAIL || !process.env.HA_DEMO_PASSWORD) missing.push('HA_DEMO_EMAIL/HA_DEMO_PASSWORD');
@@ -526,6 +743,18 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
     const leakMessage = catchMessage(() => assertNoCredentialLeak({ note: URL_PASSWORD_SAMPLE }, urlEnv));
     expect(leakMessage).not.toContain(URL_PASSWORD_SAMPLE);
 
+    const SHORT_URL_PASSWORD = assembled('q', 'z');
+    const shortUrlEnv = {
+      HA_DATABASE_URL: assembled('postgresql+asyncpg://user:', SHORT_URL_PASSWORD, '@db:5432/demo'),
+    };
+    expect(() =>
+      assertNoCredentialLeak({ note: assembled('leaked ', SHORT_URL_PASSWORD) }, shortUrlEnv),
+    ).toThrow(/env value/);
+    const shortUrlMessage = catchMessage(() =>
+      assertNoCredentialLeak({ note: assembled('leaked ', SHORT_URL_PASSWORD) }, shortUrlEnv),
+    );
+    expect(shortUrlMessage).not.toContain(SHORT_URL_PASSWORD);
+
     const SHORT_SECRET = assembled('s', 'x');
     const shortSecretEnv = { HA_DEMO_TOKEN: SHORT_SECRET };
     expect(() => assertNoCredentialLeak({ note: assembled('leaked ', SHORT_SECRET) }, shortSecretEnv)).toThrow(
@@ -635,6 +864,8 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
         );
       }
     }
+
+    captured.push(...(await captureScenarioEvidence(page, finalRoot, notes)));
 
     const manifest = {
       wave: '0022-W4',
