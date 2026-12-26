@@ -180,6 +180,7 @@ The app and its AI explanations are informational. Consult a qualified clinician
 [![Join our Discord](https://img.shields.io/badge/Join_our_Discord-5865F2?logo=discord&logoColor=white)](https://discord.gg/Wfx5J9RZRh)
 [![Follow Neuronection on LinkedIn][linkedin-follow-badge]](https://www.linkedin.com/company/144838950/)
 
+- [Troubleshoot common problems](docs/user/troubleshooting.md).
 - [Report a bug or suggest a feature](https://github.com/health-assistant-io/health-assistant/issues). Leave personal data and credentials out of public posts.
 - [Contribute to the project](CONTRIBUTING.md) and read the [code of conduct](CODE_OF_CONDUCT.md).
 
