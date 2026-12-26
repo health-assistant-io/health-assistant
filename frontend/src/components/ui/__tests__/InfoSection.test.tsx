@@ -62,4 +62,22 @@ describe('InfoSection', () => {
     expect(bodyId).toBeTruthy();
     expect(document.getElementById(bodyId!)).toBeInTheDocument();
   });
+
+  it('renders the collapsible toggle with a >=24px target class and persists across a double toggle', () => {
+    render(
+      <InfoSection title="Meta" collapsible defaultOpen>
+        <span>visible</span>
+      </InfoSection>,
+    );
+    const btn = screen.getByRole('button');
+    expect(btn.className).toContain('py-1.5');
+    fireEvent.click(btn);
+    expect(btn).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('visible')).not.toBeInTheDocument();
+    fireEvent.click(btn);
+    expect(btn).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('visible')).toBeInTheDocument();
+    fireEvent.click(btn);
+    expect(btn).toHaveAttribute('aria-expanded', 'false');
+  });
 });

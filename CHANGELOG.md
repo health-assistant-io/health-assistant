@@ -13,6 +13,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **WCAG 2.5.8 touch-target hardening (≥24×24 CSS px) and anatomy category-color
+  contrast.** The anatomy category filter chips, figure select and Clear
+  button, the audit viewer row copy/expand controls and page-size select, the
+  biomarker list's 14px info icon, the clinical-event back/graph/anatomy
+  buttons, the examination detail restore-draft/show-more/less/inline controls
+  and the catalog `InfoSection` toggle now carry ≥24×24 hit areas via
+  padding/min-size only (no handler, API, permission or tenant-scoping
+  changes). Active anatomy category surfaces (filter chips, detail category
+  tile/badge/`View graph`, graph-modal `Open`, graph node labels) now use the
+  pinned per-hue AA foreground (`#000000` on the category hues + substance,
+  `#ffffff` on `#6b7280` other) instead of white-on-hue (1.92–3.96:1), and the
+  `View graph` hover no longer alters the pinned background (category-less
+  class-concept-only structures resolve their `class_concept_slug`/class
+  concept to the matching category hue, falling back to `CATEGORY_COLORS.OTHER`
+  `#6b7280` with pinned `#ffffff` foreground (4.83:1), never
+  white-on-transparent). A deterministic
+  source scanner (`type-targets.test.ts`), rendered target/state assertions, a
+  base-tree handler/visibility snapshot and shared audit-capture guards keep
+  the fixes from regressing.
+- **Phone `/anatomy` no longer squeezes the body map and detail pane side by
+  side.** Below the `md` breakpoint the body map now stacks full-width above
+  the detail pane instead of competing for a fixed 240px row, so the detail
+  content is readable and unclipped at 320–390px; the ≥768px desktop side-by
+  side layout is unchanged.
+- **Keyboard focus is now visible on the anatomy figure select in light
+  theme.** The resized figure select suppressed the browser focus outline
+  without a replacement, leaving keyboard users without a focus indicator in
+  light theme; it now carries the family focus ring (`2px` solid
+  `--as-focus-ring` outline, `2px` offset) on `:focus-visible`, matching the
+  dark-theme ring and the other resized controls.
+- **Anatomy graph legend labels are localized.** The relations-graph modal
+  legend showed hard-coded English category names (e.g. "Organ Part"); it now
+  renders the same localized category labels as the anatomy explorer chips and
+  the legend tooltip (no new copy — existing category keys).
+- **Phone `/anatomy` detail pane no longer collapses under a tall body map.**
+  Once the seeded body figure renders at phone widths, the stacked detail pane
+  could shrink to zero height (flex scroll containers lose their automatic
+  minimum); below `md` the pane now flows naturally and the page scrolls,
+  keeping the detail/landing content visible and reachable.
+- **Phone `/anatomy` shows the selection result immediately.** Below `md` the
+  selected-structure detail/landing pane now stacks above the body map, so a
+  tapped structure is visible in the first screenful instead of below the
+  full-height figure; the ≥768px desktop map-left/detail-right layout is
+  unchanged.
 - **Dashboard calendar view dropdown now works and stays in sync.** The
   calendar card exposes a view-style dropdown; selecting a view previously
   snapped back to the configured default because `UniversalCalendar` reset its

@@ -602,7 +602,7 @@ export const BiomarkerList = React.memo(({
                                 <UnmappedBiomarkerMenu rawName={m.displayName} onRemapped={onRemapped} />
                               </div>
                             )}
-                            {m.info && <Info className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" onClick={(e) => { e.stopPropagation(); setSelectedInfo(m); }} />}
+                            {m.info && <Info className="w-3.5 h-3.5 min-h-6 min-w-6 text-blue-600 dark:text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" onClick={(e) => { e.stopPropagation(); setSelectedInfo(m); }} />}
                         </div>
                      </td>
                     <td className="px-8 py-5 whitespace-nowrap">
