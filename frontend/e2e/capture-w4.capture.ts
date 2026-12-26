@@ -880,10 +880,12 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
           const name = `${route.name}-${viewport.name}-${theme}`;
           assertCleanCaptureMeta({ route: route.path, target: name, notes }, process.env);
           if (route.maskAudit) {
+            if (viewport.width <= 768) {
+              await page.waitForTimeout(200);
+            }
             const freshMeta = await maskAuditRows(page);
             await assertAuditCollapsedMasked(page, freshMeta);
             if (viewport.width <= 768) {
-              await page.waitForTimeout(200);
               await page.locator('[data-testid="audit-row"]').first().evaluate((row) => {
                 row.scrollIntoView({ block: 'start', behavior: 'instant' });
                 const wrapper = row.closest('div');
