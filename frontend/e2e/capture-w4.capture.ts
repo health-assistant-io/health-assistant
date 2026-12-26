@@ -506,6 +506,11 @@ async function captureScenarioEvidence(
     'events-detail synthetic fixture: synthetic clinical-event API fixture via Playwright route interception (no seed change); demo-only synthetic data; the /events list capture stays real (list endpoint not intercepted); the changed Back button renders only in the not-found state, captured as events-detail-missing',
     process.env,
   );
+  pushNote(
+    notes,
+    'audit-collapsed-masked phone framing: the audit table still scrolls horizontally at 390/768 (table responsiveness/container strategy held under HITL-UX-03 C); a sticky first-column/identifier treatment is a W5/0023 residual (W4 is target-only)',
+    process.env,
+  );
 
   for (const width of [390, 1366]) {
     for (const theme of ['light', 'dark'] as const) {
@@ -871,18 +876,32 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
               .waitFor({ state: 'visible', timeout: 20_000 });
             const maskedMeta = await maskAuditRows(page);
             await assertAuditCollapsedMasked(page, maskedMeta);
-            if (viewport.width <= 768) {
-              await page.locator('[data-testid="audit-row"]').first().evaluate((row) => {
-                row.scrollIntoView({ block: 'start', inline: 'end', behavior: 'instant' });
-              });
-              await page.waitForTimeout(200);
-            }
           }
           const name = `${route.name}-${viewport.name}-${theme}`;
           assertCleanCaptureMeta({ route: route.path, target: name, notes }, process.env);
           if (route.maskAudit) {
             const freshMeta = await maskAuditRows(page);
             await assertAuditCollapsedMasked(page, freshMeta);
+            if (viewport.width <= 768) {
+              await page.waitForTimeout(200);
+              await page.locator('[data-testid="audit-row"]').first().evaluate((row) => {
+                row.scrollIntoView({ block: 'start', behavior: 'instant' });
+                const wrapper = row.closest('div');
+                const outcomeCell = row.querySelectorAll('td')[4];
+                if (wrapper && outcomeCell) {
+                  const overflow = wrapper.scrollWidth > wrapper.clientWidth;
+                  if (overflow) {
+                    const cellLeft =
+                      outcomeCell.getBoundingClientRect().left -
+                      wrapper.getBoundingClientRect().left +
+                      wrapper.scrollLeft;
+                    wrapper.scrollLeft = cellLeft;
+                  } else {
+                    wrapper.scrollLeft = 0;
+                  }
+                }
+              });
+            }
           }
           await page.screenshot({ path: screenshotPath(finalRoot, name), fullPage: true });
           captured.push(name);
