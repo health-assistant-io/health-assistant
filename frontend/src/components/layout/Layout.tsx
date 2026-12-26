@@ -1,5 +1,7 @@
 import { Outlet } from 'react-router-dom';
 import { ErrorBoundary } from '../ErrorBoundary';
+import { LoadingState } from '../ui/LoadingState';
+import { routeContentKey } from '../../utils/routeTransitions';
 import Header from './Header';
 import Sidebar from './Sidebar';
 import TenantSwitchBanner from './TenantSwitchBanner';
@@ -10,7 +12,7 @@ import { SetupWizardDrawer } from '../setup/SetupWizardDrawer';
 import { ConfirmationModal } from '../ui/ConfirmationModal';
 import { SearchLauncher } from '../ui/SearchLauncher';
 import { useUIStore } from '../../store/slices/uiSlice';
-import { useEffect, useRef } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
   isAdminDashboardPath,
@@ -31,6 +33,8 @@ function Layout() {
   const adminDashboard = isAdminDashboardPath(location.pathname);
   const focused = focusedSettings || adminDashboard;
   
+  const mainRef = useRef<HTMLElement>(null);
+  const routeKey = routeContentKey(location.pathname);
   const lastWidthCategory = useRef<'small' | 'medium' | 'large' | null>(null);
   const wasAutoCollapsed = useRef(false);
 
@@ -79,6 +83,17 @@ function Layout() {
     }
   }, [sidebarCollapsed]);
 
+  // Page transitions reset the content scroll container, but URL-synced tab
+  // switches share a route key and keep the user's scroll position.
+  useLayoutEffect(() => {
+    const main = mainRef.current;
+    if (main && typeof main.scrollTo === 'function') {
+      main.scrollTo({ top: 0 });
+    } else if (main) {
+      main.scrollTop = 0;
+    }
+  }, [routeKey]);
+
   // Track last non-AI path and close sidebar on navigation
   useEffect(() => {
     setSidebarOpen(false);
@@ -95,6 +110,7 @@ function Layout() {
   }, [location.pathname, location.search]);
 
   const isAiPage = location.pathname.includes('/ai-assistant');
+  const isCalendarPage = location.pathname === '/calendar';
 
   return (
     <div className="flex h-screen bg-gray-50 dark:bg-dark-bg overflow-hidden relative">
@@ -118,10 +134,12 @@ function Layout() {
         <TenantSwitchBanner />
         <TraditionalChineseNotice />
         <Header focused={focused} />
-        <main className={`flex-1 flex flex-col min-w-0 relative ${isAiPage ? 'bg-white dark:bg-dark-bg p-0 overflow-hidden' : 'overflow-y-auto overflow-x-hidden pt-1 sm:pt-2 md:pt-3 lg:pt-4 pb-4 sm:pb-6 md:pb-8 lg:pb-10 px-2 sm:px-4 md:px-6 lg:px-8 safe-bottom'}`}>
+        <main ref={mainRef} className={`flex-1 flex flex-col min-w-0 relative ${isAiPage || isCalendarPage ? 'bg-white dark:bg-dark-bg p-0 overflow-hidden' : 'overflow-y-auto overflow-x-hidden pt-1 sm:pt-2 md:pt-3 lg:pt-4 pb-4 sm:pb-6 md:pb-8 lg:pb-10 px-2 sm:px-4 md:px-6 lg:px-8 safe-bottom'}`}>
           <div className="flex-1 flex flex-col min-h-0 relative w-full">
-            <ErrorBoundary key={location.pathname}>
-              <Outlet />
+            <ErrorBoundary key={routeKey}>
+              <Suspense fallback={<LoadingState variant="section" />}>
+                <Outlet />
+              </Suspense>
             </ErrorBoundary>
           </div>
         </main>

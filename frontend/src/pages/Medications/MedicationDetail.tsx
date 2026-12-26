@@ -59,6 +59,7 @@ import { isActiveMedication } from '../../utils/medicationStatus';
 import { sanitizeHtml } from '../../utils/sanitize';
 
 import { uiLocale } from '../../lib/dateFormats';
+import { LoadingState } from '../../components/ui/LoadingState';
 function MedicationDetail() {
   const { t } = useTranslation();
   const { medicationId } = useParams();
@@ -259,12 +260,7 @@ function MedicationDetail() {
   };
 
   if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center py-20">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-4"></div>
-        <p className="text-gray-500 animate-pulse">{t('medications.loading_details')}</p>
-      </div>
-    );
+    return <LoadingState variant="section" message={t('medications.loading_details')} />;
   }
 
   if (!medication) {

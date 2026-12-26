@@ -1,9 +1,45 @@
+/* Health Assistant theme tokens.
+   Declarations only — no rules, selectors or !important. Loaded after the
+   library stylesheet (which is layered via index.css) so these explicit,
+   contrast-tested values win in both themes. */
 :root {
+  --as-tone-0: oklch(100% 0 0);
+  --as-tone-50: oklch(98.5% 0.003 90);
+  --as-tone-100: oklch(94.8% 0.005 90);
+  --as-tone-200: oklch(90.2% 0.005 90);
+  --as-tone-300: oklch(83% 0.008 90);
+  --as-tone-500: oklch(50% 0.012 90);
+  --as-tone-700: oklch(37% 0.014 90);
+  --as-tone-900: oklch(23.5% 0.012 90);
+
   --as-accent: oklch(0.546 0.245 262.881);
   --as-accent-strong: oklch(0.488 0.217 264.376);
   --as-primary: var(--as-accent);
+  --as-primary-fg: oklch(0.985 0.003 90);
+  --as-primary-tint: oklch(0.95 0.02 258);
+  --as-primary-on-tint: oklch(0.42 0.16 258);
+  --as-secondary: oklch(0.948 0.005 90);
+  --as-secondary-fg: oklch(0.235 0.012 90);
+  --as-surface: oklch(0.985 0.003 90);
+  --as-surface-raised: oklch(1 0 0);
+  --as-border: oklch(0.902 0.005 90);
+  --as-fg: oklch(0.235 0.012 90);
+  --as-muted: oklch(0.948 0.005 90);
+  --as-muted-fg: oklch(0.46 0.014 260);
+  --as-success: oklch(55% 0.15 152);
+  --as-success-fg: oklch(100% 0 0);
+  --as-warning: oklch(72% 0.15 78);
+  --as-warning-fg: oklch(23.5% 0.012 90);
+  --as-danger: oklch(0.52 0.19 27);
+  --as-danger-fg: oklch(100% 0 0);
+  --as-ai: oklch(54.1% 0.247 293.009);
+  --as-ai-fg: oklch(100% 0 0);
   --as-focus-ring: var(--as-accent);
+  --as-overlay: oklch(0% 0 0 / 0.6);
   --as-radius: 0.5rem;
+
+  --as-z-modal: 1000;
+  --as-z-popover: 1050;
 }
 
 .dark {
@@ -12,31 +48,35 @@
   --as-tone-100: oklch(0.372 0.044 257.287);
   --as-tone-200: oklch(0.446 0.043 257.287);
   --as-tone-300: oklch(0.554 0.046 257.417);
-  --as-tone-500: oklch(0.705 0.015 261.075);
+  --as-tone-500: oklch(0.82 0.015 255);
   --as-tone-700: oklch(0.872 0.01 258.338);
   --as-tone-900: oklch(0.984 0.003 247.858);
-  --as-accent: oklch(0.623 0.214 259.815);
-  --as-accent-strong: oklch(0.546 0.245 262.881);
-  --as-primary: var(--as-accent);
-  --as-focus-ring: var(--as-accent);
-  --as-primary-fg: oklch(1 0 0);
+
+  --as-accent: oklch(0.74 0.11 258);
+  --as-accent-strong: oklch(0.8 0.11 258);
+  --as-primary: oklch(0.74 0.11 258);
+  --as-primary-fg: oklch(0.15 0.01 258);
+  --as-primary-tint: oklch(0.27 0.04 258);
+  --as-primary-on-tint: oklch(0.88 0.06 258);
+  --as-secondary: oklch(0.28 0.008 90);
   --as-secondary-fg: oklch(0.984 0.003 247.858);
   --as-surface: oklch(0.208 0.042 265.755);
   --as-surface-raised: oklch(0.279 0.041 260.031);
   --as-border: oklch(0.372 0.044 257.287);
   --as-fg: oklch(0.984 0.003 247.858);
   --as-muted: oklch(0.325 0.043 259.5);
-  --as-muted-fg: oklch(0.705 0.015 261.075);
-  --as-overlay: oklch(0 0 0 / 0.7);
-}
+  --as-muted-fg: oklch(0.82 0.015 255);
+  --as-success: oklch(0.68 0.13 152);
+  --as-success-fg: oklch(0.14 0.02 152);
+  --as-warning: oklch(0.8 0.13 78);
+  --as-warning-fg: oklch(0.16 0.01 78);
+  --as-danger: oklch(0.74 0.16 27);
+  --as-danger-fg: oklch(0.15 0.01 27);
+  --as-ai: oklch(0.74 0.16 293);
+  --as-ai-fg: oklch(0.15 0.01 293);
+  --as-focus-ring: oklch(0.78 0.12 258);
+  --as-overlay: oklch(0% 0 0 / 0.72);
 
-/* Library overlays must stack above the app sidebar (z-[950]) and header,
-   matching the app's zIndex scale (modal: 1000, popover: 1050). */
-:root {
-  --as-z-modal: 1000;
-  --as-z-popover: 1050;
-}
-.dark {
   --as-z-modal: 1000;
   --as-z-popover: 1050;
 }

@@ -39,21 +39,21 @@ export const SEVERITY_DOT: Record<NotificationSeverity, string> = {
 export function CategoryIcon({ category, className = 'w-4 h-4' }: { category: NotificationCategory; className?: string }) {
   switch (category) {
     case 'reminder':
-      return <Pill className={`${className} text-blue-500`} />;
+      return <Pill className={`${className} text-blue-600 dark:text-blue-400`} />;
     case 'alert':
-      return <ShieldAlert className={`${className} text-red-500`} />;
+      return <ShieldAlert className={`${className} text-red-700 dark:text-red-400`} />;
     case 'hitl':
-      return <MessageSquare className={`${className} text-indigo-500`} />;
+      return <MessageSquare className={`${className} text-indigo-600 dark:text-indigo-400`} />;
     case 'agent':
-      return <Bot className={`${className} text-purple-500`} />;
+      return <Bot className={`${className} text-purple-600 dark:text-purple-400`} />;
     case 'system':
-      return <Info className={`${className} text-gray-500`} />;
+      return <Info className={`${className} text-muted-fg`} />;
     case 'integration':
-      return <Plug className={`${className} text-teal-500`} />;
+      return <Plug className={`${className} text-teal-700 dark:text-teal-400`} />;
     case 'clinical_event':
-      return <Activity className={`${className} text-green-500`} />;
+      return <Activity className={`${className} text-green-700 dark:text-green-400`} />;
     default:
-      return <Bell className={`${className} text-gray-400`} />;
+      return <Bell className={`${className} text-muted-fg`} />;
   }
 }
 

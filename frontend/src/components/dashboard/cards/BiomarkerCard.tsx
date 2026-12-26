@@ -81,11 +81,11 @@ export const BiomarkerCard = React.forwardRef((props: any, ref: any) => {
   
   const getIconColorClass = (status: string) => {
     const s = status.toLowerCase().trim();
-    if (s.includes('high') || s === 'h' || s === 'abnormal') return 'text-red-500';
-    if (s.includes('low') || s === 'l') return 'text-blue-500';
-    if (s.includes('warning')) return 'text-yellow-500';
-    if (s === 'empty' || s === 'no data' || s === 'unknown') return 'text-gray-400';
-    return 'text-green-500';
+    if (s.includes('high') || s === 'h' || s === 'abnormal') return 'text-red-700 dark:text-red-400';
+    if (s.includes('low') || s === 'l') return 'text-blue-600 dark:text-blue-400';
+    if (s.includes('warning')) return 'text-yellow-700 dark:text-yellow-400';
+    if (s === 'empty' || s === 'no data' || s === 'unknown') return 'text-muted-fg';
+    return 'text-green-700 dark:text-green-400';
   };
 
   return (
@@ -102,7 +102,7 @@ export const BiomarkerCard = React.forwardRef((props: any, ref: any) => {
             aria-label={t('dashboard.toggle_sparkline')}
             aria-pressed={config.showSparkline !== false}
             onClick={(e) => { e.stopPropagation(); onUpdateConfig(props.id, { ...config, showSparkline: !config.showSparkline }); }}
-            className={`p-1.5 rounded-lg transition-all ${config.showSparkline !== false ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-400'}`}
+            className={`p-1.5 rounded-lg transition-all ${config.showSparkline !== false ? 'bg-blue-600 text-white' : 'bg-gray-100 dark:bg-dark-bg text-muted-fg'}`}
             title={t('dashboard.toggle_sparkline')}
           >
             <TrendingUp className="w-3 h-3" aria-hidden="true" />
@@ -110,8 +110,8 @@ export const BiomarkerCard = React.forwardRef((props: any, ref: any) => {
         </div>
       )}
 
-      <div className="flex justify-between items-start mb-6">
-        <div className="flex items-center space-x-3 min-w-0">
+      <div className="flex justify-between items-start gap-3 mb-6">
+        <div className="flex flex-1 items-center space-x-3 min-w-0">
           <div className="relative shrink-0">
             {isEditMode ? (
               <button
@@ -123,7 +123,7 @@ export const BiomarkerCard = React.forwardRef((props: any, ref: any) => {
                 className="w-12 h-12 rounded-2xl flex items-center justify-center transition-all bg-gray-100 dark:bg-dark-bg border border-gray-200 dark:border-dark-border hover:border-blue-500"
               >
                 <Icon className="w-6 h-6 text-gray-600 dark:text-dark-text" aria-hidden="true" />
-                <ChevronDown className="w-3 h-3 ml-1 text-gray-400" aria-hidden="true" />
+                <ChevronDown className="w-3 h-3 ml-1 text-muted-fg" aria-hidden="true" />
               </button>
             ) : (
               <div
@@ -136,7 +136,7 @@ export const BiomarkerCard = React.forwardRef((props: any, ref: any) => {
 
             {isEditMode && showIconPicker && (
               <div className="absolute top-full left-0 mt-2 z-150 bg-white/95 dark:bg-dark-surface/95 backdrop-blur-md border border-gray-200 dark:border-dark-border rounded-xl shadow-2xl p-4 w-44 animate-in fade-in slide-in-from-top-1 duration-200" onClick={e => e.stopPropagation()}>
-                <p className="text-[9px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-3 px-1 border-b border-gray-100 dark:border-dark-border pb-2">{t('dashboard.config.appearance')}</p>
+                <p className="text-[9px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-3 px-1 border-b border-gray-100 dark:border-dark-border pb-2">{t('dashboard.config.appearance')}</p>
                 <div className="grid grid-cols-4 gap-2">
                   {Object.keys(IconMap).map((iconName) => {
                     const PickerIcon = IconMap[iconName];
@@ -150,7 +150,7 @@ export const BiomarkerCard = React.forwardRef((props: any, ref: any) => {
                           onUpdateConfig(props.id, { ...config, icon: iconName });
                           setShowIconPicker(false);
                         }}
-                        className={`p-2 rounded-lg transition-all border flex items-center justify-center ${config.icon === iconName ? 'bg-blue-600 border-blue-600 text-white shadow-lg scale-110' : 'bg-gray-50 dark:bg-dark-bg border-gray-100 dark:border-dark-border text-gray-400 hover:bg-blue-50 dark:hover:bg-blue-900/40 hover:text-blue-600 hover:border-blue-200'}`}
+                        className={`p-2 rounded-lg transition-all border flex items-center justify-center ${config.icon === iconName ? 'bg-blue-600 border-blue-600 text-white shadow-lg scale-110' : 'bg-gray-50 dark:bg-dark-bg border-gray-100 dark:border-dark-border text-muted-fg hover:bg-blue-50 dark:hover:bg-blue-900/40 hover:text-blue-600 hover:border-blue-200'}`}
                         title={iconName}
                       >
                         <PickerIcon className="w-4 h-4" aria-hidden="true" />
@@ -172,7 +172,7 @@ export const BiomarkerCard = React.forwardRef((props: any, ref: any) => {
             ) : (
               <>
                 <div className="flex items-center space-x-1">
-                  <h3 className="text-sm font-bold text-gray-900 dark:text-dark-text truncate">{displayBiomarkerName}</h3>
+                  <h3 className="text-sm font-bold text-gray-900 dark:text-dark-text break-words leading-tight line-clamp-2">{displayBiomarkerName}</h3>
                   {info && (
                     <button 
                       type="button"
@@ -183,7 +183,7 @@ export const BiomarkerCard = React.forwardRef((props: any, ref: any) => {
                       }}
                       aria-label={t('common.info')}
                       aria-haspopup="dialog"
-                      className="p-1.5 text-blue-400 hover:text-blue-600 transition-colors"
+                      className="p-1.5 text-blue-600 hover:text-blue-600 transition-colors"
                     >
                       <Info className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
@@ -199,7 +199,7 @@ export const BiomarkerCard = React.forwardRef((props: any, ref: any) => {
                           <span>Telemetry</span>
                         </span>
                       ) : (
-                        <span className="flex items-center space-x-1 px-1.5 py-0.5 bg-slate-50 dark:bg-slate-900/20 text-slate-500 dark:text-slate-400 rounded-sm text-[8px] font-black uppercase tracking-widest border border-slate-200 dark:border-slate-800">
+                        <span className="flex items-center space-x-1 px-1.5 py-0.5 bg-slate-50 dark:bg-slate-900/20 text-slate-600 dark:text-slate-400 rounded-sm text-[8px] font-black uppercase tracking-widest border border-slate-200 dark:border-slate-800">
                           <Box className="w-2.5 h-2.5" />
                           <span>FHIR</span>
                         </span>
@@ -213,7 +213,7 @@ export const BiomarkerCard = React.forwardRef((props: any, ref: any) => {
         </div>
 
         {!isEditMode && (
-          <div className="flex flex-col items-end">
+          <div className="flex shrink-0 flex-col items-end">
             <BiomarkerStatusIndicator interpretation={status} compact={true} />
             {changeInfo && (
               <span className={`text-[10px] font-black mt-1.5 flex items-center ${changeInfo.color}`}>
@@ -228,27 +228,15 @@ export const BiomarkerCard = React.forwardRef((props: any, ref: any) => {
       <div className="flex items-center justify-between gap-4 mt-auto mb-6">
         <div className="flex-1 min-w-0">
           <div className="flex items-baseline space-x-1.5">
-            <span className={`text-4xl font-black tracking-tighter ${status.toLowerCase().includes('high') ? 'text-red-600' : (status.toLowerCase().includes('low') ? 'text-blue-600' : 'text-gray-900 dark:text-dark-text')}`}>
+            <span className={`text-4xl font-black tracking-tighter ${status.toLowerCase().includes('high') ? 'text-red-700 dark:text-red-400' : (status.toLowerCase().includes('low') ? 'text-blue-600' : 'text-gray-900 dark:text-dark-text')}`}>
               {latestPoint ? formatBiomarkerValue(latestValue, precisionProfile) : '--'}
             </span>
             {isNumericValue && (
-              <span className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-1">
+              <span className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-1">
                 {formatUnit(unit)}
               </span>
             )}
           </div>
-          {!latestPoint && !isEditMode && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                navigate(`/biomarkers/details/${targetId || config.biomarker}`);
-              }}
-              className="mt-2 inline-flex items-center rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700"
-            >
-              {t('biomarkers.log_reading.button')}
-            </button>
-          )}
         </div>
 
         {showSparkline && isNumericValue && (

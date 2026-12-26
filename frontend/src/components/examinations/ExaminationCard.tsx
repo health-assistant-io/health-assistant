@@ -135,7 +135,7 @@ export const ExaminationCard: React.FC<Props> = ({
                    e.stopPropagation();
                    navigate(`/examinations/${examination.id}`);
                  }}
-                 className="text-gray-400 hover:text-blue-500 transition-colors"
+                 className="text-muted-fg hover:text-blue-500 transition-colors"
                  title={t('common.details')}
                >
                  <ExternalLink className="w-3 h-3" />
@@ -147,7 +147,7 @@ export const ExaminationCard: React.FC<Props> = ({
                     e.stopPropagation();
                     window.open(`/examinations/${examination.id}`, '_blank');
                   }}
-                  className="text-gray-400 hover:text-blue-500 transition-colors"
+                  className="text-muted-fg hover:text-blue-500 transition-colors"
                 >
                   <ExternalLink className="w-3 h-3" />
                 </button>
@@ -202,7 +202,7 @@ export const ExaminationCard: React.FC<Props> = ({
                   </span>
                 ))}
                 {examination.diagnoses.length > 2 && (
-                  <span className="inline-block rounded-md border border-gray-100 bg-gray-50 px-2 py-0.5 text-[10px] font-bold text-gray-500 dark:border-dark-border dark:bg-dark-bg dark:text-dark-muted">
+                  <span className="inline-block rounded-md border border-gray-100 bg-gray-50 px-2 py-0.5 text-[10px] font-bold text-muted-fg dark:border-dark-border dark:bg-dark-bg dark:text-dark-muted">
                     +{examination.diagnoses.length - 2}
                   </span>
                 )}
@@ -214,18 +214,18 @@ export const ExaminationCard: React.FC<Props> = ({
             {hasData && (
               <div className="mt-1.5 flex flex-wrap items-center gap-2">
                 {examination.observations && examination.observations.length > 0 && (
-                  <span className="flex items-center rounded-md border border-gray-100 bg-gray-50 px-2 py-0.5 text-[10px] font-bold text-gray-500 dark:border-dark-border dark:bg-dark-bg dark:text-dark-muted">
-                    <FlaskConical className="mr-1 h-3 w-3 text-blue-500" />{examination.observations.length}
+                  <span className="flex items-center rounded-md border border-gray-100 bg-gray-50 px-2 py-0.5 text-[10px] font-bold text-muted-fg dark:border-dark-border dark:bg-dark-bg dark:text-dark-muted">
+                    <FlaskConical className="mr-1 h-3 w-3 text-blue-600" />{examination.observations.length}
                   </span>
                 )}
                 {examination.medications && examination.medications.length > 0 && (
-                  <span className="flex items-center rounded-md border border-gray-100 bg-gray-50 px-2 py-0.5 text-[10px] font-bold text-gray-500 dark:border-dark-border dark:bg-dark-bg dark:text-dark-muted">
-                    <Pill className="mr-1 h-3 w-3 text-purple-500" />{examination.medications.length}
+                  <span className="flex items-center rounded-md border border-gray-100 bg-gray-50 px-2 py-0.5 text-[10px] font-bold text-muted-fg dark:border-dark-border dark:bg-dark-bg dark:text-dark-muted">
+                    <Pill className="mr-1 h-3 w-3 text-purple-600" />{examination.medications.length}
                   </span>
                 )}
                 {examination.document_statuses && examination.document_statuses.length > 0 && (
-                  <span className="flex items-center rounded-md border border-gray-100 bg-gray-50 px-2 py-0.5 text-[10px] font-bold text-gray-500 dark:border-dark-border dark:bg-dark-bg dark:text-dark-muted">
-                    <FileText className="mr-1 h-3 w-3 text-orange-500" />{examination.document_statuses.length}
+                  <span className="flex items-center rounded-md border border-gray-100 bg-gray-50 px-2 py-0.5 text-[10px] font-bold text-muted-fg dark:border-dark-border dark:bg-dark-bg dark:text-dark-muted">
+                    <FileText className="mr-1 h-3 w-3 text-orange-700 dark:text-orange-400" />{examination.document_statuses.length}
                   </span>
                 )}
               </div>
@@ -248,14 +248,14 @@ export const ExaminationCard: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); navigate(`/examinations/${examination.id}`); }}
-                className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-gray-100 bg-white text-gray-500 hover:text-blue-600 dark:border-dark-border dark:bg-dark-bg dark:text-dark-muted"
+                className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-gray-100 bg-white text-muted-fg hover:text-blue-600 dark:border-dark-border dark:bg-dark-bg dark:text-dark-muted"
                 title={t('common.details')}
                 aria-label={t('common.details')}
               >
                 <ExternalLink className="h-4 w-4" />
               </button>
             )}
-            <ChevronRight className="h-4 w-4 text-gray-300 dark:text-dark-border" aria-hidden="true" />
+            <ChevronRight className="h-4 w-4 text-muted-fg dark:text-dark-border" aria-hidden="true" />
           </div>
         </div>
       </ListRow>
@@ -313,7 +313,7 @@ export const ExaminationCard: React.FC<Props> = ({
                   e.stopPropagation();
                   navigate(`/examinations/${examination.id}`);
                 }}
-                className="p-1.5 bg-white dark:bg-dark-bg text-gray-400 hover:text-blue-500 rounded-lg border border-gray-100 dark:border-dark-border transition-all shadow-xs hover:shadow-md"
+                className="p-1.5 bg-white dark:bg-dark-bg text-muted-fg hover:text-blue-500 rounded-lg border border-gray-100 dark:border-dark-border transition-all shadow-xs hover:shadow-md"
                 title={t('common.details')}
               >
                 <ExternalLink className="w-3 h-3" />
@@ -334,7 +334,7 @@ export const ExaminationCard: React.FC<Props> = ({
                 </span>
               ))}
               {examination.diagnoses.length > 2 && (
-                <span className="inline-block px-2 py-0.5 bg-gray-50 dark:bg-dark-bg text-gray-500 dark:text-dark-muted text-[10px] font-bold rounded-md border border-gray-100 dark:border-dark-border">
+                <span className="inline-block px-2 py-0.5 bg-gray-50 dark:bg-dark-bg text-muted-fg dark:text-dark-muted text-[10px] font-bold rounded-md border border-gray-100 dark:border-dark-border">
                   +{examination.diagnoses.length - 2}
                 </span>
               )}
@@ -354,20 +354,20 @@ export const ExaminationCard: React.FC<Props> = ({
           {hasData && (
             <div className="mt-3 flex items-center space-x-2">
               {examination.observations && examination.observations.length > 0 && (
-                <span className="flex items-center text-[10px] font-bold text-gray-500 dark:text-dark-muted bg-gray-50 dark:bg-dark-bg px-2 py-1 rounded-md border border-gray-100 dark:border-dark-border">
-                  <FlaskConical className="w-3 h-3 mr-1 text-blue-500" />
+                <span className="flex items-center text-[10px] font-bold text-muted-fg dark:text-dark-muted bg-gray-50 dark:bg-dark-bg px-2 py-1 rounded-md border border-gray-100 dark:border-dark-border">
+                  <FlaskConical className="w-3 h-3 mr-1 text-blue-600" />
                   {examination.observations.length} Biomarkers
                 </span>
               )}
               {examination.medications && examination.medications.length > 0 && (
-                <span className="flex items-center text-[10px] font-bold text-gray-500 dark:text-dark-muted bg-gray-50 dark:bg-dark-bg px-2 py-1 rounded-md border border-gray-100 dark:border-dark-border">
-                  <Pill className="w-3 h-3 mr-1 text-purple-500" />
+                <span className="flex items-center text-[10px] font-bold text-muted-fg dark:text-dark-muted bg-gray-50 dark:bg-dark-bg px-2 py-1 rounded-md border border-gray-100 dark:border-dark-border">
+                  <Pill className="w-3 h-3 mr-1 text-purple-600" />
                   {examination.medications.length} Medications
                 </span>
               )}
               {examination.document_statuses && examination.document_statuses.length > 0 && (
-                <span className="flex items-center text-[10px] font-bold text-gray-500 dark:text-dark-muted bg-gray-50 dark:bg-dark-bg px-2 py-1 rounded-md border border-gray-100 dark:border-dark-border">
-                  <FileText className="w-3 h-3 mr-1 text-orange-500" />
+                <span className="flex items-center text-[10px] font-bold text-muted-fg dark:text-dark-muted bg-gray-50 dark:bg-dark-bg px-2 py-1 rounded-md border border-gray-100 dark:border-dark-border">
+                  <FileText className="w-3 h-3 mr-1 text-orange-700 dark:text-orange-400" />
                   {examination.document_statuses.length} Files
                 </span>
               )}

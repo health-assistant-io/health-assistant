@@ -129,7 +129,7 @@ export const ContactsSection: React.FC<SectionProps> = ({ patient, activeField, 
                   <button
                     type="button"
                     onClick={() => { setAddresses((prev) => prev.filter((_, idx) => idx !== i)); touch(); }}
-                    className="text-gray-400 hover:text-red-500"
+                    className="text-muted-fg hover:text-red-500"
                     aria-label={t('patient_form.contacts_remove_address')}
                   >
                     <Trash2 className="w-4 h-4" />
@@ -174,7 +174,7 @@ export const ContactsSection: React.FC<SectionProps> = ({ patient, activeField, 
                 <button
                   type="button"
                   onClick={() => { setTelecom((prev) => prev.filter((_, idx) => idx !== i)); touch(); }}
-                  className="text-gray-400 hover:text-red-500 mb-2.5"
+                  className="text-muted-fg hover:text-red-500 mb-2.5"
                   aria-label={t('patient_form.contacts_remove_contact')}
                 >
                   <Trash2 className="w-4 h-4" />

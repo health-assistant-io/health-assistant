@@ -87,12 +87,12 @@ export const SetupWizardDrawer: React.FC = () => {
           >
             <PanelRightOpen className="w-4 h-4" />
             <span className="text-sm font-bold">{wizardLabel}</span>
-            <span className="text-xs opacity-80">{Math.round(checklist.completion * 100)}%</span>
+            <span className="text-xs">{Math.round(checklist.completion * 100)}%</span>
           </button>
           <button
             onClick={() => setWizardActive(false)}
             title={t('setup.exit_wizard', 'Exit wizard')}
-            className="p-1.5 bg-white dark:bg-dark-surface rounded-full shadow-sm border border-gray-200 dark:border-dark-border text-gray-400 hover:text-red-500"
+            className="p-1.5 bg-white dark:bg-dark-surface rounded-full shadow-sm border border-gray-200 dark:border-dark-border text-muted-fg hover:text-red-500"
           >
             <LogOut className="w-3.5 h-3.5" />
           </button>
@@ -111,8 +111,8 @@ export const SetupWizardDrawer: React.FC = () => {
       >
         {checklist && <SetupProgressRing value={checklist.completion} size={28} stroke={3} />}
         <span className="text-sm font-bold">{wizardLabel}</span>
-        <span className="text-xs text-gray-400">{Math.round((checklist?.completion ?? 0) * 100)}%</span>
-        <ChevronRight className="w-4 h-4 text-gray-400" />
+        <span className="text-xs text-muted-fg">{Math.round((checklist?.completion ?? 0) * 100)}%</span>
+        <ChevronRight className="w-4 h-4 text-muted-fg" />
       </button>
     );
   }
@@ -154,7 +154,7 @@ export const SetupWizardDrawer: React.FC = () => {
             {checklist && <SetupProgressRing value={checklist.completion} size={36} stroke={4} />}
             <div>
               <h2 className="text-sm font-bold text-brand-navy dark:text-dark-text">{wizardLabel}</h2>
-              <p className="text-[11px] text-gray-400 dark:text-dark-muted">
+              <p className="text-[11px] text-muted-fg dark:text-dark-muted">
                 {loading ? t('common.loading', 'Loading…') : `${Math.round((checklist?.completion ?? 0) * 100)}% · ${visibleSteps.filter(s => s.completed).length}/${visibleSteps.length}`}
               </p>
             </div>
@@ -162,7 +162,7 @@ export const SetupWizardDrawer: React.FC = () => {
           <button
             onClick={() => setCollapsed(true)}
             title={t('setup.minimize', 'Minimize')}
-            className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-dark-border text-gray-400"
+            className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-dark-border text-muted-fg"
           >
             <PanelRightClose className="w-4 h-4" />
           </button>
@@ -192,7 +192,7 @@ export const SetupWizardDrawer: React.FC = () => {
             />
           ))}
           {allComplete && (
-            <div className="rounded-xl p-4 text-center bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400">
+            <div className="rounded-xl p-4 text-center bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400">
               <CheckCircle2 className="w-6 h-6 mx-auto mb-1" />
               <p className="text-sm font-bold">{t('setup.all_complete')}</p>
             </div>
@@ -211,7 +211,7 @@ export const SetupWizardDrawer: React.FC = () => {
           <div className="w-px bg-gray-100 dark:bg-dark-border" />
           <button
             onClick={exitWizard}
-            className="flex-1 px-4 py-2.5 text-xs font-semibold text-gray-500 dark:text-dark-muted hover:bg-gray-50 dark:hover:bg-dark-border/50 flex items-center justify-center gap-1.5 transition-colors"
+            className="flex-1 px-4 py-2.5 text-xs font-semibold text-muted-fg dark:text-dark-muted hover:bg-gray-50 dark:hover:bg-dark-border/50 flex items-center justify-center gap-1.5 transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" />
             {t('setup.exit_wizard', 'Exit wizard')}
@@ -251,26 +251,26 @@ const CollapsibleStepCard: React.FC<{
         }`}
       >
         {step.completed ? (
-          <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0" />
+          <CheckCircle2 className="w-4 h-4 text-green-700 dark:text-green-400 shrink-0" />
         ) : step.optional ? (
-          <Circle className="w-4 h-4 text-gray-300 dark:text-dark-muted/50 shrink-0" />
+          <Circle className="w-4 h-4 text-muted-fg dark:text-dark-muted/50 shrink-0" />
         ) : (
-          <Circle className="w-4 h-4 text-blue-400 shrink-0" fill="currentColor" />
+          <Circle className="w-4 h-4 text-blue-600 shrink-0" fill="currentColor" />
         )}
         <div className="flex-1 min-w-0">
-          <p className={`text-xs truncate ${step.completed ? 'text-gray-400 dark:text-dark-muted' : 'text-gray-800 dark:text-dark-text font-semibold'}`}>
+          <p className={`text-xs truncate ${step.completed ? 'text-muted-fg dark:text-dark-muted' : 'text-gray-800 dark:text-dark-text font-semibold'}`}>
             {title}
           </p>
           {!isExpanded && subTotal > 0 && (
-            <p className="text-[10px] text-gray-400">
+            <p className="text-[10px] text-muted-fg">
               {t('setup.step_done', { done: subDone, total: subTotal })}
             </p>
           )}
           {!isExpanded && step.optional && subTotal === 0 && (
-            <p className="text-[10px] text-gray-400">{t('setup.optional', 'optional')}</p>
+            <p className="text-[10px] text-muted-fg">{t('setup.optional', 'optional')}</p>
           )}
         </div>
-        <ChevronDown className={`w-4 h-4 text-gray-400 shrink-0 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`w-4 h-4 text-muted-fg shrink-0 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
       </button>
 
       {isExpanded && (
@@ -286,11 +286,11 @@ const CollapsibleStepCard: React.FC<{
               {subSteps!.map((sub) => (
                 <div key={sub.id} className="flex items-center gap-1">
                   {sub.done ? (
-                    <CheckCircle2 className="w-3 h-3 text-green-500" />
+                    <CheckCircle2 className="w-3 h-3 text-green-700 dark:text-green-400" />
                   ) : (
-                    <Circle className="w-3 h-3 text-gray-300 dark:text-dark-muted/50" fill="currentColor" />
+                    <Circle className="w-3 h-3 text-muted-fg dark:text-dark-muted/50" fill="currentColor" />
                   )}
-                  <span className={`text-[10px] ${sub.done ? 'text-gray-400' : 'text-gray-600 dark:text-dark-muted font-medium'}`}>
+                  <span className={`text-[10px] ${sub.done ? 'text-muted-fg' : 'text-gray-600 dark:text-dark-muted font-medium'}`}>
                     {t(`setup.subwizard.ai.${sub.id}`, sub.id)}
                   </span>
                 </div>
@@ -319,7 +319,7 @@ const CollapsibleStepCard: React.FC<{
           )}
 
           {!hasAction && step.kind === 'derived' && (
-            <p className="text-[11px] text-gray-400 italic px-1">
+            <p className="text-[11px] text-muted-fg italic px-1">
               {step.completed
                 ? t('setup.redirect_hint_complete', 'Completed.')
                 : t('setup.derived_hint', 'This step is checked automatically.')}

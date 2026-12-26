@@ -34,6 +34,7 @@ import { useUIStore } from '../../store/slices/uiSlice';
 import { sanitizeHtml } from '../../utils/sanitize';
 
 import { uiLocale } from '../../lib/dateFormats';
+import { LoadingState } from '../../components/ui/LoadingState';
 /**
  * Allergen catalog detail page. Mirrors `MedicationDetail` — three tabs:
  *   - info       : description, typical reactions, category, AI reprocess
@@ -144,12 +145,7 @@ function AllergyDetail() {
   };
 
   if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center py-20">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-rose-600 mb-4"></div>
-        <p className="text-gray-500 animate-pulse">Loading allergen details…</p>
-      </div>
-    );
+    return <LoadingState variant="section" message="Loading allergen details…" />;
   }
 
   if (!allergy) {

@@ -60,7 +60,7 @@ export const SetupLayout: React.FC<SetupLayoutProps> = ({
                   <p className="text-sm font-semibold text-brand-navy dark:text-dark-text">
                     {t('setup.progress_complete', { percent: Math.round(completion * 100) })}
                   </p>
-                  <p className="text-xs text-gray-400 dark:text-dark-muted">{t('setup.required_steps')}</p>
+                  <p className="text-xs text-muted-fg dark:text-dark-muted">{t('setup.required_steps')}</p>
                 </div>
               </div>
             </div>

@@ -213,7 +213,7 @@
     "loading_examination_details": "Untersuchungsdetails werden geladen …",
     "no_events": "Keine Ereignisse",
     "no_upcoming_events": "Keine bevorstehenden Ereignisse",
-    "no_past_events": "Keine vergangenen Ereignisse in diesem Monat",
+    "no_past_events": "Keine Ereignisse in diesem Monat",
     "remove_named": "{{name}} entfernen",
     "all_day": "Ganztägig",
     "app_name": "Health Assistant",
@@ -1127,7 +1127,16 @@
     "layout_name_label": "Layoutname",
     "smart_overview_name": "Intelligente Übersicht",
     "toggle_sparkline": "Sparkline umschalten",
-    "change_icon": "Kartensymbol ändern"
+    "change_icon": "Kartensymbol ändern",
+    "calendar_settings": {
+      "title": "Kalendereinstellungen",
+      "view_mode": "Standardansicht",
+      "display": "Anzeige",
+      "compact_mode": "Kompakter Kartenmodus",
+      "hide_header": "Kalenderkopf ausblenden",
+      "categories": "Enthaltene Kategorien",
+      "apply": "Übernehmen & speichern"
+    }
   },
   "patients": {
     "directory": "Patientenverzeichnis",
@@ -1560,7 +1569,6 @@
     "info_text": "Übersicht der Biomarker des Patienten mit den stärksten Abweichungen vom Normbereich (zuerst hervorgehoben) und ihren Trendverläufen der letzten 30 Tage. Klicken Sie auf eine Kachel, um den vollständigen Langzeitverlauf zu öffnen.",
     "no_trends_yet": "Noch keine Biomarkerdaten",
     "single_reading": "Einzelmessung",
-    "trend_for": "Trend für {{name}}",
     "tab_relations": "Zusammenhänge",
     "tab_trend": "Trend",
     "tab_clinical": "Klinik",
@@ -2256,13 +2264,18 @@
       "mfa_help": "Mitglieder mit einer ausgewählten Rolle müssen vor Abschluss der Anmeldung einen zweiten Faktor einrichten. SYSTEM_ADMIN ist immer erforderlich und kann nicht ausgenommen werden.",
       "mfa_roles_label": "MFA für Rollen erforderlich",
       "mfa_always_on": "immer erforderlich",
+      "state_on": "EIN",
+      "state_off": "AUS",
       "mfa_system_admin_help": "Die MFA-Pflicht für SYSTEM_ADMIN kann nicht aufgehoben werden.",
       "idle_label": "Zeitlimit bei Inaktivität (Minuten)",
       "idle_help": "Sitzungen werden abgemeldet, wenn sie länger inaktiv sind. Leer = Plattformstandard.",
+      "idle_placeholder": "Aus — keine Leerlaufzeit",
       "max_age_label": "Sitzungsdauer (Stunden)",
       "max_age_help": "Begrenzt die maximale Sitzungsdauer. Leer = Plattformstandard.",
+      "max_age_placeholder": "Standard: 30 Tage",
       "concurrent_label": "Gleichzeitige Sitzungen",
       "concurrent_help": "Maximale Anzahl Geräte pro Nutzer. Wird sie überschritten, wird die Sitzung beendet, die am längsten besteht (zuerst erstellt wurde). Leer = unbegrenzt.",
+      "concurrent_placeholder": "Unbegrenzt",
       "ip_section": "IP-Zulassungsliste",
       "ip_help": "Nur diese CIDR-Bereiche dürfen sich anmelden oder eine Sitzung verlängern. Leer = jede Adresse.",
       "ip_add": "Hinzufügen",
@@ -4584,7 +4597,10 @@
     "clinical_details": "Klinische Details",
     "no_clinical_details": "Für diesen Eintrag sind keine weiteren klinischen Details verfügbar.",
     "indication_reason": "Indikation / Grund",
-    "go_to_record": "Zum Eintrag"
+    "go_to_record": "Zum Eintrag",
+    "timeline_events": "Zeitleisten-Ereignisse",
+    "no_events_in_range": "Keine Ereignisse in diesem Zeitraum",
+    "no_events_in_range_hint": "Versuche einen anderen Zeitraum oder passe die Filter an."
   },
   "task_monitor": {
     "title": "Aufgabenüberwachung",

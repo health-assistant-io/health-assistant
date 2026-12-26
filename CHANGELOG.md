@@ -11,6 +11,66 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Dashboard calendar view dropdown now works and stays in sync.** The
+  calendar card exposes a view-style dropdown; selecting a view previously
+  snapped back to the configured default because `UniversalCalendar` reset its
+  uncontrolled state on every render, and the card did not wire the dropdown to
+  its layout config. The dropdown now updates the card config (and the edit-mode
+  settings view) immediately, and `defaultView` only re-syncs when the prop
+  actually changes.
+- **Wider, safer calendar event popups.** Event popups now use a wider
+  `max-w-2xl` dialog and examination preview content switches to a single
+  column when embedded (container-query breakpoints instead of viewport
+  breakpoints), so notes and attachment cards use the full popup width.
+  Attachment filenames show up to two lines with word wrapping; long unbroken
+  notes/rich text wrap inside their cards app-wide (`FormattedText` and
+  examination notes/previews); examination/clinical-event popup header
+  subtitles show a short type label instead of a truncated notes snippet with
+  an ellipsis.
+- **Calendar popup layering and responsive display.** Calendar event popups
+  now sit above the app shell with the standard modal layer token (full-viewport
+  backdrop covers the header, sidebar and mobile navigation), use dialog
+  semantics + Escape/scroll-lock, and adapt padding/height on narrow windows.
+  Low-z overlays across the app (delivery details, persona generate dialog,
+  patient picker, calendar fallback modal, mobile graph filters) were aligned
+  to the modal layer; card action menus and task popovers use the popover
+  layer. Examination impressions in popups render through `FormattedText` too.
+- **Calendar cards no longer show raw HTML/Markdown text.** Calendar event
+  subtitles (clinical events, examinations, medications, occurrences) are
+  collapsed to plain-text snippets at the adapter boundary, so timeline,
+  month, schedule, history, and dashboard cards never display markup such as
+  `<p>…</p>` or `**…**`; full rich descriptions render safely through
+  `FormattedText` in the event summary modal and clinical event detail page.
+- **Smooth, shell-preserving page and tab transitions.** URL-synced detail tabs
+  no longer remount the page on click (Biomarkers, Examinations, Patients,
+  Notifications, AI Assistant, Anatomy), so tab switches are instant with no
+  blank flash; the layout keeps the shell mounted, resets content scroll only
+  on real page changes, and uses a layout-stable content skeleton inside the
+  shell while lazy routes load. Page-level loading states across the app now
+  share that skeleton instead of blank spinners, and tab auto-scroll targets
+  the actual scroll container and respects reduced-motion preferences.
+- **Integration setup wizard: selectable steps and clear Back navigation.** The
+  setup step pills (Details, Permissions, Configure, Done) are now buttons:
+  users can jump back to any visited step (current step marked `aria-current`;
+  unreached or blocked steps disabled), and the embedded Configure step labels
+  its back action “Back” instead of “Cancel”.
+- **Responsive calendar / health timeline card and full calendar views.** Timeline
+  now honours `timelineDays` (card default 3, page default 7), uses responsive
+  full-height day lanes with wrapping event cards instead of clipped
+  horizontal columns, and shows one compact empty state when the range has no
+  events. Calendar month view fits the card/page height with a responsive grid,
+  colour-coded day dots on compact widths and a selected-day agenda panel;
+  Schedule covers the next 30 days with grouped day headers; This month shows
+  all events in the anchor month (including ongoing conditions) rather than
+  only past events. Calendar card settings are translated (six locales) with
+  switch semantics, and medication scheduling now falls back to a time when
+  `time_of_day` is empty so calendar pages no longer drop active medications.
+  The calendar page is now a full-bleed workspace (no card-in-page frame, single
+  `h1` header with the schedule title/subtitle and full-width controls).
+- **API reference auth examples use explicit token placeholders.** The register/login response snippets in `docs/dev/api.md` now show `<single-use-invite-token>`, `<access-token>` and `<refresh-token>` instead of JWT-shaped sample strings, keeping the documentation safe for secret scanners.
+
 ### Added
 
 - **UX viewport/accessibility matrix harness (advisory CI).** Added the
@@ -123,6 +183,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Dashboard biomarker cards: no empty-state CTA or redundant status chip, fuller titles.**
+  Removed the dashboard card “Log Reading” buttons and the “No data available”
+  status chip (the value already shows “--”); long biomarker names now wrap up
+  to two lines before clamping instead of truncating on one line.
+- **Contrast tokens and AA theme sweep (0022 W3).** Replaced the inherited
+  dark primary/foreground pair with explicit AA values in `theme.css`, added
+  semantic contrast tokens (`fg`, `muted-fg`, `surface`, `primary`, status
+  tones) to the Tailwind theme, fixed brand-cyan and its hover token to pass
+  white text contrast, switched the dark focus outline to `--as-focus-ring`,
+  and upgraded the brand-header persona switcher tokens. Replaced low-contrast
+  raw grays, semantic text colors and dimmed text opacity across app surfaces
+  with AA tokens/tones in light and dark themes, fixed the 404 numeral, and
+  added continuously enforced `theme-contrast.test.ts` CSS/cascade/contrast
+  fixtures, a source scanner and component checks. Tenant security policy now
+  shows explicit ON/OFF role states and default placeholders for empty session
+  limits; deferred treatment/event contrast work remains under HITL-UX-12 A.
+- **Visual verification pass across 320–2560px, tablet, mobile and dark themes.**
+  Removed horizontal clipping on biomarkers, task monitor, examination detail,
+  correlative analytics, tenant management, AI provider cards and document
+  detail (0/756 route-viewport overflow runs); patient summary card headers
+  wrap instead of overlapping their action buttons; the AI phone toolbar keeps
+  its mode tabs on one row; provider cards stay within 320px; and W1/W2
+  accessibility follow-ups label the offline-toast close, document view/filter
+  controls, examination edit/new/date controls, biomarker perspective trigger,
+  notification bell count, sidebar family link and user-menu trigger, and
+  patient biomarker tiles without label-content-name mismatches.
 - **Accessible names, labels, switch semantics and form associations (0022 W1).**
   Icon-only controls in the W1-enumerated shell, settings, notification, admin,
   record, treatment/event and AI files now carry static translated accessible

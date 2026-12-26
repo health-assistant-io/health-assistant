@@ -175,10 +175,10 @@ export const ExaminationGroupManager: React.FC<BulkUploadManagerProps> = ({
           <div className="flex items-center justify-between mb-4 px-2" onClick={(e) => e.stopPropagation()}>
             <div className="flex flex-col">
               <div className="flex items-center gap-2">
-                <h3 className="text-sm font-black uppercase tracking-widest text-gray-400">{t('examinations.groups_unassigned')}</h3>
+                <h3 className="text-sm font-black uppercase tracking-widest text-muted-fg">{t('examinations.groups_unassigned')}</h3>
                 <ActiveTaskBadge workflow="full_reconstruction" size="sm" showText={false} />
               </div>
-              <p className="text-[10px] text-gray-500">{t('examinations.groups_drag_hint')}</p>
+              <p className="text-[10px] text-muted-fg">{t('examinations.groups_drag_hint')}</p>
             </div>
             <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
               <button 
@@ -219,11 +219,11 @@ export const ExaminationGroupManager: React.FC<BulkUploadManagerProps> = ({
           </div>
 
           {unassignedFiles.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 opacity-40">
+            <div className="flex flex-col items-center justify-center py-12">
               <div className="p-4 bg-gray-100 dark:bg-dark-surface rounded-full mb-3">
-                <Plus className="w-8 h-8 text-gray-400" />
+                <Plus className="w-8 h-8 text-muted-fg" />
               </div>
-              <span className="text-sm font-medium text-gray-500">{t('examinations.groups_empty_hint')}</span>
+              <span className="text-sm font-medium text-muted-fg">{t('examinations.groups_empty_hint')}</span>
             </div>
           ) : (
             <div className="flex flex-wrap gap-4">
@@ -278,10 +278,10 @@ export const ExaminationGroupManager: React.FC<BulkUploadManagerProps> = ({
             className="group relative flex flex-col items-center justify-center p-8 bg-white dark:bg-dark-surface border-2 border-dashed border-gray-200 dark:border-dark-border rounded-[2.5rem] hover:border-blue-400 dark:hover:border-blue-900 transition-all hover:shadow-xl hover:shadow-blue-500/5 active:scale-95 min-h-[300px]"
           >
             <div className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-full mb-4 group-hover:scale-110 transition-transform">
-              <Plus className="w-8 h-8 text-blue-500" />
+              <Plus className="w-8 h-8 text-blue-600" />
             </div>
             <span className="text-lg font-black text-gray-900 dark:text-dark-text tracking-tight">{t('examinations.groups_add_title')}</span>
-            <p className="text-xs text-gray-400 mt-2 text-center max-w-[200px]">{t('examinations.groups_add_desc')}</p>
+            <p className="text-xs text-muted-fg mt-2 text-center max-w-[200px]">{t('examinations.groups_add_desc')}</p>
           </button>
         )}
       </div>
@@ -399,14 +399,14 @@ const ExaminationBubble: React.FC<{
             <button 
               type="button"
               onClick={() => setIsExpanded(!isExpanded)}
-              className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:bg-dark-bg rounded-full transition-all"
+              className="p-2 text-muted-fg hover:text-gray-600 hover:bg-gray-100 dark:hover:bg-dark-bg rounded-full transition-all"
             >
               {isExpanded ? <ChevronDown className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
             </button>
             <button 
               type="button"
               onClick={onRemove}
-              className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full transition-all"
+              className="p-2 text-muted-fg hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full transition-all"
             >
               <Trash2 className="w-5 h-5" />
             </button>
@@ -421,7 +421,7 @@ const ExaminationBubble: React.FC<{
             {!isSingleMode && (
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">Assigned Documents ({files.length})</span>
+                  <span className="text-[10px] font-black uppercase tracking-widest text-muted-fg">Assigned Documents ({files.length})</span>
                   <ActiveTaskBadge workflow="full_reconstruction" size="sm" showText={false} />
                 </div>
               </div>
@@ -436,7 +436,7 @@ const ExaminationBubble: React.FC<{
                 <div className={`flex flex-col ${isMobileDevice() ? 'sm:flex-row' : ''} items-center justify-center gap-6 py-10`}>
                    <button 
                      type="button"
-                     className="flex flex-col items-center gap-2 text-gray-400 hover:text-blue-500 transition-colors group/add"
+                     className="flex flex-col items-center gap-2 text-muted-fg hover:text-blue-500 transition-colors group/add"
                      onClick={() => fileInputRef.current?.click()}
                    >
                       <div className="p-4 bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border group-hover/add:border-blue-200 transition-all">
@@ -448,7 +448,7 @@ const ExaminationBubble: React.FC<{
                    {isMobileDevice() && (
                     <button 
                       type="button"
-                      className="flex flex-col items-center gap-2 text-gray-400 hover:text-indigo-500 transition-colors group/cam"
+                      className="flex flex-col items-center gap-2 text-muted-fg hover:text-indigo-500 transition-colors group/cam"
                       onClick={() => cameraInputRef.current?.click()}
                     >
                         <div className="p-4 bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border group-hover/cam:border-indigo-200 transition-all">
@@ -475,7 +475,7 @@ const ExaminationBubble: React.FC<{
                   
                   <div
                     onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}
-                    className="w-32 h-40 bg-gray-100/50 dark:bg-dark-bg border-2 border-dashed border-gray-200 dark:border-dark-border rounded-2xl flex flex-col items-center justify-center text-gray-400 hover:text-blue-500 hover:border-blue-300 transition-all cursor-pointer group/plus"
+                    className="w-32 h-40 bg-gray-100/50 dark:bg-dark-bg border-2 border-dashed border-gray-200 dark:border-dark-border rounded-2xl flex flex-col items-center justify-center text-muted-fg hover:text-blue-500 hover:border-blue-300 transition-all cursor-pointer group/plus"
                   >
                     <div className="p-3 bg-white/50 dark:bg-dark-surface/50 rounded-full mb-2 group-hover/plus:scale-110 transition-transform">
                       <Plus className="w-6 h-6" />
@@ -486,7 +486,7 @@ const ExaminationBubble: React.FC<{
                   {isMobileDevice() && (
                     <div
                       onClick={(e) => { e.stopPropagation(); cameraInputRef.current?.click(); }}
-                      className="w-32 h-40 bg-indigo-50/50 dark:bg-indigo-900/10 border-2 border-dashed border-indigo-100 dark:border-indigo-900/20 rounded-2xl flex flex-col items-center justify-center text-indigo-400 hover:text-indigo-600 hover:border-indigo-300 transition-all cursor-pointer group/camera"
+                      className="w-32 h-40 bg-indigo-50/50 dark:bg-indigo-900/10 border-2 border-dashed border-indigo-100 dark:border-indigo-900/20 rounded-2xl flex flex-col items-center justify-center text-indigo-600 dark:text-indigo-400 hover:text-indigo-600 hover:border-indigo-300 transition-all cursor-pointer group/camera"
                     >
                       <div className="p-3 bg-white/50 dark:bg-dark-surface/50 rounded-full mb-2 group-hover/camera:scale-110 transition-transform">
                         <Camera className="w-6 h-6" />
@@ -549,7 +549,7 @@ const ExaminationBubble: React.FC<{
 
           {isSmartMode && !isSingleMode && (
             <div className="space-y-2 mt-4">
-              <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">{t('examinations.groups_patient_notes')}</span>
+              <span className="text-[10px] font-black uppercase tracking-widest text-muted-fg">{t('examinations.groups_patient_notes')}</span>
               <textarea 
                 value={group.patientNotes}
                 onChange={(e) => onUpdate({ patientNotes: e.target.value })}
@@ -563,7 +563,7 @@ const ExaminationBubble: React.FC<{
             <>
               {/* Doctor Selection */}
               <div className="space-y-2">
-                <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">{t('examinations.groups_attending_doctors')}</span>
+                <span className="text-[10px] font-black uppercase tracking-widest text-muted-fg">{t('examinations.groups_attending_doctors')}</span>
                 <DoctorSelector 
                   doctors={availableDoctors}
                   selectedIds={group.doctorIds}
@@ -577,7 +577,7 @@ const ExaminationBubble: React.FC<{
               {/* Notes */}
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">{t('examinations.groups_patient_notes')}</span>
+                  <span className="text-[10px] font-black uppercase tracking-widest text-muted-fg">{t('examinations.groups_patient_notes')}</span>
                   <textarea 
                     value={group.patientNotes}
                     onChange={(e) => onUpdate({ patientNotes: e.target.value })}
@@ -587,7 +587,7 @@ const ExaminationBubble: React.FC<{
                 </div>
                 
                 <div className="space-y-2">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">{t('examinations.groups_clinical_notes')}</span>
+                  <span className="text-[10px] font-black uppercase tracking-widest text-muted-fg">{t('examinations.groups_clinical_notes')}</span>
                   <textarea 
                     value={group.notes}
                     onChange={(e) => onUpdate({ notes: e.target.value })}
@@ -633,7 +633,7 @@ const CategoryDropdown: React.FC<{
           <div className="absolute z-110 mt-2 w-56 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl shadow-xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
             <div className="p-2 border-b border-gray-100 dark:border-dark-border">
               <div className="relative">
-                <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-400" />
+                <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-muted-fg" />
                 <input 
                   type="text" 
                   value={searchTerm} 

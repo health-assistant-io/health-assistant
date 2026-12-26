@@ -29,7 +29,7 @@ export function SetupErrorPanel({
     return (
       <div
         role="alert"
-        className="space-y-1 rounded-lg border border-dashed border-red-300 px-3 py-2 text-xs text-red-600 dark:border-red-800 dark:text-red-400"
+        className="space-y-1 rounded-lg border border-dashed border-red-300 px-3 py-2 text-xs text-red-700 dark:border-red-800 dark:text-red-400"
       >
         <p>{t(`settings.ai.setup.errors.${errorLabel(error.code)}`)}</p>
         {error.suspected_vendor ? (
@@ -40,14 +40,14 @@ export function SetupErrorPanel({
           </p>
         ) : null}
         {error.message ? (
-          <p className="break-words text-gray-500 dark:text-dark-muted">{error.message}</p>
+          <p className="break-words text-muted-fg dark:text-dark-muted">{error.message}</p>
         ) : null}
       </div>
     );
   }
   if (plainError) {
     return (
-      <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+      <p role="alert" className="text-xs text-red-700 dark:text-red-400">
         {plainError}
       </p>
     );

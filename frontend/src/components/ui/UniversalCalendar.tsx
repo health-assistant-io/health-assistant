@@ -12,6 +12,7 @@ import {
   subMonths,
   addWeeks,
   subWeeks,
+  subDays,
   eachDayOfInterval,
   startOfDay
 } from 'date-fns';
@@ -41,6 +42,7 @@ import {
 import { CalendarEvent, CalendarConfig, CalendarEventType } from '../../types/calendar';
 import { useCalendarData } from '../../hooks/useCalendarData';
 import { getActiveConditions } from '../../utils/calendarUtils';
+import { toPlainText } from '../../utils/textFormat';
 import { Portal } from './Portal';
 import { useNavigate } from 'react-router-dom';
 import { formatDate, DATE_FULL, DATE_LONG, DATE_MEDIUM, DATE_MONTH_YEAR, DATE_SHORT, WEEKDAY_LONG } from '../../lib/dateFormats';
@@ -102,6 +104,12 @@ interface Props {
   fitToContainer?: boolean;
   /** When provided, the calendar title becomes clickable and navigates to this in-app route */
   titleTo?: string;
+  /** Days shown in the timeline view (default 7 on pages, 3 in cards). */
+  timelineDays?: number;
+  /** `card` opts into denser, container-responsive layouts for dashboard cards. */
+  mode?: 'page' | 'card';
+  /** Heading level for the calendar title (page mounts use h1). */
+  titleAs?: 'h1' | 'h2';
 
   // --- Controlled/uncontrolled state (for URL-driven mounts like CalendarPage).
   //     When a controlled prop is provided, the parent owns the state. Internal
@@ -135,6 +143,9 @@ export const UniversalCalendar: React.FC<Props> = ({
   subtitle,
   fitToContainer = false,
   titleTo,
+  timelineDays,
+  mode = 'page',
+  titleAs = 'h2',
   view: controlledView,
   onViewChange,
   currentDate: controlledCurrentDate,
@@ -158,7 +169,6 @@ export const UniversalCalendar: React.FC<Props> = ({
   const [isViewDropdownOpen, setIsViewDropdownOpen] = useState(false);
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
-  const [isDraggingTimeline, setIsDraggingTimeline] = useState(false);
   const [examCategories, setExamCategories] = useState<any[]>([]);
   const [selectedExamCategories, setSelectedExamCategories] = useState<string[]>([]);
   const [expandedTimelineDay, setExpandedTimelineDay] = useState<string | null>(null);
@@ -173,24 +183,30 @@ export const UniversalCalendar: React.FC<Props> = ({
     if (onCurrentDateChange) onCurrentDateChange(next);
     if (controlledCurrentDate === undefined) setCurrentDateState(next);
   };
+  const cardMode = mode === 'card';
+  const visibleTimelineDays = Math.max(
+    1,
+    Math.min(14, Math.round(timelineDays ?? (cardMode ? 3 : 7))),
+  );
   const selectedCategories = controlledCategories ?? selectedCategoriesState;
   const setSelectedCategories = (next: CalendarEventType[]) => {
     if (onSelectedCategoriesChange) onSelectedCategoriesChange(next);
     if (controlledCategories === undefined) setSelectedCategoriesState(next);
   };
   
-  // Sync defaultView → internal state (uncontrolled mode only). When the
-  // parent passes `view`, the parent is the source of truth and defaultView
-  // is ignored.
+  // Sync defaultView → internal state (uncontrolled mode only) when the
+  // defaultView prop itself changes. Do not depend on viewState: otherwise an
+  // internal user selection would be immediately reset back to defaultView.
+  const prevDefaultView = useRef<ViewType>(defaultView);
   useEffect(() => {
-    if (controlledView === undefined && defaultView !== viewState) {
+    if (controlledView !== undefined) return;
+    if (prevDefaultView.current !== defaultView) {
+      prevDefaultView.current = defaultView;
       setViewState(defaultView);
     }
-  }, [defaultView, controlledView, viewState]);
+  }, [defaultView, controlledView]);
   const viewDropdownRef = useRef<HTMLDivElement>(null);
   const filterDropdownRef = useRef<HTMLDivElement>(null);
-  const timelineRef = useRef<HTMLDivElement>(null);
-  const dragInfo = useRef({ isDragging: false, startX: 0, scrollLeft: 0, hasMoved: false });
 
   // Fetch categories
   useEffect(() => {
@@ -198,39 +214,6 @@ export const UniversalCalendar: React.FC<Props> = ({
         m.getExaminationCategories().then(cats => setExamCategories(cats));
     });
   }, []);
-
-  // Dragging handlers for timeline
-  const handleTimelineMouseDown = (e: React.MouseEvent) => {
-    if (!timelineRef.current) return;
-    dragInfo.current = {
-      isDragging: true,
-      startX: e.pageX - timelineRef.current.offsetLeft,
-      scrollLeft: timelineRef.current.scrollLeft,
-      hasMoved: false
-    };
-    setIsDraggingTimeline(true);
-  };
-
-  const handleTimelineMouseMove = (e: React.MouseEvent) => {
-    if (!dragInfo.current.isDragging || !timelineRef.current) return;
-    
-    const x = e.pageX - timelineRef.current.offsetLeft;
-    const walk = (x - dragInfo.current.startX) * 1.5;
-    
-    if (Math.abs(x - dragInfo.current.startX) > 5) {
-      dragInfo.current.hasMoved = true;
-    }
-    
-    timelineRef.current.scrollLeft = dragInfo.current.scrollLeft - walk;
-  };
-
-  const handleTimelineMouseUp = () => {
-    dragInfo.current.isDragging = false;
-    setIsDraggingTimeline(false);
-    setTimeout(() => {
-      dragInfo.current.hasMoved = false;
-    }, 50);
-  };
 
   // Close dropdowns on outside click
   useEffect(() => {
@@ -256,8 +239,23 @@ export const UniversalCalendar: React.FC<Props> = ({
         return {
             monthStart: startM,
             startDate: start,
-            endDate: addDays(start, 14)
+            endDate: addDays(start, visibleTimelineDays - 1)
         };
+    }
+    if (viewType === 'list') {
+      const start = startOfDay(currentDate);
+      return {
+        monthStart: startM,
+        startDate: start,
+        endDate: addDays(start, 30)
+      };
+    }
+    if (viewType === 'history') {
+      return {
+        monthStart: startM,
+        startDate: startM,
+        endDate: endM
+      };
     }
     
     return {
@@ -265,7 +263,11 @@ export const UniversalCalendar: React.FC<Props> = ({
       startDate: startOfWeek(startM),
       endDate: endOfWeek(endM)
     };
-  }, [currentDate, viewType]);
+  }, [currentDate, viewType, visibleTimelineDays]);
+
+  useEffect(() => {
+    setSelectedDate((prev) => (isSameMonth(prev, currentDate) ? prev : currentDate));
+  }, [currentDate]);
 
   const internalConfig = useMemo(() => ({
     ...config,
@@ -279,6 +281,15 @@ export const UniversalCalendar: React.FC<Props> = ({
 
   const displayEvents = useMemo(() => {
     let source = config?.patientId ? dynamicEvents : (staticEvents || []);
+
+    // Card/agenda/search text is always plain: strip any HTML or Markdown from
+    // titles/subtitles so compact views never show raw markup. Rich descriptions
+    // stay on `originalData` and render via FormattedText in detail surfaces.
+    source = source.map(event => ({
+      ...event,
+      title: toPlainText(event.title),
+      subtitle: event.subtitle ? (toPlainText(event.subtitle) || undefined) : undefined,
+    }));
     
     return source.filter(event => {
         const matchesSearch = searchTerm === '' || 
@@ -355,6 +366,26 @@ export const UniversalCalendar: React.FC<Props> = ({
     }
   };
 
+  const getEventBorderColor = (type: string) => {
+    switch (type) {
+      case 'medication': return 'border-blue-100 dark:border-blue-900/40 hover:border-blue-300 dark:hover:border-blue-700';
+      case 'examination': return 'border-indigo-100 dark:border-indigo-900/40 hover:border-indigo-300 dark:hover:border-indigo-700';
+      case 'allergy': return 'border-red-100 dark:border-red-900/40 hover:border-red-300 dark:hover:border-red-700';
+      case 'clinical-event': return 'border-amber-100 dark:border-amber-900/40 hover:border-amber-300 dark:hover:border-amber-700';
+      default: return 'border-gray-100 dark:border-dark-border hover:border-blue-300 dark:hover:border-blue-700';
+    }
+  };
+
+  const getEventDotColor = (type: string) => {
+    switch (type) {
+      case 'medication': return 'bg-blue-500';
+      case 'examination': return 'bg-indigo-500';
+      case 'allergy': return 'bg-red-500';
+      case 'clinical-event': return 'bg-amber-500';
+      default: return 'bg-gray-400';
+    }
+  };
+
   const handleEventClick = (event: CalendarEvent) => {
     if (onEventClick) {
         onEventClick(event);
@@ -379,27 +410,26 @@ export const UniversalCalendar: React.FC<Props> = ({
     const selectedEvents = displayEvents.filter(e => isSameDay(e.date, selectedDate));
     const activeOnDay = activeByDay.get(selectedDate.toISOString()) ?? [];
     return (
-        <div className="p-4 bg-blue-50/10 dark:bg-blue-900/5 border-t border-blue-500/10 h-full flex flex-col min-h-0">
-            <div className="flex items-center justify-between mb-3 shrink-0">
-                <h3 className="text-[10px] font-black text-blue-600/70 dark:text-blue-400/70 uppercase tracking-[0.2em] flex items-center">
-                    <Clock className="w-3.5 h-3.5 mr-2" />
+        <div className={`${cardMode ? 'p-2.5 sm:p-3' : 'p-4'} bg-blue-50/10 dark:bg-blue-900/5 h-full flex flex-col min-h-0`}>
+            <div className={`${cardMode ? 'mb-2' : 'mb-3'} flex shrink-0 items-center justify-between gap-2`}>
+                <h3 className={`${cardMode ? 'text-[9px]' : 'text-[10px]'} flex items-center truncate font-black uppercase tracking-[0.18em] text-blue-700 dark:text-blue-300`}>
+                    <Clock className="mr-1.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     {t('medications.calendar.schedule_for')} {selectedDate.toLocaleDateString(i18n.language, { month: 'short', day: 'numeric', year: 'numeric' })}
                 </h3>
-                <div className="px-2 py-0.5 bg-blue-100/50 dark:bg-blue-900/30 rounded-lg text-[9px] font-black text-blue-600 dark:text-blue-300 uppercase tracking-widest">
+                <div className="shrink-0 rounded-lg bg-blue-100/60 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
                     {selectedEvents.length} {t('common.events')}
                 </div>
             </div>
-            <div className="flex-1 overflow-y-auto pr-2 custom-scrollbar min-h-0 space-y-3">
-                {/* Active on this day — the "expand" target for the day-cell pill. */}
+            <div className="flex-1 overflow-y-auto pr-2 custom-scrollbar min-h-0 space-y-2">
                 {activeOnDay.length > 0 && (
                   <div>
-                    <div className="flex items-center gap-1.5 mb-2 px-1">
-                      <InfinityIcon className="w-3 h-3 text-purple-500" />
+                    <div className="flex items-center gap-1.5 mb-1.5 px-1">
+                      <InfinityIcon className="w-3 h-3 text-purple-600" aria-hidden="true" />
                       <span className="text-[10px] font-black text-purple-700 dark:text-purple-300 uppercase tracking-widest">
                         {t('patients.active_on_day')} · {activeOnDay.length}
                       </span>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
                       {activeOnDay.map(cond => {
                         const color = hashStripColor(cond.category || cond.title || '');
                         const isState = cond.kind === 'state';
@@ -411,21 +441,19 @@ export const UniversalCalendar: React.FC<Props> = ({
                             key={cond.id}
                             type="button"
                             onClick={() => handleEventClick(cond)}
-                            className="flex items-center gap-2.5 p-2.5 rounded-xl border border-purple-100 dark:border-purple-900/30 bg-purple-50/40 dark:bg-purple-900/10 hover:border-purple-300 dark:hover:border-purple-700 hover:shadow-xs transition-all text-left group/active"
+                            className="flex items-center gap-2.5 p-2 rounded-xl border border-purple-100 dark:border-purple-900/30 bg-purple-50/40 dark:bg-purple-900/10 hover:border-purple-300 dark:hover:border-purple-700 hover:shadow-xs transition-all text-left group/active"
                           >
                             <span className={`shrink-0 w-2.5 h-2.5 rounded-full ${color}`} />
                             <div className="flex-1 min-w-0">
                               <p className="text-xs font-bold text-gray-900 dark:text-dark-text truncate group-hover/active:text-purple-600 transition-colors">
                                 {cond.title}
                               </p>
-                              <p className="text-[10px] text-gray-500 dark:text-dark-muted truncate">
+                              <p className="text-[10px] text-muted-fg truncate">
                                 {formatDate(cond.date, DATE_SHORT)} {rangeLabel}
                                 {cond.subtitle ? ` · ${cond.subtitle}` : ''}
                               </p>
                             </div>
-                            {isState && (
-                              <InfinityIcon className="w-3 h-3 text-purple-400 shrink-0" />
-                            )}
+                            {isState && <InfinityIcon className="w-3 h-3 text-purple-500 shrink-0" />}
                           </button>
                         );
                       })}
@@ -433,34 +461,32 @@ export const UniversalCalendar: React.FC<Props> = ({
                   </div>
                 )}
                 {selectedEvents.length === 0 && activeOnDay.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center py-6 opacity-40">
-                        <Check className="w-8 h-8 mb-2 text-gray-300" />
-                        <p className="text-xs text-gray-400 italic font-medium text-center">{t('medications.calendar.no_doses')}</p>
+                    <div className="flex flex-col items-center justify-center py-3 text-center">
+                        <Check className="mb-1 h-6 w-6 text-muted-fg/50" aria-hidden="true" />
+                        <p className="text-[11px] font-medium italic text-muted-fg">{t('medications.calendar.no_doses')}</p>
                     </div>
                 ) : selectedEvents.length > 0 ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
                         {selectedEvents.map((event, idx) => (
-                            <div 
-                              key={idx} 
+                            <div
+                              key={idx}
                               onClick={() => handleEventClick(event)}
-                              className="flex items-center space-x-3 p-3 bg-white dark:bg-dark-surface rounded-2xl border border-gray-100 dark:border-dark-border shadow-xs hover:border-blue-300 dark:hover:border-blue-900 transition-all cursor-pointer group active:scale-[0.98]"
+                              className="flex items-center gap-2.5 rounded-xl border border-gray-100 bg-white p-2.5 shadow-xs transition-all cursor-pointer hover:border-blue-300 dark:border-dark-border dark:bg-dark-surface dark:hover:border-blue-900 group active:scale-[0.98]"
                             >
-                                <div className={`p-2 rounded-xl border ${getEventColor(event.type)} shrink-0`}>
+                                <div className={`p-1.5 rounded-lg border ${getEventColor(event.type)} shrink-0`}>
                                     {getEventIcon(event.type)}
                                 </div>
                                 <div className="flex-1 min-w-0">
-                                    <div className="flex items-center space-x-2 mb-0.5">
-                                      <p className="text-xs font-black text-gray-900 dark:text-dark-text truncate group-hover:text-blue-600 transition-colors">{event.title}</p>
-                                    </div>
-                                    <p className="text-[10px] text-gray-400 font-bold truncate">{event.subtitle || t('medications.calendar.standard_dose')}</p>
+                                    <p className="text-xs font-bold text-gray-900 dark:text-dark-text truncate group-hover:text-blue-600 transition-colors">{event.title}</p>
+                                    <p className="text-[10px] text-muted-fg font-medium truncate">{event.subtitle || t('medications.calendar.standard_dose')}</p>
                                 </div>
                                 <div className="text-right flex flex-col items-end shrink-0">
                                     {event.time && event.time !== 'Unspecified' && (
                                         <div className="px-2 py-0.5 bg-blue-50 dark:bg-blue-900/20 rounded-md border border-blue-100 dark:border-blue-800/30 mb-1">
-                                            <p className="text-[10px] font-black text-blue-600 dark:text-blue-400">{event.time}</p>
+                                            <p className="text-[10px] font-black text-blue-700 dark:text-blue-300">{event.time}</p>
                                         </div>
                                     )}
-                                    <ExternalLink className="w-3 h-3 text-gray-300 group-hover:text-blue-500 transition-all" />
+                                    <ExternalLink className="w-3 h-3 text-muted-fg group-hover:text-blue-500 transition-all" aria-hidden="true" />
                                 </div>
                             </div>
                         ))}
@@ -474,6 +500,8 @@ export const UniversalCalendar: React.FC<Props> = ({
 
   const renderClassic = () => {
     const days = eachDayOfInterval({ start: startDate, end: endDate });
+    const weeks = Math.max(1, Math.ceil(days.length / 7));
+    const fit = fitToContainer || cardMode;
     const dateNames = [
         t('medications.calendar.days.sun'),
         t('medications.calendar.days.mon'),
@@ -486,41 +514,47 @@ export const UniversalCalendar: React.FC<Props> = ({
 
     return (
       <div className="flex flex-col h-full min-h-0 animate-in fade-in duration-500 overflow-hidden">
-        <div className="grid grid-cols-7 border-b border-gray-50 dark:border-dark-border bg-gray-50/30 dark:bg-dark-bg/10 shrink-0">
+        <div className="grid grid-cols-7 border-b border-gray-100 dark:border-dark-border bg-gray-50/40 dark:bg-dark-bg/20 shrink-0">
           {dateNames.map((d, i) => (
-            <div key={i} className="py-2 text-[10px] font-black text-gray-400 uppercase tracking-widest text-center">
+            <div key={i} className={`${cardMode ? 'py-1.5 text-[9px]' : 'py-2 text-[10px]'} text-center font-black text-muted-fg uppercase tracking-wider`}>
               {d}
             </div>
           ))}
         </div>
-        <div className={`grid grid-cols-7 content-start shrink-0 border-b border-gray-50 dark:border-dark-border ${
-          fitToContainer ? "flex-1 min-h-0" : "overflow-y-auto custom-scrollbar max-h-[70%]"
-        }`}>
+        <div
+          className={`grid grid-cols-7 border-b border-gray-100 dark:border-dark-border ${
+          fit ? "min-h-0 flex-1" : "overflow-y-auto custom-scrollbar max-h-[68%] shrink-0"
+        }`}
+          style={fit ? { gridTemplateRows: `repeat(${weeks}, minmax(0, 1fr))` } : undefined}
+        >
           {days.map(day => {
             const isCurrentMonth = isSameMonth(day, monthStart);
             const dayEvents = displayEvents.filter(e => isSameDay(e.date, day));
             const isToday = isSameDay(day, new Date());
             const isSelected = isSameDay(day, selectedDate);
+            const dotsOnly = cardMode || fit;
+            const maxVisibleEvents = fit ? 2 : 3;
 
             return (
               <div
                 key={day.toISOString()}
+                data-testid="calendar-cell"
                 className={`${
-                    fitToContainer ? "flex-1 h-full" : "min-h-[140px] max-h-[180px]"
-                } overflow-hidden p-2 border-r border-b border-gray-50 dark:border-dark-border transition-all cursor-pointer hover:bg-blue-50/30 dark:hover:bg-blue-900/5 ${
-                  !isCurrentMonth ? "bg-gray-50/10 dark:bg-dark-bg/5 opacity-30" : ""
-                } ${isSelected ? "ring-2 ring-inset ring-blue-500/20 bg-blue-50/10" : ""}`}
+                    fit ? "flex h-full min-h-0 flex-col" : (cardMode ? "min-h-[84px]" : "min-h-[110px] sm:min-h-[140px] max-h-[180px]")
+                } overflow-hidden ${cardMode ? 'p-0.5 sm:p-1.5' : 'p-1 sm:p-2'} border-r border-b border-gray-100 dark:border-dark-border transition-all cursor-pointer hover:bg-blue-50/30 dark:hover:bg-blue-900/5 ${
+                  !isCurrentMonth ? "bg-gray-50/20 dark:bg-dark-bg/10 opacity-40" : ""
+                } ${isSelected ? "ring-2 ring-inset ring-blue-500/30 bg-blue-50/10" : ""}`}
                 onClick={() => setSelectedDate(day)}
               >
                 <div className="flex justify-between items-start gap-1">
-                    <span className={`text-xs font-black ${
+                    <span className={`flex ${cardMode ? 'h-4 min-w-4 text-[9px] sm:h-5 sm:min-w-5 sm:text-[10px]' : 'h-5 min-w-5 text-[10px] sm:h-6 sm:min-w-6 sm:text-xs'} items-center justify-center rounded-md font-black ${
                         isToday
-                        ? "bg-blue-600 text-white w-6 h-6 rounded-lg flex items-center justify-center -mt-1 -ml-1 shadow-md"
-                        : "text-gray-500"
+                        ? "bg-blue-600 text-white shadow-sm"
+                        : "text-gray-600 dark:text-dark-muted"
                     }`}>
                         {format(day, "d")}
                     </span>
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-0.5 shrink-0">
                       {(() => {
                         const dayActive = activeByDay.get(day.toISOString()) ?? [];
                         if (dayActive.length === 0) return null;
@@ -533,44 +567,55 @@ export const UniversalCalendar: React.FC<Props> = ({
                             }}
                             title={`${dayActive.length} ${t('patients.currently_active').toLowerCase()} — ${t('patients.click_to_view', 'click to view')}`}
                             aria-label={`${dayActive.length} ${t('patients.currently_active')}`}
-                            className="flex items-center gap-0.5 text-[10px] font-black text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-900/20 px-1.5 py-0.5 rounded-lg border border-purple-100 dark:border-purple-800/30 hover:bg-purple-100 dark:hover:bg-purple-900/40 transition-colors"
+                            className="flex items-center gap-0.5 rounded-md border border-purple-100 bg-purple-50 px-1 py-0.5 text-[9px] font-black text-purple-700 transition-colors hover:bg-purple-100 dark:border-purple-800/30 dark:bg-purple-900/20 dark:text-purple-300 dark:hover:bg-purple-900/40"
                           >
                             <InfinityIcon className="w-2.5 h-2.5" />
                             {dayActive.length}
                           </button>
                         );
                       })()}
-                      {dayEvents.length > 0 && (
-                          <span className="text-[10px] font-black text-blue-500 bg-blue-50 dark:bg-blue-900/20 px-1.5 py-0.5 rounded-lg border border-blue-100 dark:border-blue-800/30">
-                              {dayEvents.length}
-                          </span>
-                      )}
                     </div>
                 </div>
-                <div className="mt-2 space-y-1">
-                  {dayEvents.slice(0, 3).map((event, idx) => (
-                    <div 
-                      key={idx} 
-                      onClick={(e) => { e.stopPropagation(); handleEventClick(event); }}
-                      className={`text-[9px] px-1.5 py-1 rounded-lg border truncate flex items-center font-bold hover:scale-[1.02] transition-transform ${getEventColor(event.type)}`}
-                    >
-                      <span className="truncate">
-                        {event.time && event.time !== 'Unspecified' && <span className="mr-1">{event.time}</span>}
-                        {event.title}
-                      </span>
-                    </div>
-                  ))}
-                  {dayEvents.length > 3 && (
-                    <div className="text-[8px] font-black text-gray-400 text-center uppercase tracking-tighter">
-                      + {dayEvents.length - 3} {t('medications.calendar.more')}
-                    </div>
+                <div className="mt-0.5 min-h-0 flex-1 space-y-0.5 overflow-hidden sm:mt-1">
+                  {dayEvents.length > 0 && (
+                    <>
+                      <div className={`flex flex-wrap gap-0.5 ${dotsOnly ? '' : 'sm:hidden'}`}>
+                        {dayEvents.slice(0, dotsOnly ? (cardMode ? 6 : 8) : 4).map((event, idx) => (
+                          <span key={idx} className={`h-1.5 w-1.5 rounded-full ${getEventDotColor(event.type)}`} />
+                        ))}
+                        {dayEvents.length > (dotsOnly ? (cardMode ? 6 : 8) : 4) && (
+                          <span className="text-[7px] font-bold text-muted-fg">+{dayEvents.length - (dotsOnly ? (cardMode ? 6 : 8) : 4)}</span>
+                        )}
+                      </div>
+                      {!dotsOnly && (
+                        <div className="hidden space-y-0.5 sm:block">
+                          {dayEvents.slice(0, maxVisibleEvents).map((event, idx) => (
+                            <div
+                              key={idx}
+                              onClick={(e) => { e.stopPropagation(); handleEventClick(event); }}
+                              className={`truncate rounded-md border px-1.5 py-0.5 text-[9px] font-semibold transition-all hover:brightness-95 ${getEventColor(event.type)}`}
+                            >
+                              <span className="truncate">
+                                {event.time && event.time !== 'Unspecified' && <span className="mr-1">{event.time}</span>}
+                                {event.title}
+                              </span>
+                            </div>
+                          ))}
+                          {dayEvents.length > maxVisibleEvents && (
+                            <div className="text-center text-[8px] font-bold text-muted-fg uppercase tracking-tight">
+                              + {dayEvents.length - maxVisibleEvents} {t('medications.calendar.more')}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               </div>
             );
           })}
         </div>
-        <div className={`${fitToContainer ? "h-36 sm:h-44" : "shrink-0 flex-1"} min-h-0 overflow-y-auto`}>
+        <div className={`${fit ? (cardMode ? "h-28 shrink-0 sm:h-32" : "h-36 shrink-0 sm:h-44") : "shrink-0 flex-1"} min-h-0 overflow-y-auto`}>
             {renderDayDetails()}
         </div>
       </div>
@@ -579,8 +624,7 @@ export const UniversalCalendar: React.FC<Props> = ({
 
   /**
    * Compact prev/next/Today nav for the timeline view. Shifts `currentDate`
-   * by one week per click; "Today" resets to today. The displayed range is
-   * always `currentDate → currentDate + TIMELINE_WINDOW_DAYS`.
+   * by the visible timeline span; "Today" resets to today.
    */
   const renderTimelineRangeNav = () => {
     const rangeStart = startDate;
@@ -589,25 +633,25 @@ export const UniversalCalendar: React.FC<Props> = ({
     const label = `${formatDate(rangeStart, DATE_SHORT)} – ${formatDate(rangeEnd, DATE_MEDIUM)}`;
 
     return (
-      <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-2 border-b border-gray-100 dark:border-dark-border bg-white/50 dark:bg-dark-surface/50">
-        <div className="flex items-center gap-1">
+      <div className={`${cardMode ? 'px-3 py-1.5' : 'px-4 py-2'} shrink-0 flex items-center justify-between gap-2 border-b border-gray-100 dark:border-dark-border bg-white/60 dark:bg-dark-surface/60`}>
+        <div className="flex min-w-0 items-center gap-0.5">
           <button
             type="button"
-            onClick={() => setCurrentDate(subWeeks(currentDate, 1))}
-            className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 dark:hover:text-dark-text hover:bg-gray-100 dark:hover:bg-dark-bg transition-colors"
+            onClick={() => setCurrentDate(subDays(currentDate, visibleTimelineDays))}
+            className="p-1.5 rounded-lg text-muted-fg hover:text-gray-900 dark:hover:text-dark-text hover:bg-gray-100 dark:hover:bg-dark-bg transition-colors"
             aria-label={t('patients.previous', 'Previous')}
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
           <button
             type="button"
-            onClick={() => setCurrentDate(addWeeks(currentDate, 1))}
-            className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 dark:hover:text-dark-text hover:bg-gray-100 dark:hover:bg-dark-bg transition-colors"
+            onClick={() => setCurrentDate(addDays(currentDate, visibleTimelineDays))}
+            className="p-1.5 rounded-lg text-muted-fg hover:text-gray-900 dark:hover:text-dark-text hover:bg-gray-100 dark:hover:bg-dark-bg transition-colors"
             aria-label={t('patients.next', 'Next')}
           >
             <ChevronRight className="w-4 h-4" />
           </button>
-          <span className="text-xs font-black text-gray-700 dark:text-dark-text uppercase tracking-wider ml-1">
+          <span className={`${cardMode ? 'text-[10px] sm:text-[11px]' : 'text-xs'} ml-1 truncate font-black uppercase tracking-wider text-gray-700 dark:text-dark-text`}>
             {label}
           </span>
         </div>
@@ -615,7 +659,7 @@ export const UniversalCalendar: React.FC<Props> = ({
           type="button"
           onClick={() => setCurrentDate(new Date())}
           disabled={isOnToday}
-          className="text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-lg border transition-colors disabled:opacity-40 disabled:cursor-not-allowed border-gray-200 dark:border-dark-border text-gray-600 dark:text-dark-muted hover:border-blue-300 dark:hover:border-blue-700 hover:text-blue-600 dark:hover:text-blue-400"
+          className="shrink-0 rounded-lg border border-gray-200 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-gray-600 transition-colors hover:border-blue-300 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-40 dark:border-dark-border dark:text-dark-muted dark:hover:border-blue-700 dark:hover:text-blue-400"
         >
           {t('patients.today')}
         </button>
@@ -625,213 +669,327 @@ export const UniversalCalendar: React.FC<Props> = ({
 
   const renderTimeline = () => {
     const days = eachDayOfInterval({ start: startDate, end: endDate });
+    const hasAnyEvents = days.some((day) => {
+      if ((activeByDay.get(day.toISOString())?.length ?? 0) > 0) return true;
+      return displayEvents.some((event) => isSameDay(event.date, day));
+    });
 
     return (
       <div className="flex flex-col h-full min-h-0 animate-in slide-in-from-right-4 duration-500 overflow-hidden">
         {renderTimelineRangeNav()}
-        <div
-          ref={timelineRef}
-          onMouseDown={handleTimelineMouseDown}
-          onMouseMove={handleTimelineMouseMove}
-          onMouseUp={handleTimelineMouseUp}
-          onMouseLeave={handleTimelineMouseUp}
-          className={`flex-1 overflow-x-auto pb-6 custom-scrollbar flex space-x-6 px-4 py-6 min-h-0 nodrag ${isDraggingTimeline ? 'cursor-grabbing select-none' : 'cursor-grab'}`}
-        >
-          {days.map(day => {
-            const dayEvents = displayEvents.filter(e => isSameDay(e.date, day));
-            const dayActive = activeByDay.get(day.toISOString()) ?? [];
-            const isToday = isSameDay(day, new Date());
-            const isoKey = day.toISOString();
-            const isExpanded = expandedTimelineDay === isoKey;
-            return (
-              <div key={isoKey} className="w-56 sm:w-64 shrink-0 flex flex-col h-full min-h-0">
-                <div className={`p-4 rounded-2xl mb-4 transition-all shrink-0 flex items-center justify-between gap-2 ${isToday ? 'bg-blue-600 text-white shadow-xl shadow-blue-100' : 'bg-gray-50 dark:bg-dark-bg text-gray-400 dark:text-dark-muted border border-gray-100 dark:border-dark-border'}`}>
-                  <div>
-                    <p className="text-[10px] font-black uppercase tracking-widest opacity-70">{formatDate(day, WEEKDAY_LONG)}</p>
-                    <p className="text-xl font-black">{formatDate(day, DATE_SHORT)}</p>
-                  </div>
-                  {dayActive.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setExpandedTimelineDay(isExpanded ? null : isoKey);
-                      }}
-                      title={`${dayActive.length} ${t('patients.currently_active').toLowerCase()} — ${t('patients.click_to_view', 'click to view')}`}
-                      aria-label={`${dayActive.length} ${t('patients.currently_active')}`}
-                      className={`flex items-center gap-0.5 text-[10px] font-black px-1.5 py-0.5 rounded-lg border transition-colors ${
+        {!hasAnyEvents ? (
+          <div
+            data-testid="timeline-empty"
+            className="flex flex-1 min-h-0 flex-col items-center justify-center gap-2 px-6 py-8 text-center"
+          >
+            <CalendarIcon className="h-9 w-9 text-muted-fg/50" aria-hidden="true" />
+            <p className="text-sm font-bold text-gray-900 dark:text-dark-text">
+              {t('calendar.no_events_in_range')}
+            </p>
+            <p className="max-w-xs text-xs text-muted-fg">
+              {t('calendar.no_events_in_range_hint')}
+            </p>
+          </div>
+        ) : (
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label={t('calendar.timeline_events')}
+            className="flex-1 min-h-0 overflow-y-auto px-3 py-3 sm:px-4 sm:py-4 custom-scrollbar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+          >
+            <div
+              className={`grid min-h-full grid-cols-1 items-stretch gap-3 ${
+                cardMode
+                  ? 'sm:grid-cols-[repeat(auto-fit,minmax(190px,1fr))]'
+                  : 'sm:grid-cols-[repeat(auto-fit,minmax(125px,1fr))]'
+              }`}
+            >
+              {days.map(day => {
+                const dayEvents = displayEvents.filter(e => isSameDay(e.date, day));
+                const dayActive = activeByDay.get(day.toISOString()) ?? [];
+                const isToday = isSameDay(day, new Date());
+                const isoKey = day.toISOString();
+                const isExpanded = expandedTimelineDay === isoKey;
+                return (
+                  <div key={isoKey} data-testid="timeline-day" className={`flex min-w-0 flex-col rounded-xl border border-gray-100/70 bg-gray-50/40 dark:border-dark-border/60 dark:bg-dark-bg/20 ${cardMode ? 'gap-2 p-2' : 'gap-1.5 p-1.5'}`}>
+                    <div
+                      className={`flex shrink-0 items-center justify-between gap-2 rounded-lg px-3 ${cardMode ? 'py-2.5' : 'py-1.5'} transition-all ${
                         isToday
-                          ? 'bg-white/20 text-white border-white/30 hover:bg-white/30'
-                          : 'text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-900/20 border-purple-100 dark:border-purple-800/30 hover:bg-purple-100 dark:hover:bg-purple-900/40'
+                          ? 'bg-blue-600 text-white shadow-md shadow-blue-100 dark:shadow-none'
+                          : 'bg-white dark:bg-dark-surface text-gray-500 dark:text-dark-muted border border-gray-100 dark:border-dark-border'
                       }`}
                     >
-                      <InfinityIcon className="w-2.5 h-2.5" />
-                      {dayActive.length}
-                      <ChevronDown className={`w-2.5 h-2.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
-                    </button>
-                  )}
-                </div>
+                      <div className="min-w-0">
+                        <p className={`text-[9px] font-black uppercase tracking-widest ${isToday ? 'text-blue-50' : 'text-muted-fg'}`}>
+                          {formatDate(day, WEEKDAY_LONG)}
+                        </p>
+                        <p className={`text-base font-black leading-tight ${isToday ? 'text-white' : 'text-gray-900 dark:text-dark-text'}`}>
+                          {formatDate(day, DATE_SHORT)}
+                        </p>
+                      </div>
+                      {dayActive.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setExpandedTimelineDay(isExpanded ? null : isoKey);
+                          }}
+                          title={`${dayActive.length} ${t('patients.currently_active').toLowerCase()} — ${t('patients.click_to_view', 'click to view')}`}
+                          aria-label={`${dayActive.length} ${t('patients.currently_active')}`}
+                          aria-expanded={isExpanded}
+                          className={`flex shrink-0 items-center gap-0.5 rounded-lg border px-1.5 py-0.5 text-[10px] font-black transition-colors ${
+                            isToday
+                              ? 'bg-white/20 text-white border-white/30 hover:bg-white/30'
+                              : 'text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-900/20 border-purple-100 dark:border-purple-800/30 hover:bg-purple-100 dark:hover:bg-purple-900/40'
+                          }`}
+                        >
+                          <InfinityIcon className="w-2.5 h-2.5" />
+                          {dayActive.length}
+                          <ChevronDown className={`w-2.5 h-2.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                        </button>
+                      )}
+                    </div>
 
-                <div className="space-y-3 overflow-y-auto flex-1 pr-1 custom-scrollbar min-h-0">
-                  {/* Inline expandable Active section — mirrors the classic-view
-                      day-detail "Active on this day" panel. */}
-                  {isExpanded && dayActive.length > 0 && (
-                    <div className="rounded-2xl border border-purple-100 dark:border-purple-900/30 bg-purple-50/40 dark:bg-purple-900/10 p-2 space-y-1">
-                      <div className="flex items-center gap-1.5 px-1 pb-1">
-                        <InfinityIcon className="w-3 h-3 text-purple-500" />
-                        <span className="text-[9px] font-black text-purple-700 dark:text-purple-300 uppercase tracking-widest">
-                          {t('patients.active_on_day')}
-                        </span>
-                      </div>
-                      {dayActive.map(cond => {
-                        const color = hashStripColor(cond.category || cond.title || '');
-                        const condIsState = cond.kind === 'state';
-                        const rangeLabel = condIsState
-                          ? `→ ${t('patients.ongoing_indicator')}`
-                          : cond.endDate ? `→ ${formatDate(cond.endDate, DATE_SHORT)}` : '';
-                        return (
-                          <button
-                            key={cond.id}
-                            type="button"
-                            onClick={() => handleEventClick(cond)}
-                            className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white dark:hover:bg-dark-surface transition-colors text-left group/active"
-                          >
-                            <span className={`shrink-0 w-2 h-2 rounded-full ${color}`} />
-                            <div className="flex-1 min-w-0">
-                              <p className="text-[11px] font-bold text-gray-900 dark:text-dark-text truncate group-hover/active:text-purple-600 transition-colors">
-                                {cond.title}
-                              </p>
-                              <p className="text-[9px] text-gray-500 dark:text-dark-muted truncate">
-                                {formatDate(cond.date, DATE_SHORT)} {rangeLabel}
-                              </p>
+                    <div className={`flex flex-1 flex-col ${cardMode ? 'gap-2' : 'gap-1.5'}`}>
+                      {isExpanded && dayActive.length > 0 && (
+                        <div className="rounded-xl border border-purple-100 dark:border-purple-900/30 bg-purple-50/40 dark:bg-purple-900/10 p-2 space-y-1">
+                          <div className="flex items-center gap-1.5 px-1 pb-0.5">
+                            <InfinityIcon className="w-3 h-3 text-purple-600" aria-hidden="true" />
+                            <span className="text-[9px] font-black text-purple-700 dark:text-purple-300 uppercase tracking-widest">
+                              {t('patients.active_on_day')}
+                            </span>
+                          </div>
+                          {dayActive.map(cond => {
+                            const color = hashStripColor(cond.category || cond.title || '');
+                            const condIsState = cond.kind === 'state';
+                            const rangeLabel = condIsState
+                              ? `→ ${t('patients.ongoing_indicator')}`
+                              : cond.endDate ? `→ ${formatDate(cond.endDate, DATE_SHORT)}` : '';
+                            return (
+                              <button
+                                key={cond.id}
+                                type="button"
+                                onClick={() => handleEventClick(cond)}
+                                className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white dark:hover:bg-dark-surface transition-colors text-left group/active"
+                              >
+                                <span className={`shrink-0 w-2 h-2 rounded-full ${color}`} />
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-[11px] font-bold text-gray-900 dark:text-dark-text truncate group-hover/active:text-purple-600 transition-colors">
+                                    {cond.title}
+                                  </p>
+                                  <p className="text-[9px] text-muted-fg truncate">
+                                    {formatDate(cond.date, DATE_SHORT)} {rangeLabel}
+                                  </p>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                      {dayEvents.length > 0 ? dayEvents.map(event => (
+                        <button
+                          key={event.id}
+                          type="button"
+                          onClick={() => handleEventClick(event)}
+                          className={`w-full text-left rounded-xl border bg-white dark:bg-dark-surface hover:shadow-md transition-all group/event active:scale-[0.99] ${
+                            cardMode ? (compact ? 'p-2.5' : 'p-3 sm:p-3.5') : 'p-2'
+                          } ${getEventBorderColor(event.type)}`}
+                        >
+                          <div className={`flex items-start ${cardMode ? 'gap-2.5' : 'gap-1.5'}`}>
+                            <div className={`shrink-0 rounded-lg border ${cardMode ? 'p-1.5' : 'p-1'} ${getEventColor(event.type)}`}>
+                              {getEventIcon(event.type)}
                             </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                  {dayEvents.length > 0 ? dayEvents.map(event => (
-                    <button 
-                      key={event.id}
-                      onClick={() => {
-                        if (dragInfo.current.hasMoved) return;
-                        handleEventClick(event);
-                      }}
-                      className={`w-full text-left p-4 rounded-2xl border bg-white dark:bg-dark-surface hover:shadow-lg transition-all group/event active:scale-[0.98] ${
-                        event.type === 'medication' ? 'border-blue-100 hover:border-blue-400' : 
-                        event.type === 'allergy' ? 'border-red-100 hover:border-red-400' : 
-                        'border-indigo-100 hover:border-indigo-400'
-                      }`}
-                    >
-                      <div className="flex justify-between items-start mb-2">
-                        <div className={`p-2 rounded-xl ${
-                          event.type === 'medication' ? 'bg-blue-50 text-blue-500' : 
-                          event.type === 'allergy' ? 'bg-red-50 text-red-500' : 
-                          'bg-indigo-50 text-indigo-500'
-                        }`}>
-                          {getEventIcon(event.type)}
+                            <div className="min-w-0 flex-1">
+                              <p className={`${cardMode ? 'text-[13px] sm:text-sm' : 'text-[11px]'} font-bold leading-snug text-gray-900 dark:text-dark-text group-hover/event:text-blue-600 transition-colors line-clamp-2`}>
+                                {event.title}
+                              </p>
+                              <div className={`mt-0.5 flex items-start justify-between gap-1 leading-snug text-muted-fg ${cardMode ? 'text-[10px]' : 'text-[9px]'}`}>
+                                <span className={`min-w-0 ${cardMode ? 'truncate' : 'line-clamp-2'}`}>{event.subtitle}</span>
+                                <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap font-bold">
+                                  <Clock className={`${cardMode ? 'h-3 w-3' : 'h-2.5 w-2.5'}`} aria-hidden="true" />
+                                  {(event.time && event.time !== 'Unspecified') ? event.time : t('common.all_day')}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        </button>
+                      )) : (
+                        <div className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-gray-200 dark:border-dark-border bg-gray-50/40 dark:bg-dark-bg/20 px-2 py-3 text-[10px] font-medium text-muted-fg">
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                          {t('common.no_events')}
                         </div>
-                        <div className="flex items-center space-x-1 font-bold text-gray-400 text-[10px]">
-                          <Clock className="w-3 h-3" />
-                          <span>{(event.time && event.time !== 'Unspecified') ? event.time : t('common.all_day')}</span>
-                        </div>
-                      </div>
-                      <p className="font-black text-gray-900 dark:text-dark-text group-hover/event:text-blue-600 transition-colors truncate text-sm mb-1">{event.title}</p>
-                      {event.subtitle && <p className="text-[11px] text-gray-500 dark:text-dark-muted leading-relaxed line-clamp-2">{event.subtitle}</p>}
-                    </button>
-                  )) : (
-                    <div className="flex flex-col items-center justify-center bg-gray-50/50 dark:bg-dark-bg/30 rounded-3xl border border-dashed border-gray-200 dark:border-dark-border py-12">
-                      <Check className="w-8 h-8 text-gray-200 dark:text-dark-muted mb-2" />
-                      <p className="text-[8px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-tighter">{t('common.no_events')}</p>
+                      )}
                     </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
     );
   };
 
+  const renderAgendaDayHeader = (date: Date) => (
+    <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-white/90 py-1.5 backdrop-blur-xs dark:bg-dark-surface/90">
+      <span className="text-[10px] font-black uppercase tracking-widest text-blue-700 dark:text-blue-300">
+        {formatDate(date, DATE_FULL)}
+      </span>
+      {isSameDay(date, new Date()) && (
+        <span className="shrink-0 rounded-full bg-blue-600 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-white">
+          {t('common.today')}
+        </span>
+      )}
+    </div>
+  );
+
+  const renderAgendaEvent = (event: CalendarEvent) => (
+    <button
+      key={event.id}
+      type="button"
+      onClick={() => handleEventClick(event)}
+      className="w-full flex items-center gap-3 p-2.5 sm:p-3 bg-gray-50/60 dark:bg-dark-bg/40 hover:bg-white dark:hover:bg-dark-surface border border-transparent hover:border-blue-200 dark:hover:border-blue-900 rounded-xl transition-all group/item"
+    >
+      <div className={`shrink-0 rounded-lg border p-2 ${getEventColor(event.type)}`}>
+        {getEventIcon(event.type)}
+      </div>
+      <div className="min-w-0 flex-1 text-left">
+        <div className="flex items-start justify-between gap-2">
+          <p className="text-sm font-bold leading-snug text-gray-900 dark:text-dark-text group-hover/item:text-blue-600 transition-colors line-clamp-2">
+            {event.title}
+          </p>
+          <span className="shrink-0 inline-flex items-center gap-1 text-[10px] font-bold text-muted-fg">
+            <Clock className="w-3 h-3" aria-hidden="true" />
+            {(event.time && event.time !== 'Unspecified') ? event.time : t('common.all_day')}
+          </span>
+        </div>
+        <p className="mt-0.5 text-[11px] font-medium text-muted-fg line-clamp-1">
+          {eventTypeLabel(event.type)}
+          {event.subtitle ? ` · ${event.subtitle}` : ''}
+        </p>
+      </div>
+      <ChevronRight className="w-4 h-4 shrink-0 text-muted-fg/60 transition-all group-hover/item:translate-x-0.5 group-hover/item:text-blue-500" aria-hidden="true" />
+    </button>
+  );
+
+  const compareCalendarEvents = (a: CalendarEvent, b: CalendarEvent) =>
+    a.date.getTime() - b.date.getTime() || (a.time || '').localeCompare(b.time || '');
+
   const renderList = () => {
-    const sortedEvents = [...displayEvents].sort((a, b) => a.date.getTime() - b.date.getTime());
-    const upcoming = sortedEvents.filter(e => e.date >= startOfDay(new Date()));
+    const listStart = startOfDay(currentDate);
+    const listEnd = addDays(listStart, 30);
+    const upcoming = [...displayEvents]
+      .filter(e => e.date >= listStart && e.date <= listEnd)
+      .sort(compareCalendarEvents);
 
     return (
-      <div className="flex flex-col h-full p-6 animate-in fade-in duration-500">
-        <div className="flex-1 overflow-y-auto pr-2 custom-scrollbar space-y-4">
-          {upcoming.length > 0 ? upcoming.map((event, idx) => {
-            const isNewDay = idx === 0 || !isSameDay(event.date, upcoming[idx-1].date);
-            return (
-              <div key={event.id} className="space-y-2">
-                {isNewDay && (
-                  <div className="sticky top-0 z-10 py-2 bg-white/80 dark:bg-dark-surface/80 backdrop-blur-xs">
-                    <span className="text-[10px] font-black text-blue-600 uppercase tracking-widest">{formatDate(event.date, DATE_FULL)}</span>
-                  </div>
-                )}
-                <button 
-                  onClick={() => handleEventClick(event)}
-                  className="w-full flex items-center p-4 bg-gray-50/50 dark:bg-dark-bg/50 hover:bg-white dark:hover:bg-dark-surface border border-transparent hover:border-blue-100 dark:hover:border-blue-900 rounded-2xl transition-all group/item"
-                >
-                  <div className={`p-3 rounded-xl mr-4 ${getEventColor(event.type)}`}>
-                    {getEventIcon(event.type)}
-                  </div>
-                  <div className="flex-1 text-left min-w-0">
-                    <h4 className="font-black text-gray-900 dark:text-dark-text group-hover/item:text-blue-600 transition-colors truncate">{event.title}</h4>
-                    <p className="text-xs text-gray-400 font-bold uppercase tracking-tight">{(event.time && event.time !== 'Unspecified') ? event.time : t('common.all_day')} • {eventTypeLabel(event.type)}</p>
-                  </div>
-                  <ChevronRight className="w-5 h-5 text-gray-300 group-hover/item:text-blue-500 transition-all group-hover/item:translate-x-1" />
-                </button>
-              </div>
-            );
-          }) : (
-            <div className="flex flex-col items-center justify-center py-20 opacity-30">
-              <CalendarIcon className="w-16 h-16 mb-4" />
-              <p className="text-lg font-black uppercase tracking-widest">{t('common.no_upcoming_events')}</p>
-            </div>
-          )}
-        </div>
+      <div className="flex flex-col h-full min-h-0 p-3 sm:p-4 animate-in fade-in duration-500">
+        {upcoming.length > 0 ? (
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label={t('calendar.views.list')}
+            className="flex-1 min-h-0 overflow-y-auto pr-1 custom-scrollbar space-y-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+          >
+            {upcoming.map((event, idx) => {
+              const isNewDay = idx === 0 || !isSameDay(event.date, upcoming[idx - 1].date);
+              return (
+                <div key={event.id} className="space-y-2">
+                  {isNewDay && renderAgendaDayHeader(event.date)}
+                  {renderAgendaEvent(event)}
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 py-12 text-center">
+            <CalendarIcon className="h-10 w-10 text-muted-fg/50" aria-hidden="true" />
+            <p className="text-sm font-bold text-gray-900 dark:text-dark-text">
+              {t('common.no_upcoming_events')}
+            </p>
+            <p className="max-w-xs text-xs text-muted-fg">
+              {t('calendar.no_events_in_range_hint')}
+            </p>
+          </div>
+        )}
       </div>
     );
   };
 
   const renderHistory = () => {
-    const sortedEvents = [...displayEvents].sort((a, b) => b.date.getTime() - a.date.getTime());
-    const past = sortedEvents.filter(e => e.date < startOfDay(new Date()));
+    const rangeStart = startOfMonth(currentDate);
+    const rangeEnd = endOfMonth(currentDate);
+    const monthEvents = [...displayEvents]
+      .filter((event) => {
+        if (event.kind === 'state' || event.kind === 'range') {
+          const end = event.endDate ?? rangeEnd;
+          return event.date <= rangeEnd && end >= rangeStart;
+        }
+        return isSameMonth(event.date, currentDate);
+      })
+      .sort(compareCalendarEvents);
+    const ongoing = monthEvents.filter((event) => event.kind === 'state' || (event.kind === 'range' && event.date < rangeStart));
+    const dated = monthEvents.filter((event) => !ongoing.includes(event));
 
     return (
-      <div className="flex flex-col h-full relative p-8 animate-in fade-in duration-500">
-        <div className="absolute left-[39px] top-0 bottom-0 w-px bg-gray-100 dark:bg-dark-border" />
-        <div className="flex-1 overflow-y-auto pr-2 custom-scrollbar space-y-8 pb-10">
-          {past.length > 0 ? past.map((event) => (
-            <div key={event.id} className="relative pl-14 group/history">
-              <div className={`absolute left-0 top-1 w-[56px] h-[56px] rounded-2xl flex items-center justify-center z-10 border-4 border-white dark:border-dark-surface shadow-lg transition-all group-hover/history:scale-110 ${
-                event.type === 'medication' ? 'bg-blue-500 text-white' : 
-                event.type === 'allergy' ? 'bg-red-500 text-white' : 
-                'bg-indigo-500 text-white'
-              }`}>
-                {getEventIcon(event.type)}
-              </div>
-              <div className="bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-4xl p-6 hover:shadow-2xl hover:border-blue-200 transition-all cursor-pointer" onClick={() => handleEventClick(event)}>
-                <div className="flex justify-between items-start mb-4">
-                  <div>
-                    <span className="text-[10px] font-black text-blue-600 uppercase tracking-widest block mb-1">{formatDate(event.date, DATE_MEDIUM)} @ {(event.time && event.time !== 'Unspecified') ? event.time : t('common.all_day')}</span>
-                    <h4 className="text-xl font-black text-gray-900 dark:text-dark-text">{event.title}</h4>
-                  </div>
-                  <span className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-wider ${getEventColor(event.type)}`}>{eventTypeLabel(event.type)}</span>
-                </div>
-                {event.subtitle && <p className="text-sm text-gray-500 dark:text-dark-muted leading-relaxed line-clamp-2 italic">"{event.subtitle}"</p>}
-                <div className="mt-4 pt-4 border-t border-gray-50 dark:border-dark-border flex items-center text-[10px] font-black text-blue-600 uppercase tracking-widest hover:text-black transition-colors">
-                  <span>{t('common.details')}</span>
-                  <ChevronRight className="w-3 h-3 ml-1" />
-                </div>
-              </div>
+      <div className="flex flex-col h-full min-h-0 p-3 sm:p-4 animate-in fade-in duration-500">
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label={t('calendar.views.history')}
+          className="flex-1 min-h-0 overflow-y-auto pr-1 custom-scrollbar space-y-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+        >
+          {ongoing.length > 0 && (
+            <div className="rounded-xl border border-purple-100 dark:border-purple-900/30 bg-purple-50/40 dark:bg-purple-900/10 p-2.5 space-y-1.5">
+              <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-purple-700 dark:text-purple-300">
+                <InfinityIcon className="h-3 w-3" aria-hidden="true" />
+                {t('patients.currently_active')}
+              </p>
+              {ongoing.map((event) => {
+                const color = hashStripColor(event.category || event.title || '');
+                const isState = event.kind === 'state';
+                const rangeLabel = isState
+                  ? `→ ${t('patients.ongoing_indicator')}`
+                  : event.endDate ? `→ ${formatDate(event.endDate, DATE_SHORT)}` : '';
+                return (
+                  <button
+                    key={event.id}
+                    type="button"
+                    onClick={() => handleEventClick(event)}
+                    className="w-full flex items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-white dark:hover:bg-dark-surface group/active"
+                  >
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${color}`} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-bold text-gray-900 dark:text-dark-text group-hover/active:text-purple-600 transition-colors">
+                        {event.title}
+                      </p>
+                      <p className="truncate text-[10px] text-muted-fg">
+                        {formatDate(event.date, DATE_SHORT)} {rangeLabel}
+                      </p>
+                    </div>
+                    {isState && <InfinityIcon className="h-3 w-3 shrink-0 text-purple-500" aria-hidden="true" />}
+                  </button>
+                );
+              })}
             </div>
-          )) : (
-            <div className="flex flex-col items-center justify-center py-20 opacity-30">
-              <TrendingUp className="w-16 h-16 mb-4" />
-              <p className="text-lg font-black uppercase tracking-widest">{t('common.no_past_events')}</p>
+          )}
+          {dated.length > 0 ? dated.map((event, idx) => {
+            const isNewDay = idx === 0 || !isSameDay(event.date, dated[idx - 1].date);
+            return (
+              <div key={event.id} className="space-y-2">
+                {isNewDay && renderAgendaDayHeader(event.date)}
+                {renderAgendaEvent(event)}
+              </div>
+            );
+          }) : ongoing.length === 0 && (
+            <div className="flex h-full flex-col items-center justify-center gap-2 py-12 text-center">
+              <CalendarIcon className="h-10 w-10 text-muted-fg/50" aria-hidden="true" />
+              <p className="text-sm font-bold text-gray-900 dark:text-dark-text">
+                {t('common.no_past_events')}
+              </p>
+              <p className="max-w-xs text-xs text-muted-fg">
+                {t('calendar.no_events_in_range_hint')}
+              </p>
             </div>
           )}
         </div>
@@ -840,30 +998,35 @@ export const UniversalCalendar: React.FC<Props> = ({
   };
 
   return (
-    <div className={`flex flex-col w-full h-full ${transparent ? 'min-h-0' : `bg-white dark:bg-dark-surface rounded-[2.5rem] shadow-xs border border-gray-100 dark:border-dark-border overflow-hidden min-h-0 ${compact ? 'max-w-2xl' : 'w-full'}`}`}>
+    <div className={`flex flex-col w-full h-full ${transparent ? `min-h-0 ${mode === 'page' ? 'pb-3' : ''}` : `bg-white dark:bg-dark-surface rounded-[2.5rem] shadow-xs border border-gray-100 dark:border-dark-border overflow-hidden min-h-0 ${compact ? 'max-w-2xl' : 'w-full'}`}`}>
       {!hideHeader ? (
-        <div className={`px-6 py-4 border-b border-gray-50 dark:border-dark-border flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${transparent ? 'bg-transparent' : ''}`}>
-          <div className={`flex items-center space-x-4 ${titleTo ? 'group/title relative cursor-pointer hover:opacity-80 transition-opacity' : ''}`}
+        <div className={`${cardMode ? 'px-4 py-3' : 'px-4 py-4 sm:px-6'} border-b border-gray-100 dark:border-dark-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${transparent ? 'bg-transparent' : ''}`}>
+          <div className={`flex min-w-0 flex-1 items-center gap-3 ${titleTo ? 'group/title relative cursor-pointer hover:opacity-80 transition-opacity' : ''}`}
                onClick={titleTo ? (e) => { e.stopPropagation(); navigate(titleTo); } : undefined}
                title={titleTo ? title : undefined}>
-            <div className="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-2xl">
-              <CalendarIcon className="w-6 h-6 text-blue-600" />
+            <div className={`${cardMode ? 'p-2.5' : 'p-3'} bg-blue-50 dark:bg-blue-900/30 rounded-xl shrink-0`}>
+              <CalendarIcon className={`${cardMode ? 'w-5 h-5' : 'w-6 h-6'} text-blue-600`} />
             </div>
-            <div>
-              <h2 className="text-xl font-black text-brand-navy dark:text-dark-text tracking-tight uppercase leading-none flex items-center space-x-1.5">
-                <span>{title || (viewType === 'classic' ? formatDate(currentDate, DATE_MONTH_YEAR) : t('common.calendar'))}</span>
-                {titleTo && (
-                  <ExternalLink
-                    onClick={(e) => { e.stopPropagation(); e.preventDefault(); window.open(titleTo, '_blank', 'noopener,noreferrer'); }}
-                    className="w-4 h-4 text-gray-400 dark:text-dark-muted opacity-0 group-hover/title:opacity-100 hover:text-blue-500! transition-opacity shrink-0"
-                  />
-                )}
-              </h2>
+            <div className="min-w-0">
+              {(() => {
+                const TitleTag = titleAs;
+                return (
+                  <TitleTag className={`${cardMode ? 'text-base sm:text-lg' : 'text-xl'} font-black text-brand-navy dark:text-dark-text tracking-tight uppercase leading-none flex items-center space-x-1.5`}>
+                    <span>{title || (viewType === 'classic' ? formatDate(currentDate, DATE_MONTH_YEAR) : t('common.calendar'))}</span>
+                    {titleTo && (
+                      <ExternalLink
+                        onClick={(e) => { e.stopPropagation(); e.preventDefault(); window.open(titleTo, '_blank', 'noopener,noreferrer'); }}
+                        className="w-4 h-4 text-muted-fg opacity-0 group-hover/title:opacity-100 hover:text-blue-500! transition-opacity shrink-0"
+                      />
+                    )}
+                  </TitleTag>
+                );
+              })()}
               {subtitle ? (
-                <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mt-1">{subtitle}</p>
+                <p className={`${cardMode ? 'text-[9px]' : 'text-[10px]'} text-muted-fg font-bold uppercase tracking-widest mt-1 truncate`}>{subtitle}</p>
               ) : (
                 <div className="flex items-center space-x-2 mt-1">
-                    <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">
+                    <span className={`${cardMode ? 'text-[10px]' : 'text-xs'} font-bold text-muted-fg uppercase tracking-widest`}>
                         {displayEvents.length} {t('common.events')}
                     </span>
                     {loading && <div className="w-2.5 h-2.5 border-2 border-blue-500/30 border-t-blue-500 rounded-full animate-spin"></div>}
@@ -872,40 +1035,43 @@ export const UniversalCalendar: React.FC<Props> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className={`flex shrink-0 flex-wrap items-center gap-1.5 ${cardMode ? '' : 'sm:gap-2'}`}>
             {viewType === 'classic' && (
               <div className="flex items-center bg-gray-50 dark:bg-dark-bg p-1 rounded-xl border border-gray-100 dark:border-dark-border">
-                  <button onClick={() => setCurrentDate(subMonths(currentDate, 1))} className="p-1.5 hover:bg-white dark:hover:bg-dark-surface rounded-lg transition-all shadow-xs">
-                      <ChevronLeft className="w-3.5 h-3.5 text-gray-600" />
+                  <button onClick={() => setCurrentDate(subMonths(currentDate, 1))} aria-label={t('patients.previous', 'Previous')} className="p-1.5 hover:bg-white dark:hover:bg-dark-surface rounded-lg transition-all shadow-xs">
+                      <ChevronLeft className="w-3.5 h-3.5 text-muted-fg" />
                   </button>
-                  <button onClick={() => setCurrentDate(new Date())} className="px-3 text-[10px] font-black text-gray-700 dark:text-dark-text uppercase hover:text-blue-600 transition-colors">
+                  <button onClick={() => setCurrentDate(new Date())} className="px-2.5 text-[10px] font-black text-gray-700 dark:text-dark-text uppercase hover:text-blue-600 transition-colors">
                       {t('common.today')}
                   </button>
-                  <button onClick={() => setCurrentDate(addMonths(currentDate, 1))} className="p-1.5 hover:bg-white dark:hover:bg-dark-surface rounded-lg transition-all shadow-xs">
-                      <ChevronRight className="w-3.5 h-3.5 text-gray-600" />
+                  <button onClick={() => setCurrentDate(addMonths(currentDate, 1))} aria-label={t('patients.next', 'Next')} className="p-1.5 hover:bg-white dark:hover:bg-dark-surface rounded-lg transition-all shadow-xs">
+                      <ChevronRight className="w-3.5 h-3.5 text-muted-fg" />
                   </button>
               </div>
             )}
 
             <div className="relative group/search">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 group-focus-within/search:text-blue-500 transition-colors" />
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-fg transition-colors group-focus-within/search:text-blue-500" aria-hidden="true" />
               <input 
                 type="text" 
                 placeholder={t('common.search')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-9 pr-3 py-2 bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-dark-border focus:border-blue-500/30 focus:bg-white dark:focus:bg-dark-surface rounded-xl text-xs font-bold outline-hidden transition-all w-36 focus:w-48"
+                className={`${cardMode ? 'w-24 pl-8 pr-2 focus:w-32 py-1.5' : 'w-36 pl-9 pr-3 py-2 focus:w-48'} bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-dark-border focus:border-blue-500/40 focus:bg-white dark:focus:bg-dark-surface rounded-xl text-xs font-bold outline-hidden transition-all`}
               />
             </div>
 
             <div className="relative" ref={filterDropdownRef}>
               <button 
+                type="button"
+                aria-label={t('common.filters')}
+                aria-expanded={isFilterDropdownOpen}
                 onClick={() => setIsFilterDropdownOpen(!isFilterDropdownOpen)}
-                className={`flex items-center space-x-2 px-3 py-2 bg-gray-50 dark:bg-dark-bg text-gray-700 dark:text-dark-text rounded-xl text-[10px] font-black uppercase tracking-wider hover:bg-white dark:hover:bg-dark-surface transition-all border border-gray-200 dark:border-dark-border ${isFilterDropdownOpen ? 'bg-white dark:bg-dark-surface border-blue-500/30 shadow-lg' : ''}`}
+                className={`flex items-center gap-1.5 ${cardMode ? 'px-2.5 py-1.5 text-[9px] sm:text-[10px]' : 'px-3 py-2 text-[10px]'} bg-gray-50 dark:bg-dark-bg text-gray-700 dark:text-dark-text rounded-xl font-black uppercase tracking-wider hover:bg-white dark:hover:bg-dark-surface transition-all border border-gray-200 dark:border-dark-border ${isFilterDropdownOpen ? 'bg-white dark:bg-dark-surface border-blue-500/30 shadow-lg' : ''}`}
               >
-                <Filter className={`w-3.5 h-3.5 ${selectedCategories.length < 4 ? 'text-blue-600' : 'text-gray-400'}`} />
-                <span>{t('common.filters')}</span>
-                <ChevronDown className={`w-3 h-3 transition-transform duration-300 ${isFilterDropdownOpen ? 'rotate-180' : ''}`} />
+                <Filter className={`w-3.5 h-3.5 ${selectedCategories.length < 4 ? 'text-blue-600' : 'text-muted-fg'}`} aria-hidden="true" />
+                <span className={cardMode ? 'hidden lg:inline' : ''}>{t('common.filters')}</span>
+                <ChevronDown className={`w-3 h-3 transition-transform duration-300 ${isFilterDropdownOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
               </button>
               
               {isFilterDropdownOpen && (
@@ -968,8 +1134,10 @@ export const UniversalCalendar: React.FC<Props> = ({
 
             <div className="relative" ref={viewDropdownRef}>
               <button 
+                type="button"
+                aria-expanded={isViewDropdownOpen}
                 onClick={() => setIsViewDropdownOpen(!isViewDropdownOpen)}
-                className="flex items-center space-x-2 px-3 py-2 bg-brand-navy text-white rounded-xl text-[10px] font-black uppercase tracking-wider hover:bg-black transition-all shadow-lg active:scale-95"
+                className={`flex items-center gap-1.5 ${cardMode ? 'px-2.5 py-1.5 text-[9px] sm:text-[10px]' : 'px-3 py-2 text-[10px]'} bg-brand-navy text-white rounded-xl font-black uppercase tracking-wider hover:bg-black transition-all shadow-lg active:scale-95`}
               >
                 {viewType === 'timeline' && <Layout className="w-3.5 h-3.5" />}
                 {viewType === 'classic' && <Grid className="w-3.5 h-3.5" />}
@@ -1018,8 +1186,8 @@ export const UniversalCalendar: React.FC<Props> = ({
           renderModal(selectedEvent, () => setSelectedEvent(null))
         ) : (
           <Portal>
-            <div className="fixed inset-0 bg-black/60 backdrop-blur-md z-150 flex items-center justify-center p-4 animate-in fade-in duration-300">
-              <div className="bg-white dark:bg-dark-surface rounded-[2.5rem] w-full max-w-lg shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300 border border-white/20">
+            <div data-layer="modal" className="fixed inset-0 bg-black/60 backdrop-blur-md z-modal flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-300">
+              <div role="dialog" aria-modal="true" data-layer="modal" className="bg-white dark:bg-dark-surface rounded-3xl sm:rounded-[2.5rem] w-full max-w-lg max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300 border border-white/20">
                 <div className={`p-8 text-white relative ${
                   selectedEvent.type === 'medication' ? 'bg-blue-600' : 
                   selectedEvent.type === 'allergy' ? 'bg-red-600' : 'bg-indigo-600'
@@ -1038,7 +1206,7 @@ export const UniversalCalendar: React.FC<Props> = ({
                   </div>
                 </div>
                 
-                <div className="p-10 space-y-8 max-h-[60vh] overflow-y-auto no-scrollbar text-gray-900 dark:text-dark-text">
+                <div className="p-6 sm:p-10 space-y-6 sm:space-y-8 overflow-y-auto overscroll-contain no-scrollbar flex-1 text-gray-900 dark:text-dark-text">
                   <div className="flex items-center space-x-6">
                     <div className="flex flex-col">
                       <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">{t('common.date')}</span>

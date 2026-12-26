@@ -37,7 +37,7 @@ export const GuidedExternalStep: React.FC<GuidedExternalStepProps> = ({
     <div className="space-y-4">
       <div className="flex items-start gap-3">
         {step.completed ? (
-          <CheckCircle2 className="w-6 h-6 text-green-500 shrink-0 mt-0.5" />
+          <CheckCircle2 className="w-6 h-6 text-green-700 dark:text-green-400 shrink-0 mt-0.5" />
         ) : (
           <div className="w-6 h-6 rounded-full border-2 border-blue-300 bg-blue-50 dark:border-blue-700 dark:bg-blue-900/30 shrink-0 mt-0.5 flex items-center justify-center">
             <span className="w-2 h-2 rounded-full bg-blue-500" />
@@ -46,7 +46,7 @@ export const GuidedExternalStep: React.FC<GuidedExternalStepProps> = ({
         <div>
           <h3 className="text-lg font-bold text-brand-navy dark:text-dark-text">{title}</h3>
           {step.optional && (
-            <span className="inline-block mt-1 text-[11px] font-medium uppercase tracking-wide text-gray-400 dark:text-dark-muted">
+            <span className="inline-block mt-1 text-[11px] font-medium uppercase tracking-wide text-muted-fg dark:text-dark-muted">
               {t('setup.optional', 'optional')}
             </span>
           )}
@@ -71,15 +71,15 @@ export const GuidedExternalStep: React.FC<GuidedExternalStepProps> = ({
               }`}
             >
               {sub.done ? (
-                <CheckCircle2 className="w-5 h-5 text-green-500 shrink-0" />
+                <CheckCircle2 className="w-5 h-5 text-green-700 dark:text-green-400 shrink-0" />
               ) : (
-                <Circle className="w-5 h-5 text-blue-400 shrink-0" fill="currentColor" />
+                <Circle className="w-5 h-5 text-blue-600 shrink-0" fill="currentColor" />
               )}
               <div className="flex-1 min-w-0">
-                <p className={`text-sm font-semibold ${sub.done ? 'text-gray-500 dark:text-dark-muted' : 'text-gray-800 dark:text-dark-text'}`}>
+                <p className={`text-sm font-semibold ${sub.done ? 'text-muted-fg dark:text-dark-muted' : 'text-gray-800 dark:text-dark-text'}`}>
                   {label}
                 </p>
-                <p className="text-[11px] text-gray-400 dark:text-dark-muted/70">
+                <p className="text-[11px] text-muted-fg dark:text-dark-muted/70">
                   {sub.done
                     ? t('setup.redirect_hint_complete', 'Completed — you can review or change these settings anytime.')
                     : t('setup.subwizard.ai.open_hint', 'Open the settings page to configure this.')}

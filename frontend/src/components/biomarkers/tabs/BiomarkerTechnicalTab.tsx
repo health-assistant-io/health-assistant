@@ -25,7 +25,7 @@ export const BiomarkerTechnicalTab: React.FC<BiomarkerTechnicalTabProps> = ({
     <div className="p-8 animate-in fade-in duration-300">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="bg-gray-50 dark:bg-dark-bg/30 rounded-2xl p-5 border border-gray-100 dark:border-dark-border">
-          <p className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-1">
+          <p className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-1">
             {t('biomarkers.perspectives.technical') || 'Category'}
           </p>
           <p className="text-sm font-black text-gray-700 dark:text-dark-text">
@@ -34,7 +34,7 @@ export const BiomarkerTechnicalTab: React.FC<BiomarkerTechnicalTabProps> = ({
         </div>
 
         <div className="bg-gray-50 dark:bg-dark-bg/30 rounded-2xl p-5 border border-gray-100 dark:border-dark-border">
-          <p className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-1">
+          <p className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-1">
             {t('biomarkers.standard_unit')}
           </p>
           <p className="text-sm font-black text-gray-700 dark:text-dark-text">
@@ -47,7 +47,7 @@ export const BiomarkerTechnicalTab: React.FC<BiomarkerTechnicalTabProps> = ({
         </div>
 
         <div className="bg-gray-50 dark:bg-dark-bg/30 rounded-2xl p-5 border border-gray-100 dark:border-dark-border">
-          <p className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-1">
+          <p className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-1">
             {(biomarker.coding_system || 'custom').toUpperCase()}
           </p>
           <p className="text-[11px] font-mono font-black bg-white dark:bg-dark-surface px-2 py-1 rounded-sm border border-gray-200 dark:border-dark-border shadow-xs w-fit">
@@ -56,7 +56,7 @@ export const BiomarkerTechnicalTab: React.FC<BiomarkerTechnicalTabProps> = ({
         </div>
 
         <div className="bg-gray-50 dark:bg-dark-bg/30 rounded-2xl p-5 border border-gray-100 dark:border-dark-border">
-          <p className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-1">
+          <p className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-1">
             {t('biomarkers.tests')}
           </p>
           <p className="text-sm font-black text-gray-700 dark:text-dark-text">
@@ -67,7 +67,7 @@ export const BiomarkerTechnicalTab: React.FC<BiomarkerTechnicalTabProps> = ({
 
       {biomarker.aliases && biomarker.aliases.length > 0 && (
         <div className="mt-6 pt-6 border-t border-gray-100 dark:border-white/5">
-          <p className="text-xs text-gray-500 font-bold uppercase tracking-tighter block mb-3">
+          <p className="text-xs text-muted-fg font-bold uppercase tracking-tighter block mb-3">
             {t('biomarkers.known_aliases')}
           </p>
           <div className="flex flex-wrap gap-2">

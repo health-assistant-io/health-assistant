@@ -185,7 +185,7 @@ function Header({ focused = false }: HeaderProps) {
           <UserMenu
             user={isDesktop ? { email: user?.email, role: user?.role } : { role: user?.role }}
             roleBadge={roleBadgeLabel}
-            labels={{ openMenu: t('common.account'), account: t('common.account') }}
+            labels={{ openMenu: isDesktop && user?.email ? `${t('common.account')} ${user.email}` : t('common.account'), account: t('common.account') }}
             switcher={
               <div className="flex flex-col gap-2">
                 <TenantSwitcher className="w-full" />
@@ -224,7 +224,7 @@ function Header({ focused = false }: HeaderProps) {
           aria-label={sidebarOpen ? t('nav.close_sidebar') : t('nav.open_sidebar')}
           aria-expanded={sidebarOpen}
           aria-controls="app-sidebar-nav"
-          className="lg:hidden p-2 -ml-2 text-gray-400 hover:text-gray-600 dark:text-dark-muted dark:hover:text-dark-text transition-colors shrink-0"
+          className="lg:hidden p-2 -ml-2 text-muted-fg hover:text-gray-600 dark:text-dark-muted dark:hover:text-dark-text transition-colors shrink-0"
         >
           {sidebarOpen ? <X className="h-6 w-6" aria-hidden="true" /> : <Menu className="h-6 w-6" aria-hidden="true" />}
         </button>
@@ -237,7 +237,7 @@ function Header({ focused = false }: HeaderProps) {
               <button 
                 type="button"
                 onClick={() => navigate(-1)}
-                className="hidden sm:flex w-9 h-9 items-center justify-center text-gray-500 hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400 transition-all hover:bg-white dark:hover:bg-dark-surface rounded-xl active:scale-90 group/back ml-0.5 shrink-0"
+                className="hidden sm:flex w-9 h-9 items-center justify-center text-muted-fg hover:text-blue-600 dark:hover:text-blue-400 transition-all hover:bg-white dark:hover:bg-dark-surface rounded-xl active:scale-90 group/back ml-0.5 shrink-0"
                 title={t('common.back')}
                 aria-label={t('common.back')}
               >
@@ -270,7 +270,7 @@ function Header({ focused = false }: HeaderProps) {
                 {getPageTitle()}
               </p>
               {pageHeaderConfig?.subtitle && (
-                <div className="hidden md:block truncate text-gray-400 dark:text-dark-muted text-[9px] font-bold uppercase tracking-[0.2em] mt-1 opacity-70 leading-normal" title={typeof pageHeaderConfig.subtitle === 'string' ? pageHeaderConfig.subtitle : undefined}>
+                <div className="hidden md:block truncate text-muted-fg dark:text-dark-muted text-[9px] font-bold uppercase tracking-[0.2em] mt-1 leading-normal" title={typeof pageHeaderConfig.subtitle === 'string' ? pageHeaderConfig.subtitle : undefined}>
                   {pageHeaderConfig.subtitle}
                 </div>
               )}
@@ -284,7 +284,7 @@ function Header({ focused = false }: HeaderProps) {
         {/* Mobile Search Toggle */}
         <button
           type="button"
-          className={`md:hidden p-2 transition-colors relative ${pageSearchTerm && !isSearchLauncherOpen ? 'text-blue-600 dark:text-blue-400' : 'text-gray-400 hover:text-gray-500'}`}
+          className={`md:hidden p-2 transition-colors relative ${pageSearchTerm && !isSearchLauncherOpen ? 'text-blue-600 dark:text-blue-400' : 'text-muted-fg hover:text-fg'}`}
           onClick={() => useUIStore.getState().setSearchLauncherOpen(true)}
           aria-label={t('common.search')}
           title={t('common.search')}
@@ -325,7 +325,7 @@ function Header({ focused = false }: HeaderProps) {
                     e.stopPropagation();
                     setPageSearchTerm('');
                   }}
-                  className="flex items-center justify-center px-1.5 hover:text-blue-600 dark:hover:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/40 rounded-r-xl transition-colors text-blue-400 shrink-0"
+                  className="flex items-center justify-center px-1.5 hover:text-blue-600 dark:hover:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/40 rounded-r-xl transition-colors text-blue-600 shrink-0"
                   title={t('common.clear_search', 'Clear search')}
                   aria-label={t('common.clear_search')}
                 >
@@ -336,7 +336,7 @@ function Header({ focused = false }: HeaderProps) {
               <button
                 type="button"
                 onClick={() => useUIStore.getState().setSearchLauncherOpen(true)}
-                className="flex items-center space-x-2 px-3 h-9 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border hover:border-gray-200 dark:hover:border-gray-700 rounded-xl text-gray-500 dark:text-dark-muted transition-colors active:scale-95 group"
+                className="flex items-center space-x-2 px-3 h-9 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border hover:border-gray-200 dark:hover:border-gray-700 rounded-xl text-muted-fg dark:text-dark-muted transition-colors active:scale-95 group"
                 title={t('common.search', 'Search')}
                 aria-label={t('common.search')}
                 aria-haspopup="dialog"
@@ -351,7 +351,7 @@ function Header({ focused = false }: HeaderProps) {
           <button 
             type="button"
             onClick={() => isMobile ? navigate('/ai-assistant') : toggleAIDrawer()}
-            className="relative p-2 text-indigo-400 hover:text-indigo-600 dark:text-indigo-500/80 dark:hover:text-indigo-400 transition-all hover:scale-110 active:scale-95"
+            className="relative p-2 text-indigo-600 hover:text-indigo-600 dark:text-indigo-400 dark:hover:text-indigo-400 transition-all hover:scale-110 active:scale-95"
             title={t('common.ai_assistant')}
             aria-label={t('common.ai_assistant')}
           >
@@ -367,7 +367,7 @@ function Header({ focused = false }: HeaderProps) {
           <UserMenu
             user={isDesktop ? { email: user?.email, role: user?.role } : { role: user?.role }}
             roleBadge={roleBadgeLabel}
-            labels={{ openMenu: t('common.account'), account: t('common.account') }}
+            labels={{ openMenu: isDesktop && user?.email ? `${t('common.account')} ${user.email}` : t('common.account'), account: t('common.account') }}
             switcher={
               <div className="flex flex-col gap-2">
                 {/* Tenant Switcher — always in the user menu */}

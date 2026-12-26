@@ -154,7 +154,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
               <p className="text-sm font-bold text-gray-900 dark:text-dark-text">
                 {t('step_up.heading', 'Extra verification required')}
               </p>
-              <p className="text-sm text-gray-500 dark:text-dark-muted mt-1">
+              <p className="text-sm text-muted-fg dark:text-dark-muted mt-1">
                 {t('step_up.description', {
                   action: actionLabel(t, challenge.action),
                   defaultValue: `Re-authenticate to continue: ${actionLabel(t, challenge.action)}.`,
@@ -213,7 +213,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
               )}
 
               {error && (
-                <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+                <p className="text-sm text-red-700 dark:text-red-400" role="alert">
                   {error}
                 </p>
               )}
@@ -247,7 +247,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
                 <button
                   type="button"
                   onClick={() => settle(false)}
-                  className="w-full px-4 py-2 text-sm text-gray-500 dark:text-dark-muted hover:text-gray-700 dark:hover:text-dark-text"
+                  className="w-full px-4 py-2 text-sm text-muted-fg dark:text-dark-muted hover:text-gray-700 dark:hover:text-dark-text"
                 >
                   {t('common.cancel', 'Cancel')}
                 </button>

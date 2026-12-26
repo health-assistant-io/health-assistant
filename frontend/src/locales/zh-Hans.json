@@ -213,7 +213,7 @@
     "loading_examination_details": "正在加载检查详情……",
     "no_events": "暂无事件",
     "no_upcoming_events": "暂无即将到来的活动",
-    "no_past_events": "本月暂无过往活动",
+    "no_past_events": "本月暂无事件",
     "remove_named": "移除 {{name}}",
     "all_day": "全天",
     "app_name": "Health Assistant",
@@ -1106,7 +1106,16 @@
     "layout_name_label": "布局名称",
     "smart_overview_name": "智能概览",
     "toggle_sparkline": "切换走势线",
-    "change_icon": "更改卡片图标"
+    "change_icon": "更改卡片图标",
+    "calendar_settings": {
+      "title": "日历设置",
+      "view_mode": "默认视图",
+      "display": "显示",
+      "compact_mode": "紧凑卡片模式",
+      "hide_header": "隐藏日历标题",
+      "categories": "包含的类别",
+      "apply": "应用并保存"
+    }
   },
   "nav": {
     "close_sidebar": "关闭侧边栏",
@@ -1550,7 +1559,6 @@
     "info_text": "患者最偏离正常范围的生物标志物概览（异常项优先显示），并附有过去 30 天的迷你趋势图。点击卡片可查看完整的纵向趋势图。",
     "no_trends_yet": "暂无生物标志物数据",
     "single_reading": "仅有一条读数",
-    "trend_for": "{{name}}的趋势",
     "tab_relations": "关联",
     "tab_trend": "趋势",
     "tab_clinical": "临床",
@@ -2232,13 +2240,18 @@
       "mfa_help": "具有所选角色的成员必须先注册第二重身份验证方式，才能完成登录。SYSTEM_ADMIN 始终必须启用 MFA，不能豁免。",
       "mfa_roles_label": "要求这些角色启用 MFA",
       "mfa_always_on": "始终要求",
+      "state_on": "开启",
+      "state_off": "关闭",
       "mfa_system_admin_help": "SYSTEM_ADMIN 的 MFA 不能豁免。",
       "idle_label": "空闲超时（分钟）",
       "idle_help": "会话空闲时间超过此时长后，将自动退出登录。留空则使用平台默认值。",
+      "idle_placeholder": "关闭 — 无空闲超时",
       "max_age_label": "会话有效期（小时）",
       "max_age_help": "会话最长可持续的时间。留空则使用平台默认值。",
+      "max_age_placeholder": "默认：30 天",
       "concurrent_label": "并发会话数",
       "concurrent_help": "每位用户可使用的设备数上限；超出后，持续时间最长（最早创建）的会话将退出登录。留空表示不限制。",
+      "concurrent_placeholder": "不限",
       "ip_section": "IP 允许列表",
       "ip_help": "只有这些 CIDR 网段可以登录或刷新会话。留空表示允许任何地址。",
       "ip_add": "添加",
@@ -4572,7 +4585,10 @@
     "clinical_details": "临床详情",
     "no_clinical_details": "此记录没有其他临床详情。",
     "indication_reason": "适应症 / 原因",
-    "go_to_record": "前往记录"
+    "go_to_record": "前往记录",
+    "timeline_events": "时间线活动",
+    "no_events_in_range": "该时间段内暂无活动",
+    "no_events_in_range_hint": "请尝试其他日期范围或调整筛选条件。"
   },
   "task_monitor": {
     "title": "任务监控",

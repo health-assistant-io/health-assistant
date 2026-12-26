@@ -96,7 +96,7 @@ const UninstallIntegrationDialog: React.FC<Props> = ({
       <div className="space-y-4" data-testid="uninstall-dialog">
         {phase === 'done' ? (
           <div className="space-y-3" role="status" aria-live="polite">
-            <CheckCircle2 className="h-8 w-8 text-emerald-500" aria-hidden="true" />
+            <CheckCircle2 className="h-8 w-8 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
             <div className="grid gap-3 sm:grid-cols-2">
               <div data-testid="uninstall-deleted-list">
                 <h4 className="text-sm font-semibold text-gray-900 dark:text-white">

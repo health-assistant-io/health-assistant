@@ -23,29 +23,29 @@ export function MigrationProgressIndicator({
       <div className="flex items-start justify-between mb-3">
         <div className="flex items-center space-x-3">
           <div className={`p-2 rounded-lg ${isFailed ? 'bg-red-100 dark:bg-red-900/30' : 'bg-blue-100 dark:bg-blue-900/30 animate-pulse'}`}>
-            {isFailed ? <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400" /> : <Activity className="w-4 h-4 text-blue-600 dark:text-blue-400" />}
+            {isFailed ? <AlertCircle className="w-4 h-4 text-red-700 dark:text-red-400" /> : <Activity className="w-4 h-4 text-blue-600 dark:text-blue-400" />}
           </div>
           <div>
             <h4 className={`text-xs font-bold uppercase tracking-widest ${isFailed ? 'text-red-900 dark:text-dark-text' : 'text-blue-900 dark:text-dark-text'}`}>
               {isFailed ? 'Migration Failed' : 'Data Migration in Progress'}
             </h4>
-            <p className={`text-[10px] font-bold uppercase ${isFailed ? 'text-red-600/70 dark:text-red-400/70' : 'text-blue-600/70 dark:text-blue-400/70'}`}>
+            <p className={`text-[10px] font-bold uppercase ${isFailed ? 'text-red-700 dark:text-red-400' : 'text-blue-700 dark:text-blue-400'}`}>
               {isFailed ? 'An error occurred during migration' : 'Re-indexing historical records'}
             </p>
           </div>
         </div>
         <div className="flex items-center space-x-2">
-          {!isFailed && <Clock className="w-4 h-4 text-blue-600/50 animate-spin-slow" />}
+          {!isFailed && <Clock className="w-4 h-4 text-blue-600 dark:text-blue-400 animate-spin-slow" />}
         </div>
       </div>
 
       <div className="mb-2">
         <div className="flex items-center justify-between mb-1">
-          <span className={`text-[10px] font-bold uppercase tracking-widest ${isFailed ? 'text-red-600' : 'text-blue-600'}`}>
+          <span className={`text-[10px] font-bold uppercase tracking-widest ${isFailed ? 'text-red-700 dark:text-red-400' : 'text-blue-600 dark:text-blue-400'}`}>
             {isFailed ? 'Failed' : 'Processing'}
           </span>
           {!isFailed && (
-            <span className="text-[10px] font-bold text-blue-600 uppercase">
+            <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase">
               {progress}%
             </span>
           )}
@@ -73,10 +73,10 @@ export function MigrationProgressIndicator({
             className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-95 ${
               isFailed 
                 ? 'bg-red-600 text-white hover:bg-red-700 shadow-xs shadow-red-200 dark:shadow-none' 
-                : 'bg-white/50 dark:bg-dark-bg text-blue-600 hover:bg-white dark:hover:bg-dark-surface border border-blue-100 dark:border-blue-900/30'
+                : 'bg-white/50 dark:bg-dark-bg text-blue-600 dark:text-blue-400 hover:bg-white dark:hover:bg-dark-surface border border-blue-100 dark:border-blue-900/30'
             }`}
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${!isFailed && 'text-blue-500'}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${!isFailed && 'text-blue-600 dark:text-blue-400'}`} />
             <span>{isFailed ? 'Retry Migration' : 'Force Restart'}</span>
           </button>
         </div>

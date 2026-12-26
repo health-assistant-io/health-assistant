@@ -336,7 +336,7 @@
     "loading_examination_details": "Cargando detalles del examen...",
     "no_events": "No hay eventos",
     "no_upcoming_events": "No hay próximos eventos",
-    "no_past_events": "No hay eventos anteriores este mes",
+    "no_past_events": "No hay eventos este mes",
     "remove_named": "Quitar {{name}}",
     "reconnecting": "Reconectando",
     "unsubscribe": "Cancelar suscripción",
@@ -1139,7 +1139,16 @@
     "layout_name_label": "Nombre del diseño",
     "smart_overview_name": "Resumen inteligente",
     "toggle_sparkline": "Alternar minigráfico",
-    "change_icon": "Cambiar icono de la tarjeta"
+    "change_icon": "Cambiar icono de la tarjeta",
+    "calendar_settings": {
+      "title": "Ajustes del calendario",
+      "view_mode": "Vista predeterminada",
+      "display": "Visualización",
+      "compact_mode": "Modo compacto de tarjeta",
+      "hide_header": "Ocultar encabezado del calendario",
+      "categories": "Categorías incluidas",
+      "apply": "Aplicar y guardar"
+    }
   },
   "patients": {
     "directory": "Directorio de pacientes",
@@ -1591,7 +1600,6 @@
     "info_text": "Resumen de los biomarcadores del paciente con valores más fuera de rango (se destacan primero), con tendencias en minigráficos de los últimos 30 días. Seleccione una tarjeta para abrir el gráfico longitudinal completo.",
     "no_trends_yet": "Aún no hay datos de biomarcadores",
     "single_reading": "Una sola medición",
-    "trend_for": "Tendencia de {{name}}",
     "tab_relations": "Relaciones",
     "tab_trend": "Tendencia",
     "tab_clinical": "Clínica",
@@ -2269,13 +2277,18 @@
       "mfa_help": "Los miembros con un rol seleccionado deben configurar un segundo factor antes de completar el inicio de sesión. SYSTEM_ADMIN siempre debe usarlo y no puede quedar exento.",
       "mfa_roles_label": "Exigir MFA para estos roles",
       "mfa_always_on": "siempre obligatorio",
+      "state_on": "ACTIVADO",
+      "state_off": "DESACTIVADO",
       "mfa_system_admin_help": "No se puede eximir a SYSTEM_ADMIN de usar MFA.",
       "idle_label": "Tiempo de inactividad (minutos)",
       "idle_help": "Cierre la sesión si permanece inactiva más tiempo. Si se deja vacío, se aplica el valor predeterminado de la plataforma.",
+      "idle_placeholder": "Desactivado — sin tiempo de inactividad",
       "max_age_label": "Duración de la sesión (horas)",
       "max_age_help": "Límite máximo de duración de una sesión. Si se deja vacío, se aplica el valor predeterminado de la plataforma.",
+      "max_age_placeholder": "Predeterminado: 30 días",
       "concurrent_label": "Sesiones simultáneas",
       "concurrent_help": "Número máximo de dispositivos por usuario. Al superarlo, se cerrará la sesión más antigua (la creada primero). En blanco = ilimitado.",
+      "concurrent_placeholder": "Ilimitado",
       "ip_section": "Lista de IP permitidas",
       "ip_help": "Solo se puede iniciar sesión o renovar una sesión desde estos rangos CIDR. En blanco = cualquier dirección.",
       "ip_add": "Añadir",
@@ -4596,7 +4609,10 @@
     "clinical_details": "Detalles clínicos",
     "no_clinical_details": "No hay detalles clínicos adicionales para este registro.",
     "indication_reason": "Indicación / Motivo",
-    "go_to_record": "Ir al registro"
+    "go_to_record": "Ir al registro",
+    "timeline_events": "Eventos de la cronología",
+    "no_events_in_range": "No hay eventos en este rango",
+    "no_events_in_range_hint": "Prueba otro rango de fechas o ajusta los filtros."
   },
   "task_monitor": {
     "title": "Monitor de tareas",

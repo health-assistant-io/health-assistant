@@ -26,7 +26,7 @@ function PlanEntryRow({ entry, adoptKeyLabel }: { entry: SeedPlanEntry; adoptKey
     (entry.conflict as { reason?: string } | null)?.reason === 'user_modified_freeze';
   return (
     <li className="flex items-start gap-2 py-1.5 text-sm border-b border-gray-100 dark:border-dark-border last:border-0">
-      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" aria-hidden />
+      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-fg" aria-hidden />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <code className="font-mono text-xs break-all text-gray-800 dark:text-dark-text">
@@ -34,13 +34,13 @@ function PlanEntryRow({ entry, adoptKeyLabel }: { entry: SeedPlanEntry; adoptKey
           </code>
           <Badge variant={meta.tone}>{entry.action}</Badge>
           {frozen && (
-            <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 text-xs font-medium">
+            <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400 text-xs font-medium">
               <ArrowUpCircle className="h-3.5 w-3.5" aria-hidden />
               {t('seed_sources.plan.update_available', 'Update available — your edit is kept until you adopt')}
             </span>
           )}
         </div>
-        <div className="mt-0.5 text-xs text-gray-500 dark:text-dark-muted">
+        <div className="mt-0.5 text-xs text-muted-fg dark:text-dark-muted">
           <span>{entry.stage}</span>
           {entry.conflict != null && (
             <span className="ml-2">
@@ -49,7 +49,7 @@ function PlanEntryRow({ entry, adoptKeyLabel }: { entry: SeedPlanEntry; adoptKey
             </span>
           )}
           {entry.warnings.map((w) => (
-            <span key={w} className="ml-2 text-amber-600 dark:text-amber-400">
+            <span key={w} className="ml-2 text-amber-700 dark:text-amber-400">
               <AlertTriangle className="mr-1 inline h-3 w-3" aria-hidden />
               {w}
             </span>
@@ -57,7 +57,7 @@ function PlanEntryRow({ entry, adoptKeyLabel }: { entry: SeedPlanEntry; adoptKey
         </div>
       </div>
       {frozen && adoptKeyLabel && (
-        <code className="hidden font-mono text-[10px] text-gray-400 sm:block" title={adoptKeyLabel}>
+        <code className="hidden font-mono text-[10px] text-muted-fg sm:block" title={adoptKeyLabel}>
           adopt: {entry.seed_key}
         </code>
       )}
@@ -77,9 +77,9 @@ export function PlanDocView({ plan }: { plan: SeedPlanDoc }) {
       <div className="rounded-xl bg-gray-50 dark:bg-dark-bg/60 border border-gray-100 dark:border-dark-border p-3">
         <div className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-dark-text">
           <GitCompareArrows className="h-4 w-4" aria-hidden />
-          {plan.pack?.id ?? '—'} <span className="text-gray-400">v{plan.pack?.version ?? '—'}</span>
+          {plan.pack?.id ?? '—'} <span className="text-muted-fg">v{plan.pack?.version ?? '—'}</span>
           <Badge variant="outline">{plan.pack?.scope ?? '—'}</Badge>
-          <span className="text-xs font-normal text-gray-500 dark:text-dark-muted">
+          <span className="text-xs font-normal text-muted-fg dark:text-dark-muted">
             {t('seed_sources.plan.priority', 'priority')} {plan.pack?.priority ?? '—'}
           </span>
         </div>
@@ -106,7 +106,7 @@ export function PlanDocView({ plan }: { plan: SeedPlanDoc }) {
         </ul>
       )}
       {(plan.errors ?? []).length > 0 && (
-        <ul className="space-y-1 text-xs text-red-600 dark:text-red-400">
+        <ul className="space-y-1 text-xs text-red-700 dark:text-red-400">
           {plan.errors.map((e) => (
             <li key={e}>✕ {e}</li>
           ))}
@@ -115,7 +115,7 @@ export function PlanDocView({ plan }: { plan: SeedPlanDoc }) {
 
       {stages.map(([stage, entries]) => (
         <section key={stage}>
-          <h4 className="text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-dark-muted mb-1">
+          <h4 className="text-xs font-bold uppercase tracking-wide text-muted-fg dark:text-dark-muted mb-1">
             {stage} <span className="normal-case font-normal">({entries.length})</span>
           </h4>
           <ul>

@@ -30,6 +30,7 @@ import { AnatomyGraphModal } from '../../components/anatomy/AnatomyGraphModal';
 import { markerForStructure, useAnatomyAtlas } from '../../components/anatomy/atlas';
 import { ExaminationCard } from '../../components/examinations/ExaminationCard';
 import { LoadingState } from '../../components/ui/LoadingState';
+import { FormattedText } from '../../components/ui/FormattedText';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StickyToolbar } from '../../components/ui/StickyToolbar';
 import { PatientContextBanner } from '../../components/shared/PatientContextBanner';
@@ -303,9 +304,7 @@ const ClinicalEventDetail: React.FC = () => {
 
             {event.description && (
               <div className="bg-gray-50 dark:bg-dark-bg/30 rounded-3xl p-6 mb-8 border border-gray-50 dark:border-dark-border">
-                <p className="text-gray-700 dark:text-dark-text leading-relaxed italic">
-                  "{event.description}"
-                </p>
+                <FormattedText value={event.description} className="leading-relaxed" />
               </div>
             )}
 

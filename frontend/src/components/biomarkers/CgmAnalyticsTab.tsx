@@ -194,7 +194,7 @@ export const CgmAnalyticsTab: React.FC<CgmAnalyticsTabProps> = ({
       <section aria-labelledby="cgm-summary-heading">
         <h3
           id="cgm-summary-heading"
-          className="text-xs font-black uppercase tracking-widest text-gray-500 dark:text-dark-muted mb-3"
+          className="text-xs font-black uppercase tracking-widest text-muted-fg dark:text-dark-muted mb-3"
         >
           {t('biomarkers.cgm.summary_heading')}
         </h3>
@@ -204,19 +204,19 @@ export const CgmAnalyticsTab: React.FC<CgmAnalyticsTabProps> = ({
               key={card.id}
               className="rounded-2xl p-4 bg-gray-50 dark:bg-dark-bg/40 border border-gray-100 dark:border-dark-border"
             >
-              <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 dark:text-dark-muted">
+              <p className="text-[10px] font-black uppercase tracking-widest text-muted-fg dark:text-dark-muted">
                 {card.label}
               </p>
               <p className="mt-1 text-lg font-black text-gray-900 dark:text-dark-text">
                 {card.value}
               </p>
               {card.sub && (
-                <p className="text-[10px] font-semibold text-gray-500 dark:text-dark-muted">
+                <p className="text-[10px] font-semibold text-muted-fg dark:text-dark-muted">
                   {card.sub}
                 </p>
               )}
               {card.extra && (
-                <p className="mt-1 text-[10px] text-gray-500 dark:text-dark-muted">
+                <p className="mt-1 text-[10px] text-muted-fg dark:text-dark-muted">
                   {card.extra}
                 </p>
               )}
@@ -224,7 +224,7 @@ export const CgmAnalyticsTab: React.FC<CgmAnalyticsTabProps> = ({
           ))}
         </ul>
         {metrics.gmi.formula && (
-          <p className="mt-2 text-[10px] text-gray-500 dark:text-dark-muted">
+          <p className="mt-2 text-[10px] text-muted-fg dark:text-dark-muted">
             {t('biomarkers.cgm.gmi_formula', { formula: metrics.gmi.formula })}
           </p>
         )}
@@ -245,11 +245,11 @@ export const CgmAnalyticsTab: React.FC<CgmAnalyticsTabProps> = ({
       <section aria-labelledby="cgm-agp-heading">
         <h3
           id="cgm-agp-heading"
-          className="text-xs font-black uppercase tracking-widest text-gray-500 dark:text-dark-muted mb-1"
+          className="text-xs font-black uppercase tracking-widest text-muted-fg dark:text-dark-muted mb-1"
         >
           {t('biomarkers.cgm.agp_heading')}
         </h3>
-        <p className="text-[11px] text-gray-500 dark:text-dark-muted mb-3">
+        <p className="text-[11px] text-muted-fg dark:text-dark-muted mb-3">
           {t('biomarkers.cgm.agp_desc')}
         </p>
         {agp.available ? (
@@ -266,8 +266,8 @@ export const CgmAnalyticsTab: React.FC<CgmAnalyticsTabProps> = ({
             <p className="text-sm font-black text-gray-700 dark:text-dark-text">
               {t('biomarkers.cgm.agp_unavailable_title')}
             </p>
-            <p className="mt-1 text-xs text-gray-500 dark:text-dark-muted">{reasonText}</p>
-            <p className="mt-2 text-[11px] text-gray-500 dark:text-dark-muted">
+            <p className="mt-1 text-xs text-muted-fg dark:text-dark-muted">{reasonText}</p>
+            <p className="mt-2 text-[11px] text-muted-fg dark:text-dark-muted">
               {t('biomarkers.cgm.agp_requirement', {
                 minDays: agp.minimumDays,
                 minCoverage: formatNumber(agp.minimumCoveragePercent, 0),
@@ -318,7 +318,7 @@ export const CgmAnalyticsTab: React.FC<CgmAnalyticsTabProps> = ({
       <section aria-labelledby="cgm-burden-heading">
         <h3
           id="cgm-burden-heading"
-          className="text-xs font-black uppercase tracking-widest text-gray-500 dark:text-dark-muted mb-3"
+          className="text-xs font-black uppercase tracking-widest text-muted-fg dark:text-dark-muted mb-3"
         >
           {t('biomarkers.cgm.burden_heading')}
         </h3>
@@ -332,7 +332,7 @@ export const CgmAnalyticsTab: React.FC<CgmAnalyticsTabProps> = ({
                 <span className="text-[11px] font-black text-gray-700 dark:text-dark-text">
                   {row.label}
                 </span>
-                <span className="flex flex-wrap items-center gap-2 text-[10px] font-semibold text-gray-500 dark:text-dark-muted">
+                <span className="flex flex-wrap items-center gap-2 text-[10px] font-semibold text-muted-fg dark:text-dark-muted">
                   <span>{formatPercent(row.stat.percent, 1)}</span>
                   <span>
                     {t('biomarkers.cgm.minutes_per_day', {
@@ -349,7 +349,7 @@ export const CgmAnalyticsTab: React.FC<CgmAnalyticsTabProps> = ({
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-[10px] text-gray-500 dark:text-dark-muted">
+        <p className="mt-2 text-[10px] text-muted-fg dark:text-dark-muted">
           {t('biomarkers.cgm.burden_episode_hint')}
         </p>
       </section>
@@ -412,14 +412,14 @@ export const CgmAnalyticsTab: React.FC<CgmAnalyticsTabProps> = ({
       <section aria-labelledby="cgm-quality-heading">
         <h3
           id="cgm-quality-heading"
-          className="text-xs font-black uppercase tracking-widest text-gray-500 dark:text-dark-muted mb-3"
+          className="text-xs font-black uppercase tracking-widest text-muted-fg dark:text-dark-muted mb-3"
         >
           {t('biomarkers.cgm.quality_heading')}
         </h3>
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
           {rows.map(row => (
             <div key={row.id}>
-              <dt className="text-[10px] font-black uppercase tracking-widest text-gray-400 dark:text-dark-muted">
+              <dt className="text-[10px] font-black uppercase tracking-widest text-muted-fg dark:text-dark-muted">
                 {row.label}
               </dt>
               <dd className="text-xs font-semibold text-gray-700 dark:text-dark-text break-words">
@@ -465,7 +465,7 @@ export const CgmAnalyticsTab: React.FC<CgmAnalyticsTabProps> = ({
       <section aria-labelledby="cgm-thresholds-heading">
         <h3
           id="cgm-thresholds-heading"
-          className="text-xs font-black uppercase tracking-widest text-gray-500 dark:text-dark-muted mb-3"
+          className="text-xs font-black uppercase tracking-widest text-muted-fg dark:text-dark-muted mb-3"
         >
           {t('biomarkers.cgm.thresholds_heading', { unit: response.unit })}
         </h3>
@@ -509,7 +509,7 @@ export const CgmAnalyticsTab: React.FC<CgmAnalyticsTabProps> = ({
           data-testid="cgm-error"
           className="rounded-2xl p-6 bg-rose-50 dark:bg-rose-900/10 border border-rose-100 dark:border-rose-900/30 text-center"
         >
-          <AlertCircle className="w-8 h-8 mx-auto text-rose-500" />
+          <AlertCircle className="w-8 h-8 mx-auto text-rose-700 dark:text-rose-400" />
           <h3 className="mt-2 text-sm font-black text-gray-900 dark:text-dark-text">
             {t('biomarkers.cgm.error_title')}
           </h3>
@@ -537,15 +537,15 @@ export const CgmAnalyticsTab: React.FC<CgmAnalyticsTabProps> = ({
           data-testid="cgm-empty"
           className="rounded-2xl p-8 bg-gray-50 dark:bg-dark-bg/40 border border-gray-100 dark:border-dark-border text-center"
         >
-          <Calendar className="w-10 h-10 mx-auto text-gray-300 dark:text-dark-muted" />
+          <Calendar className="w-10 h-10 mx-auto text-muted-fg dark:text-dark-muted" />
           <h3 className="mt-3 text-sm font-black text-gray-800 dark:text-dark-text">
             {t('biomarkers.cgm.empty_title')}
           </h3>
-          <p className="mt-1 text-xs text-gray-500 dark:text-dark-muted">
+          <p className="mt-1 text-xs text-muted-fg dark:text-dark-muted">
             {t('biomarkers.cgm.empty_body')}
           </p>
           {skipped > 0 && (
-            <p className="mt-2 text-[11px] text-gray-500 dark:text-dark-muted">
+            <p className="mt-2 text-[11px] text-muted-fg dark:text-dark-muted">
               {t('biomarkers.cgm.empty_skipped', { skipped })}
             </p>
           )}
@@ -585,7 +585,7 @@ export const CgmAnalyticsTab: React.FC<CgmAnalyticsTabProps> = ({
             >
               {t('biomarkers.cgm.title')}
             </h2>
-            <p className="text-[11px] text-gray-500 dark:text-dark-muted">
+            <p className="text-[11px] text-muted-fg dark:text-dark-muted">
               {t('biomarkers.cgm.subtitle')}
             </p>
           </div>
@@ -604,8 +604,8 @@ export const CgmAnalyticsTab: React.FC<CgmAnalyticsTabProps> = ({
               aria-pressed={days === option}
               className={`px-3 py-1.5 text-[10px] font-black rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
                 days === option
-                  ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-xs'
-                  : 'text-gray-500 hover:text-gray-700 dark:text-dark-muted'
+                  ? 'bg-white dark:bg-dark-surface text-blue-600 dark:text-blue-400 shadow-xs'
+                  : 'text-muted-fg hover:text-gray-700 dark:text-dark-muted'
               }`}
             >
               {t('biomarkers.cgm.period_days', { days: option })}
@@ -618,7 +618,7 @@ export const CgmAnalyticsTab: React.FC<CgmAnalyticsTabProps> = ({
 
       <p
         role="note"
-        className="mt-6 pt-4 border-t border-gray-100 dark:border-dark-border text-[10px] text-gray-500 dark:text-dark-muted"
+        className="mt-6 pt-4 border-t border-gray-100 dark:border-dark-border text-[10px] text-muted-fg dark:text-dark-muted"
       >
         {t('biomarkers.cgm.disclaimer')}
       </p>

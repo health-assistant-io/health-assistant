@@ -169,7 +169,7 @@ export function PlanPreviewModal({
         }}
         title={t('seed_sources.plan.title', 'Plan preview')}
         description={description}
-        headerIcon={<GitCompareArrows className="h-5 w-5 text-blue-500" />}
+        headerIcon={<GitCompareArrows className="h-5 w-5 text-blue-600" />}
         bodyClassName="max-h-[60vh] overflow-y-auto"
         footer={
           <div className="flex flex-wrap items-center justify-end gap-2">
@@ -222,7 +222,7 @@ export function PlanPreviewModal({
           }
         />
         {loading ? (
-          <p className="text-sm text-gray-500 dark:text-dark-muted">
+          <p className="text-sm text-muted-fg dark:text-dark-muted">
             {t('seed_sources.plan.loading', 'Planning…')}
           </p>
         ) : plan ? (

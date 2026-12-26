@@ -356,7 +356,7 @@ export const AddBiomarkerForm: React.FC<AddBiomarkerFormProps> = ({
             definitions are created from the browse dialog (allowCreate). */}
         {!lockedBiomarker && (
           <div className="space-y-3">
-            <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-1">
+            <label className="text-[10px] font-black text-muted-fg uppercase tracking-widest px-1">
               {t('examination_detail.add_biomarker.search_catalog')}
             </label>
             <CatalogItemPicker
@@ -379,7 +379,7 @@ export const AddBiomarkerForm: React.FC<AddBiomarkerFormProps> = ({
         {isStandalone && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-3">
-              <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-1 flex items-center">
+              <label className="text-[10px] font-black text-muted-fg uppercase tracking-widest px-1 flex items-center">
                 <Calendar className="w-3 h-3 mr-2" />
                 {t('biomarkers.log_reading.measured_at', 'Measurement Date')}
               </label>
@@ -397,7 +397,7 @@ export const AddBiomarkerForm: React.FC<AddBiomarkerFormProps> = ({
               />
             </div>
             <div className="space-y-3">
-              <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-1 flex items-center">
+              <label className="text-[10px] font-black text-muted-fg uppercase tracking-widest px-1 flex items-center">
                 <Stethoscope className="w-3 h-3 mr-2" />
                 {t('biomarkers.log_reading.method', 'Method (optional)')}
               </label>
@@ -415,7 +415,7 @@ export const AddBiomarkerForm: React.FC<AddBiomarkerFormProps> = ({
         {/* Form Fields */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="space-y-3">
-            <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-1">
+            <label className="text-[10px] font-black text-muted-fg uppercase tracking-widest px-1">
               {selectedBiomarker?.value_type === 'state'
                 ? t('biomarkers.state_value', 'State')
                 : t('examination_detail.add_biomarker.value')}
@@ -448,9 +448,9 @@ export const AddBiomarkerForm: React.FC<AddBiomarkerFormProps> = ({
           </div>
 
           <div className="space-y-3">
-            <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-1">{t('examination_detail.add_biomarker.unit')}</label>
+            <label className="text-[10px] font-black text-muted-fg uppercase tracking-widest px-1">{t('examination_detail.add_biomarker.unit')}</label>
             {selectedBiomarker?.value_type === 'state' ? (
-              <p className="px-4 py-3 text-sm text-gray-400 dark:text-dark-muted italic">
+              <p className="px-4 py-3 text-sm text-muted-fg dark:text-dark-muted italic">
                 {t('biomarker_catalog.state_no_unit', 'State biomarkers carry no unit (categorical values are unitless).')}
               </p>
             ) : (
@@ -465,7 +465,7 @@ export const AddBiomarkerForm: React.FC<AddBiomarkerFormProps> = ({
           </div>
 
           <div className="col-span-1 md:col-span-2 space-y-3">
-            <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-1 flex items-center">
+            <label className="text-[10px] font-black text-muted-fg uppercase tracking-widest px-1 flex items-center">
               <Info className="w-3 h-3 mr-2" />
               {t('examination_detail.add_biomarker.observations')}
             </label>

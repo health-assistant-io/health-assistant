@@ -5,6 +5,16 @@ import { AllergyIntolerance } from '../services/allergyService';
 import { ClinicalEvent as ClinicalEventModel, ClinicalEventStatus, ScheduleKind, RecurrenceFrequency } from '../services/clinicalEventService';
 import { CalendarEvent } from '../types/calendar';
 import { formatDate, WEEKDAY_SHORT } from '../lib/dateFormats';
+import { toPlainText, toSnippet } from './textFormat';
+
+/** Compact card/modal subtitles are always plain text — never raw HTML/Markdown. */
+const plain = (value: unknown): string => toPlainText(value);
+const plainSnippet = (value: unknown, maxLen = 100): string | undefined =>
+  value == null ? undefined : toSnippet(String(value), maxLen);
+const plainOrUndefined = (value: unknown): string | undefined => {
+  const text = plain(value);
+  return text || undefined;
+};
 
 /**
  * Adapts a MedicationRecord into one or more CalendarEvents based on recurrence
@@ -21,8 +31,10 @@ export const adaptMedicationToEvents = (
       return [{
         id: `${med.id}-start`,
         type: 'medication',
-        title: med.code.text,
-        subtitle: `${med.dosage || ''} (Started)`,
+        title: plain(med.code.text),
+        subtitle: plainSnippet(med.dosage, 80)
+          ? `${plainSnippet(med.dosage, 80)} (Started)`
+          : '(Started)',
         date: date,
         status: med.status,
         kind: 'point',
@@ -42,7 +54,7 @@ export const adaptMedicationToEvents = (
   if (intervalStart > intervalEnd) return [];
 
   const timing = med.frequency;
-  const times = timing.time_of_day || ['09:00'];
+  const times = timing.time_of_day && timing.time_of_day.length > 0 ? timing.time_of_day : ['09:00'];
 
   for (let day = startOfDay(intervalStart); day <= intervalEnd; day = addDays(day, 1)) {
     let shouldTakeToday = false;
@@ -79,8 +91,8 @@ export const adaptMedicationToEvents = (
           occurrences.push({
             id: `${med.id}-${format(day, 'yyyyMMdd')}-${idx}`,
             type: 'medication',
-            title: med.code.text,
-            subtitle: med.dosage,
+            title: plain(med.code.text),
+            subtitle: plainSnippet(med.dosage, 80),
             date: occurrenceDate,
             time: timeStr,
             status: med.status,
@@ -104,8 +116,8 @@ export const adaptExaminationToEvent = (exam: any): CalendarEvent | null => {
   return {
     id: exam.id,
     type: 'examination',
-    title: exam.category || 'Clinical Visit',
-    subtitle: exam.notes || exam.impressions,
+    title: plain(exam.category) || 'Clinical Visit',
+    subtitle: plainSnippet(exam.notes, 120) || plainSnippet(exam.impressions, 120),
     date: parseISO(exam.examination_date),
     status: exam.extraction_status,
     category: exam.category,
@@ -124,8 +136,8 @@ export const adaptAllergyToEvent = (allergy: AllergyIntolerance): CalendarEvent 
   return {
     id: allergy.id,
     type: 'allergy',
-    title: `Allergy: ${allergy.code.text}`,
-    subtitle: allergy.criticality ?? undefined,
+    title: `Allergy: ${plain(allergy.code.text)}`,
+    subtitle: plainOrUndefined(allergy.criticality),
     date: parseISO(dateStr),
     status: allergy.clinical_status,
     kind: 'point',
@@ -179,8 +191,8 @@ export const adaptClinicalEventToEvents = (
         calendarEvents.push({
           id: `${event.id}-occ-${idx}`,
           type: 'clinical-event',
-          title: event.title,
-          subtitle: occ.notes || occ.location || event.type_details?.name,
+          title: plain(event.title),
+          subtitle: plainSnippet(occ.notes, 100) || plainSnippet(occ.location, 100) || plainSnippet(event.type_details?.name, 100),
           date: date,
           time: occ.time,
           status: event.status,
@@ -279,14 +291,15 @@ function buildSingleEvent(
   const idSuffix = kind === 'state' ? 'state'
     : kind === 'range' ? 'range'
     : 'onset';
+  const typeName = plain(event.type_details?.name);
   const subtitle = kind === 'point'
-    ? `Started: ${event.type_details?.name || ''}`
-    : (event.description || event.type_details?.name);
+    ? (typeName ? `Started: ${typeName}` : undefined)
+    : (plainSnippet(event.description, 120) || typeName || undefined);
 
   return {
     id: `${event.id}-${idSuffix}`,
     type: 'clinical-event',
-    title: event.title,
+    title: plain(event.title),
     subtitle,
     date: onsetDate,
     endDate: resolvedDate,
@@ -344,8 +357,8 @@ function expandRecurrence(
       out.push({
         id: `${event.id}-rec-${format(day, 'yyyyMMdd')}`,
         type: 'clinical-event',
-        title: event.title,
-        subtitle: event.description || event.type_details?.name,
+        title: plain(event.title),
+        subtitle: plainSnippet(event.description, 120) || plain(event.type_details?.name) || undefined,
         date: day,
         time: meta.time_of_day || '12:00',
         status: event.status,

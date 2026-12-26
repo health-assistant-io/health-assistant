@@ -40,31 +40,37 @@ export const DocumentCard: React.FC<Props> = ({
 
   if (viewMode === 'grid') {
     return (
-      <div 
+      <div
         onClick={onClick}
         className={`${CardStyles.container(isSelected)} flex flex-col items-center text-center p-4 h-full shrink-0 ${className}`}
       >
         <div className={`w-full aspect-square mb-3 rounded-xl overflow-hidden flex items-center justify-center shrink-0 transition-colors
-          ${doc.status === 'failed' ? 'bg-red-50 dark:bg-red-900/20 text-red-500' : 
-            isSelected ? 'bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400' : 'bg-gray-100 dark:bg-dark-bg text-gray-400 dark:text-dark-muted group-hover:bg-gray-200 dark:group-hover:bg-dark-border'}
+          ${doc.status === 'failed' ? 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400' :
+            isSelected ? 'bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400' : 'bg-gray-100 dark:bg-dark-bg text-muted-fg dark:text-dark-muted group-hover:bg-gray-200 dark:group-hover:bg-dark-border'}
         `}>
           {isImage ? (
-            <AuthenticatedImage 
-              documentId={doc.id} 
-              className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity" 
+            <AuthenticatedImage
+              documentId={doc.id}
+              className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity"
             />
           ) : (
             getFileIcon(doc.filename)
           )}
         </div>
-        
+
         <div className="overflow-hidden w-full flex-1 flex flex-col justify-center">
           <div className="flex items-center justify-center mb-1">
-            <span 
-              className="text-[9px] font-black uppercase tracking-widest truncate flex items-center gap-1"
-              style={{ color: categoryDetails?.color || '#9ca3af' }}
-            >
-               {categoryDetails?.icon && <DynamicIcon icon={categoryDetails.icon as any} className="w-2 h-2" />}
+            <span className="text-[9px] font-black uppercase tracking-widest truncate flex items-center gap-1 text-muted-fg">
+               <span
+                 className="w-1.5 h-1.5 rounded-full shrink-0"
+                 style={{ backgroundColor: categoryDetails?.color || 'var(--as-muted-fg)' }}
+                 aria-hidden="true"
+               />
+               {categoryDetails?.icon && (
+                 <span style={{ color: categoryDetails?.color || 'var(--as-muted-fg)' }} aria-hidden="true">
+                   <DynamicIcon icon={categoryDetails.icon as any} className="w-2 h-2" />
+                 </span>
+               )}
                {category}
             </span>
           </div>
@@ -72,9 +78,9 @@ export const DocumentCard: React.FC<Props> = ({
             {doc.filename}
           </h4>
           <div className="flex items-center justify-center space-x-2 mt-1">
-            <p className="text-[10px] font-bold text-gray-400 dark:text-dark-muted">{new Date(doc.created_at).toLocaleDateString(uiLocale())}</p>
-            <span className="text-[10px] text-gray-300 dark:text-dark-border">•</span>
-            <span className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-tighter">{doc.filename.split('.').pop()}</span>
+            <p className="text-[10px] font-bold text-muted-fg dark:text-dark-muted">{new Date(doc.created_at).toLocaleDateString(uiLocale())}</p>
+            <span className="text-[10px] text-muted-fg dark:text-dark-border">•</span>
+            <span className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-tighter">{doc.filename.split('.').pop()}</span>
           </div>
         </div>
       </div>
@@ -86,13 +92,13 @@ export const DocumentCard: React.FC<Props> = ({
     <ListRow onClick={onClick} isSelected={isSelected} className={className}>
       <div className="flex min-w-0 items-center gap-4">
         <div className={`w-12 h-12 rounded-xl overflow-hidden flex items-center justify-center shrink-0 transition-colors
-          ${doc.status === 'failed' ? 'bg-red-50 dark:bg-red-900/20 text-red-500' : 
-            isSelected ? 'bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400' : 'bg-gray-100 dark:bg-dark-bg text-gray-400 dark:text-dark-muted group-hover:bg-gray-200 dark:group-hover:bg-dark-border'}
+          ${doc.status === 'failed' ? 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400' :
+            isSelected ? 'bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400' : 'bg-gray-100 dark:bg-dark-bg text-muted-fg dark:text-dark-muted group-hover:bg-gray-200 dark:group-hover:bg-dark-border'}
         `}>
           {isImage ? (
-            <AuthenticatedImage 
-              documentId={doc.id} 
-              className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity" 
+            <AuthenticatedImage
+              documentId={doc.id}
+              className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity"
             />
           ) : (
             getFileIcon(doc.filename)
@@ -101,11 +107,17 @@ export const DocumentCard: React.FC<Props> = ({
 
         <div className="overflow-hidden flex-1 min-w-0">
           <div className="flex items-center justify-between mb-1">
-            <span 
-              className="text-[9px] font-black uppercase tracking-widest truncate pr-2 flex items-center gap-1"
-              style={{ color: categoryDetails?.color || '#9ca3af' }}
-            >
-               {categoryDetails?.icon && <DynamicIcon icon={categoryDetails.icon as any} className="w-2 h-2" />}
+            <span className="text-[9px] font-black uppercase tracking-widest truncate pr-2 flex items-center gap-1 text-muted-fg">
+               <span
+                 className="w-1.5 h-1.5 rounded-full shrink-0"
+                 style={{ backgroundColor: categoryDetails?.color || 'var(--as-muted-fg)' }}
+                 aria-hidden="true"
+               />
+               {categoryDetails?.icon && (
+                 <span style={{ color: categoryDetails?.color || 'var(--as-muted-fg)' }} aria-hidden="true">
+                   <DynamicIcon icon={categoryDetails.icon as any} className="w-2 h-2" />
+                 </span>
+               )}
                {category}
             </span>
             <div className="flex items-center space-x-3">

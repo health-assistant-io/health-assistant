@@ -155,7 +155,7 @@ export const StateTimeline: React.FC<StateTimelineProps> = ({ points, height = 4
                 {b.isNormal === false && <AlertCircle className="w-3 h-3" />}
                 <span>{b.label}</span>
                 {b.code && b.code !== b.label && (
-                  <span className="font-mono opacity-60">· {b.code}</span>
+                  <span className="font-mono">· {b.code}</span>
                 )}
               </span>
             );
@@ -244,7 +244,7 @@ export const StateTimeline: React.FC<StateTimelineProps> = ({ points, height = 4
         </text>
       </svg>
 
-      <p className="text-[10px] text-gray-400 dark:text-dark-muted italic px-1">
+      <p className="text-[10px] text-muted-fg dark:text-dark-muted italic px-1">
         {resolved.length} observation{resolved.length === 1 ? '' : 's'} ·{' '}
         {bands.length} unique state{bands.length === 1 ? '' : 's'}
       </p>

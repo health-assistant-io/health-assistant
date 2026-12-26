@@ -52,7 +52,7 @@ export const BiomarkerSnapshotCard: React.FC<BiomarkerSnapshotCardProps> = ({
   return (
     <div className="space-y-8">
       <div className="flex items-center justify-between">
-        <h4 className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-[0.2em]">
+        <h4 className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-[0.2em]">
           {t('biomarkers.patient_snapshot')}
         </h4>
         {trends.length > 0 && (
@@ -67,7 +67,7 @@ export const BiomarkerSnapshotCard: React.FC<BiomarkerSnapshotCardProps> = ({
       </div>
 
       <div>
-        <p className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-2">
+        <p className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-2">
           {t('biomarkers.latest_result')}
         </p>
         <div className="flex items-baseline space-x-2">
@@ -78,7 +78,7 @@ export const BiomarkerSnapshotCard: React.FC<BiomarkerSnapshotCardProps> = ({
           >
             {latest ? formatBiomarkerValue(latest.value, precisionProfile) : '--'}
           </span>
-          <span className="text-sm font-bold text-gray-400 dark:text-dark-muted uppercase">
+          <span className="text-sm font-bold text-muted-fg dark:text-dark-muted uppercase">
             {latest
               ? formatUnit(latest.unit)
               : biomarker.preferred_unit_symbol
@@ -88,7 +88,7 @@ export const BiomarkerSnapshotCard: React.FC<BiomarkerSnapshotCardProps> = ({
         </div>
         {deltaPct !== null && (
           <div
-            className="mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider border bg-gray-50 text-gray-500 border-gray-100 dark:bg-dark-bg dark:text-dark-muted dark:border-dark-border"
+            className="mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider border bg-gray-50 text-muted-fg border-gray-100 dark:bg-dark-bg dark:text-dark-muted dark:border-dark-border"
             title={t('biomarkers.delta_vs_previous_tooltip', 'Change vs the previous reading')}
           >
             {deltaPct > 0 ? (
@@ -109,12 +109,12 @@ export const BiomarkerSnapshotCard: React.FC<BiomarkerSnapshotCardProps> = ({
       </div>
 
       <div className="p-5 bg-gray-50 dark:bg-dark-bg/50 rounded-2xl border border-gray-100 dark:border-dark-border shadow-inner">
-        <p className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-2">
+        <p className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-2">
           {t('biomarkers.clinical_reference')}
         </p>
         <div className="flex items-baseline space-x-2">
           {biomarker.value_type === 'state' ? (
-            <span className="text-xl font-black text-emerald-600 dark:text-emerald-400">
+            <span className="text-xl font-black text-emerald-700 dark:text-emerald-400">
               {(biomarker.allowed_states ?? [])
                 .filter((s: AllowedState) => s.is_normal)
                 .map((s: AllowedState) => s.display)
@@ -126,7 +126,7 @@ export const BiomarkerSnapshotCard: React.FC<BiomarkerSnapshotCardProps> = ({
                 className={`${
                   biomarker.reference_range_min != null || biomarker.reference_range_max != null
                     ? 'text-xl font-black text-blue-600 dark:text-blue-400 font-mono tracking-tighter'
-                    : 'text-sm font-medium text-gray-300 dark:text-dark-muted/30 italic'
+                    : 'text-sm font-medium text-muted-fg dark:text-dark-muted/30 italic'
                 }`}
               >
                 {biomarker.reference_range_min != null || biomarker.reference_range_max != null
@@ -134,7 +134,7 @@ export const BiomarkerSnapshotCard: React.FC<BiomarkerSnapshotCardProps> = ({
                   : t('common.no_data')}
               </span>
               {(biomarker.reference_range_min != null || biomarker.reference_range_max != null) && (
-                <span className="text-xs font-bold text-gray-400 dark:text-dark-muted">
+                <span className="text-xs font-bold text-muted-fg dark:text-dark-muted">
                   {trends.length > 0 ? formatUnit(trends[0].unit) : ''}
                 </span>
               )}
@@ -145,7 +145,7 @@ export const BiomarkerSnapshotCard: React.FC<BiomarkerSnapshotCardProps> = ({
 
       <div className="grid grid-cols-2 gap-6 pt-4 border-t border-gray-50 dark:border-dark-border">
         <div>
-          <p className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-1">
+          <p className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-1">
             {t('biomarkers.avg_6mo')}
           </p>
           <p className="text-lg font-black text-gray-700 dark:text-dark-text leading-none">
@@ -155,12 +155,12 @@ export const BiomarkerSnapshotCard: React.FC<BiomarkerSnapshotCardProps> = ({
           </p>
         </div>
         <div>
-          <p className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-1">
+          <p className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-1">
             {t('biomarkers.tests')}
           </p>
           <p className="text-lg font-black text-gray-700 dark:text-dark-text leading-none">
             {trends.length}{' '}
-            <span className="text-[9px] font-bold text-gray-400 uppercase ml-0.5">Rec.</span>
+            <span className="text-[9px] font-bold text-muted-fg uppercase ml-0.5">Rec.</span>
           </p>
         </div>
       </div>

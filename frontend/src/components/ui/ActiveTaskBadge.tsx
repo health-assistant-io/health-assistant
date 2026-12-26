@@ -167,7 +167,7 @@ export const ActiveTaskBadge: React.FC<Props> = ({
   const popover = isOpen ? createPortal(
     <div
       ref={dropdownRef}
-      className="fixed z-99999 w-72 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
+      className="fixed z-popover w-72 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
       style={{
         top: `${coords.top + 8}px`,
         // Center the popover relative to the badge, but ensure it doesn't go off screen

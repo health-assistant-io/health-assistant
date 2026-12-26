@@ -62,7 +62,7 @@ export const AnatomyDetail: React.FC<Props> = ({
     titleKey: string
   ) => (
     <div>
-      <p className="text-[10px] font-black uppercase text-gray-400 tracking-widest mb-2">
+      <p className="text-[10px] font-black uppercase text-muted-fg tracking-widest mb-2">
         {t(titleKey)}
       </p>
       <div className="space-y-1.5">
@@ -80,11 +80,11 @@ export const AnatomyDetail: React.FC<Props> = ({
               <span className="font-medium text-gray-700 dark:text-dark-text truncate">
                 {rel.structure.name}
               </span>
-              <span className="text-[9px] text-gray-400 uppercase shrink-0">
+              <span className="text-[9px] text-muted-fg uppercase shrink-0">
                 {t(`anatomy.relations.${rel.relation_type}`)}
               </span>
             </div>
-            <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-blue-400 transition-colors shrink-0" />
+            <ChevronRight className="w-4 h-4 text-muted-fg group-hover:text-blue-400 transition-colors shrink-0" />
           </button>
         ))}
       </div>
@@ -116,12 +116,12 @@ export const AnatomyDetail: React.FC<Props> = ({
                 {anatomyCategoryLabel(t, structure)}
               </span>
               {structure.standard_code && (
-                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-gray-100 dark:bg-dark-bg text-gray-500 dark:text-dark-muted uppercase">
+                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-gray-100 dark:bg-dark-bg text-muted-fg dark:text-dark-muted uppercase">
                   {structure.standard_system}: {structure.standard_code}
                 </span>
               )}
               {structure.scope && structure.scope !== 'system' && (
-                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400">
+                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400">
                   {t('anatomy.custom_badge')}
                 </span>
               )}
@@ -131,7 +131,7 @@ export const AnatomyDetail: React.FC<Props> = ({
 
         {structure.description && (
           <div className="mt-3 flex items-start gap-2">
-            <FileText className="w-3.5 h-3.5 text-gray-400 mt-0.5 shrink-0" />
+            <FileText className="w-3.5 h-3.5 text-muted-fg mt-0.5 shrink-0" />
             <p className="text-sm text-gray-600 dark:text-dark-muted leading-relaxed">
               {structure.description}
             </p>
@@ -150,7 +150,7 @@ export const AnatomyDetail: React.FC<Props> = ({
           </button>
           <Link
             to={`/catalogs?type=anatomy&item=${structure.id}`}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all hover:bg-gray-100 dark:hover:bg-dark-bg text-gray-500 dark:text-dark-muted"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all hover:bg-gray-100 dark:hover:bg-dark-bg text-muted-fg dark:text-dark-muted"
             title={t('anatomy.open_in_catalog', { defaultValue: 'Open in catalog' })}
           >
             <BookOpen className="w-3 h-3" />
@@ -179,7 +179,7 @@ export const AnatomyDetail: React.FC<Props> = ({
 
       {marker && (
         <div className="bg-gray-50 dark:bg-dark-bg rounded-2xl p-4">
-          <p className="text-[10px] font-black uppercase text-gray-400 tracking-widest mb-3">
+          <p className="text-[10px] font-black uppercase text-muted-fg tracking-widest mb-3">
             {t('anatomy.location_preview')}
           </p>
           <OrganPreview figureSlug={markerFigure} marker={marker} label={structure.name} />
@@ -240,11 +240,11 @@ const RelationToggle: React.FC<RelationToggleProps> = ({
         <p className="text-xl font-bold text-gray-900 dark:text-dark-text leading-none">
           {count}
         </p>
-        <p className="text-[10px] text-gray-400 uppercase tracking-wider mt-1">{label}</p>
+        <p className="text-[10px] text-muted-fg uppercase tracking-wider mt-1">{label}</p>
       </div>
       {!disabled && (
         <ChevronDown
-          className={`w-4 h-4 text-gray-400 transition-transform duration-300 ${
+          className={`w-4 h-4 text-muted-fg transition-transform duration-300 ${
             isOpen ? 'rotate-180' : ''
           }`}
         />

@@ -100,7 +100,7 @@ const AIChatPageContent: React.FC<AIChatPageContentProps> = ({
       <PageHeader
         title={t('ai_chat.header.title')}
         subtitle={t('ai_chat.header.subtitle')}
-        icon={<Sparkles className="w-8 h-8 text-indigo-500" aria-hidden="true" />}
+        icon={<Sparkles className="w-8 h-8 text-indigo-600" aria-hidden="true" />}
         breadcrumbs={[]}
         showBackButton={true}
       />
@@ -115,7 +115,6 @@ const AIChatPageContent: React.FC<AIChatPageContentProps> = ({
             value={activeTab}
             onValueChange={(value) => setActiveTab(value as AITab)}
             ariaLabel={t('ai_chat.tabs.label')}
-            wrap
           />
         }
         actions={
@@ -124,7 +123,7 @@ const AIChatPageContent: React.FC<AIChatPageContentProps> = ({
             <button
               type="button"
               onClick={() => interfaceRef.current?.toggleHistory()}
-              className="lg:hidden p-2.5 text-gray-500 hover:text-indigo-600 dark:text-dark-muted dark:hover:text-dark-text rounded-xl hover:bg-indigo-50 dark:hover:bg-dark-surface transition-all"
+              className="lg:hidden p-2.5 text-muted-fg hover:text-indigo-600 dark:text-dark-muted dark:hover:text-dark-text rounded-xl hover:bg-indigo-50 dark:hover:bg-dark-surface transition-all"
               title={t('ai_chat.tooltips.history')}
               aria-label={t('ai_chat.tooltips.history')}
               aria-haspopup="dialog"
@@ -136,7 +135,7 @@ const AIChatPageContent: React.FC<AIChatPageContentProps> = ({
             <button
               type="button"
               onClick={() => interfaceRef.current?.startNewChat()}
-              className="lg:hidden p-2.5 text-gray-500 hover:text-indigo-600 dark:text-dark-muted dark:hover:text-dark-text rounded-xl hover:bg-indigo-50 dark:hover:bg-dark-surface transition-all"
+              className="lg:hidden p-2.5 text-muted-fg hover:text-indigo-600 dark:text-dark-muted dark:hover:text-dark-text rounded-xl hover:bg-indigo-50 dark:hover:bg-dark-surface transition-all"
               title={t('ai_chat.tooltips.new_chat')}
               aria-label={t('ai_chat.tooltips.new_chat')}
             >
@@ -146,7 +145,7 @@ const AIChatPageContent: React.FC<AIChatPageContentProps> = ({
               <button
                 type="button"
                 onClick={() => setIsMoreOpen((open) => !open)}
-                className="p-2.5 text-gray-500 hover:text-indigo-600 dark:text-dark-muted dark:hover:text-dark-text rounded-xl hover:bg-indigo-50 dark:hover:bg-dark-surface transition-all"
+                className="p-2.5 text-muted-fg hover:text-indigo-600 dark:text-dark-muted dark:hover:text-dark-text rounded-xl hover:bg-indigo-50 dark:hover:bg-dark-surface transition-all"
                 title={t('ai_chat.more')}
                 aria-label={t('ai_chat.more')}
                 aria-haspopup="menu"
@@ -171,7 +170,7 @@ const AIChatPageContent: React.FC<AIChatPageContentProps> = ({
                     }}
                     className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 text-gray-700 dark:text-dark-text transition-colors text-left"
                   >
-                    <Wrench className="w-4 h-4 text-indigo-500" aria-hidden="true" />
+                    <Wrench className="w-4 h-4 text-indigo-600" aria-hidden="true" />
                     <span className="text-xs font-bold">{t('ai_chat.tooltips.agent_capabilities')}</span>
                   </button>
                   <button
@@ -183,7 +182,7 @@ const AIChatPageContent: React.FC<AIChatPageContentProps> = ({
                     }}
                     className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 text-gray-700 dark:text-dark-text transition-colors text-left"
                   >
-                    <Database className="w-4 h-4 text-indigo-500" aria-hidden="true" />
+                    <Database className="w-4 h-4 text-indigo-600" aria-hidden="true" />
                     <span className="text-xs font-bold">{t('ai_chat.tooltips.ledger')}</span>
                   </button>
                   <button
@@ -196,7 +195,7 @@ const AIChatPageContent: React.FC<AIChatPageContentProps> = ({
                     }}
                     className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 text-gray-700 dark:text-dark-text transition-colors text-left"
                   >
-                    <Minimize2 className="w-4 h-4 text-indigo-500" aria-hidden="true" />
+                    <Minimize2 className="w-4 h-4 text-indigo-600" aria-hidden="true" />
                     <span className="text-xs font-bold">{t('ai_chat.tooltips.minimize')}</span>
                   </button>
                 </div>

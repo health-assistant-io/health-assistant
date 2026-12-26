@@ -255,6 +255,23 @@ describe('adaptMedicationToEvents', () => {
     events.forEach(e => expect(e.kind).toBe('point'));
   });
 
+  it('falls back to a default time when time_of_day is an empty array', () => {
+    const med: MedicationRecord = {
+      id: 'med-empty-times',
+      patient_id: 'p-1',
+      tenant_id: 't-1',
+      status: 'active',
+      code: { text: 'Metformin' },
+      start_date: '2026-03-01',
+      dosage: '500mg',
+      frequency: { type: 'daily', frequency: 1, time_of_day: [] },
+      created_at: '2026-01-01',
+    } as MedicationRecord;
+    const events = adaptMedicationToEvents(med, RANGE_START, RANGE_END);
+    expect(events.length).toBeGreaterThan(0);
+    expect(events[0].time).toBe('09:00');
+  });
+
   it('non-active med emits a single point event on start_date', () => {
     const med: MedicationRecord = {
       id: 'med-2',
@@ -647,5 +664,79 @@ describe('adaptMedicationToEvents — wire-cased status', () => {
     } as MedicationRecord;
     const events = adaptMedicationToEvents(med, RANGE_START, RANGE_END);
     expect(events).toHaveLength(1);
+  });
+});
+
+describe('calendar rich-text normalization', () => {
+  it('collapses examination HTML notes and Markdown impressions to plain subtitles', () => {
+    const html = adaptExaminationToEvent({
+      id: 'exam-html',
+      examination_date: '2026-03-10T10:00:00Z',
+      category: 'Cardiology',
+      notes: '<p>Routine <strong>checkup</strong></p>',
+    });
+    expect(html!.subtitle).toBe('Routine checkup');
+    expect(html!.subtitle).not.toMatch(/<[^>]+>/);
+
+    const md = adaptExaminationToEvent({
+      id: 'exam-md',
+      examination_date: '2026-03-10T10:00:00Z',
+      category: 'Cardiology',
+      impressions: '**Mild** findings',
+    });
+    expect(md!.subtitle).toBe('Mild findings');
+  });
+
+  it('collapses medication HTML dosage to a plain subtitle', () => {
+    const med: MedicationRecord = {
+      id: 'med-html',
+      patient_id: 'p-1',
+      tenant_id: 't-1',
+      status: 'active',
+      code: { text: 'Aspirin' },
+      start_date: '2026-03-01',
+      dosage: '<b>100&nbsp;mg</b>',
+      frequency: { type: 'daily', frequency: 1, time_of_day: ['08:00'] },
+      created_at: '2026-01-01',
+    } as MedicationRecord;
+    const events = adaptMedicationToEvents(med, RANGE_START, RANGE_END);
+    expect(events[0].subtitle).toBe('100 mg');
+    expect(events[0].subtitle).not.toContain('<');
+  });
+
+  it('strips HTML and Markdown from clinical-event titles/subtitles and occurrences', () => {
+    const stateEvent = makeEvent({
+      id: 'rich-state',
+      title: '<b>Headache</b>',
+      description: '<p>Started after <em>lunch</em>.</p>',
+      status: ClinicalEventStatus.ACTIVE,
+      onset_date: '2026-03-05',
+    });
+    const [state] = adaptClinicalEventToEvents(stateEvent, RANGE_START, RANGE_END);
+    expect(state.title).toBe('Headache');
+    expect(state.subtitle).toBe('Started after lunch.');
+    expect(state.subtitle).not.toMatch(/<[^>]+>/);
+
+    const occurrenceEvent = makeEvent({
+      id: 'rich-occ',
+      status: ClinicalEventStatus.ACTIVE,
+      onset_date: '2026-03-01',
+      occurrences: [{ date: '2026-03-10', notes: '<p>Severe flare</p>' }],
+      event_metadata: {},
+    });
+    const occ = adaptClinicalEventToEvents(occurrenceEvent, RANGE_START, RANGE_END)
+      .find(e => e.id.includes('-occ-'));
+    expect(occ!.subtitle).toBe('Severe flare');
+    expect(occ!.subtitle).not.toContain('<p>');
+
+    const recurring = makeEvent({
+      id: 'rich-rec',
+      status: ClinicalEventStatus.ACTIVE,
+      onset_date: '2026-03-01',
+      description: 'Take **with food**',
+      event_metadata: { frequency: 'daily', interval: 1 },
+    });
+    const recEvents = adaptClinicalEventToEvents(recurring, RANGE_START, RANGE_END);
+    expect(recEvents[0].subtitle).toBe('Take with food');
   });
 });

@@ -57,11 +57,11 @@ function DiffPayload({ title, payload }: { title: string; payload: Record<string
   if (!payload || Object.keys(payload).length === 0) return null;
   return (
     <div className="min-w-0">
-      <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1">{title}</p>
+      <p className="text-[10px] font-black uppercase tracking-widest text-muted-fg mb-1">{title}</p>
       <ul className="space-y-1" data-testid={`audit-diff-${title}`}>
         {Object.entries(payload).map(([key, value]) => (
           <li key={key} className="text-xs font-mono break-all">
-            <span className="text-gray-500 dark:text-dark-muted">{key}: </span>
+            <span className="text-muted-fg dark:text-dark-muted">{key}: </span>
             {isRedacted(value) ? (
               <span className="text-amber-700 dark:text-amber-400 italic" title={String(value)}>
                 {t('admin.audit.redacted')}
@@ -95,11 +95,11 @@ function RowHashCell({ label, value }: { label: string; value: string | null | u
       <button
         type="button"
         onClick={copy}
-        className="p-0.5 text-gray-400 hover:text-blue-600"
+        className="p-0.5 text-muted-fg hover:text-blue-600"
         aria-label={t('admin.audit.copy_hash', { label })}
         title={t('admin.audit.copy_hash', { label })}
       >
-        {copied ? <ShieldCheck className="w-3 h-3 text-green-600" /> : <Copy className="w-3 h-3" />}
+        {copied ? <ShieldCheck className="w-3 h-3 text-green-700 dark:text-green-400" /> : <Copy className="w-3 h-3" />}
       </button>
     </span>
   );
@@ -140,7 +140,7 @@ function EventRow({ event }: { event: AuditEvent }) {
         <td className="px-3 py-2 text-xs text-gray-600 dark:text-dark-muted">
           {event.resource_type}
           {event.resource_id && (
-            <span className="ml-1 font-mono text-gray-400" title={event.resource_id}>
+            <span className="ml-1 font-mono text-muted-fg" title={event.resource_id}>
               {shortId(event.resource_id)}
             </span>
           )}
@@ -148,10 +148,10 @@ function EventRow({ event }: { event: AuditEvent }) {
         <td className="px-3 py-2">
           <OutcomeBadge outcome={event.outcome} />
         </td>
-        <td className="px-3 py-2 text-xs text-gray-500 dark:text-dark-muted">
+        <td className="px-3 py-2 text-xs text-muted-fg dark:text-dark-muted">
           {event.seq ?? '—'}
           {!event.tenant_id && (
-            <span className="ml-1 text-[10px] uppercase text-gray-400">{t('admin.audit.system_row')}</span>
+            <span className="ml-1 text-[10px] uppercase text-muted-fg">{t('admin.audit.system_row')}</span>
           )}
         </td>
         <td className="px-3 py-2">
@@ -161,7 +161,7 @@ function EventRow({ event }: { event: AuditEvent }) {
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
-            className="p-1 text-gray-400 hover:text-blue-600"
+            className="p-1 text-muted-fg hover:text-blue-600"
             aria-label={t('admin.audit.toggle_row')}
             aria-expanded={expanded}
             data-testid="audit-row-toggle"
@@ -177,7 +177,7 @@ function EventRow({ event }: { event: AuditEvent }) {
               <DiffPayload title="old_value" payload={event.old_value} /> {/* # gate-allow: *, audit diff */}
               <DiffPayload title="new_value" payload={event.new_value} />
             </div>
-            <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-[11px] text-gray-400 font-mono">
+            <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-[11px] text-muted-fg font-mono">
               <span data-testid="audit-chain-key">
                 {t('admin.audit.chain_key')}: {event.chain_key ?? '—'}
               </span>
@@ -253,12 +253,12 @@ function RetentionCard() {
         {retention.policies.map((policy) => (
           <li key={`${policy.scope}:${policy.scope_value}`} className="text-xs text-gray-600 dark:text-dark-muted">
             <code className="font-mono">{policy.scope_value}</code> · {policy.action} · {policy.days}d
-            {!policy.enabled && <span className="ml-1 text-gray-400">({t('admin.audit.retention_disabled')})</span>}
+            {!policy.enabled && <span className="ml-1 text-muted-fg">({t('admin.audit.retention_disabled')})</span>}
           </li>
         ))}
       </ul>
-      <p className="text-xs text-gray-400">{retention.notes}</p>
-      <p className="text-xs text-gray-400" data-testid="audit-legal-holds">
+      <p className="text-xs text-muted-fg">{retention.notes}</p>
+      <p className="text-xs text-muted-fg" data-testid="audit-legal-holds">
         {t('admin.audit.legal_holds_null')}
       </p>
     </div>
@@ -417,7 +417,7 @@ export default function AuditViewer() {
           {isSystemAdmin && (
             <>
               <div>
-                <label htmlFor="audit-tenant" className="block text-xs font-bold text-gray-500 dark:text-dark-muted mb-1">
+                <label htmlFor="audit-tenant" className="block text-xs font-bold text-muted-fg dark:text-dark-muted mb-1">
                   {t('admin.audit.filter_tenant')}
                 </label>
                 <select
@@ -468,7 +468,7 @@ export default function AuditViewer() {
             </>
           )}
           <div>
-            <label htmlFor="audit-user" className="block text-xs font-bold text-gray-500 dark:text-dark-muted mb-1">
+            <label htmlFor="audit-user" className="block text-xs font-bold text-muted-fg dark:text-dark-muted mb-1">
               {t('admin.audit.filter_actor')}
             </label>
             <input
@@ -484,7 +484,7 @@ export default function AuditViewer() {
             />
           </div>
           <div>
-            <label htmlFor="audit-resource-type" className="block text-xs font-bold text-gray-500 dark:text-dark-muted mb-1">
+            <label htmlFor="audit-resource-type" className="block text-xs font-bold text-muted-fg dark:text-dark-muted mb-1">
               {t('admin.audit.filter_resource_type')}
             </label>
             <input
@@ -500,7 +500,7 @@ export default function AuditViewer() {
             />
           </div>
           <div>
-            <label htmlFor="audit-resource-id" className="block text-xs font-bold text-gray-500 dark:text-dark-muted mb-1">
+            <label htmlFor="audit-resource-id" className="block text-xs font-bold text-muted-fg dark:text-dark-muted mb-1">
               {t('admin.audit.filter_resource_id')}
             </label>
             <input
@@ -515,7 +515,7 @@ export default function AuditViewer() {
             />
           </div>
           <div>
-            <label htmlFor="audit-action" className="block text-xs font-bold text-gray-500 dark:text-dark-muted mb-1">
+            <label htmlFor="audit-action" className="block text-xs font-bold text-muted-fg dark:text-dark-muted mb-1">
               {t('admin.audit.filter_action')}
             </label>
             <input
@@ -531,7 +531,7 @@ export default function AuditViewer() {
             />
           </div>
           <div>
-            <label htmlFor="audit-outcome" className="block text-xs font-bold text-gray-500 dark:text-dark-muted mb-1">
+            <label htmlFor="audit-outcome" className="block text-xs font-bold text-muted-fg dark:text-dark-muted mb-1">
               {t('admin.audit.filter_outcome')}
             </label>
             <select
@@ -553,7 +553,7 @@ export default function AuditViewer() {
             </select>
           </div>
           <div>
-            <label htmlFor="audit-date-from" className="block text-xs font-bold text-gray-500 dark:text-dark-muted mb-1">
+            <label htmlFor="audit-date-from" className="block text-xs font-bold text-muted-fg dark:text-dark-muted mb-1">
               {t('admin.audit.filter_from')}
             </label>
             <input
@@ -568,7 +568,7 @@ export default function AuditViewer() {
             />
           </div>
           <div>
-            <label htmlFor="audit-date-to" className="block text-xs font-bold text-gray-500 dark:text-dark-muted mb-1">
+            <label htmlFor="audit-date-to" className="block text-xs font-bold text-muted-fg dark:text-dark-muted mb-1">
               {t('admin.audit.filter_to')}
             </label>
             <input
@@ -617,7 +617,7 @@ export default function AuditViewer() {
               {verifying ? t('admin.audit.verifying') : t('admin.audit.verify')}
             </button>
           )}
-          <span className="ml-auto text-xs text-gray-400" data-testid="audit-total">
+          <span className="ml-auto text-xs text-muted-fg" data-testid="audit-total">
             {t('admin.audit.total', { count: total })}
           </span>
         </div>
@@ -639,7 +639,7 @@ export default function AuditViewer() {
         {loading ? (
           <LoadingState variant="inline" showText={false} message="" />
         ) : events.length === 0 ? (
-          <p className="px-6 py-10 text-center text-sm text-gray-400" data-testid="audit-empty">
+          <p className="px-6 py-10 text-center text-sm text-muted-fg" data-testid="audit-empty">
             {t('admin.audit.empty')}
           </p>
         ) : (
@@ -665,7 +665,7 @@ export default function AuditViewer() {
                   ).map((key) => (
                     <th
                       key={key}
-                      className="px-3 py-2 text-[10px] font-black uppercase tracking-widest text-gray-400"
+                      className="px-3 py-2 text-[10px] font-black uppercase tracking-widest text-muted-fg"
                     >
                       {t(`admin.audit.${key}`)}
                     </th>
@@ -684,7 +684,7 @@ export default function AuditViewer() {
       </div>
 
       <div className="flex items-center justify-between" data-testid="audit-pagination">
-        <label htmlFor="audit-limit" className="text-xs text-gray-400">
+        <label htmlFor="audit-limit" className="text-xs text-muted-fg">
           {t('admin.audit.page_size')}
           <select
             id="audit-limit"
@@ -712,7 +712,7 @@ export default function AuditViewer() {
           >
             ← {t('admin.audit.prev')}
           </button>
-          <span className="text-xs text-gray-400">
+          <span className="text-xs text-muted-fg">
             {total === 0 ? 0 : offset + 1}–{Math.min(offset + limit, total)} / {total}
           </span>
           <button

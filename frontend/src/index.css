@@ -31,8 +31,27 @@
   --color-brand-800: #1e40af;
   --color-brand-900: #1e3a8a;
   --color-brand-navy: #1a2b4b;
-  --color-brand-cyan: #0088cc;
-  --color-brand-cyanHover: #0077b3;
+  --color-brand-cyan: #0077b3;
+  --color-brand-cyan-hover: #006699;
+
+  /* Semantic AA tokens (light + dark resolved via theme.css). */
+  --color-fg: var(--as-fg);
+  --color-muted-fg: var(--as-muted-fg);
+  --color-surface: var(--as-surface);
+  --color-surface-raised: var(--as-surface-raised);
+  --color-muted: var(--as-muted);
+  --color-primary: var(--as-primary);
+  --color-primary-fg: var(--as-primary-fg);
+  --color-primary-tint: var(--as-primary-tint);
+  --color-primary-on-tint: var(--as-primary-on-tint);
+  --color-success: var(--as-success);
+  --color-success-fg: var(--as-success-fg);
+  --color-warning: var(--as-warning);
+  --color-warning-fg: var(--as-warning-fg);
+  --color-danger: var(--as-danger);
+  --color-danger-fg: var(--as-danger-fg);
+  --color-ai: var(--as-ai);
+  --color-ai-fg: var(--as-ai-fg);
 
   --color-dark-bg: #0f172a;
   --color-dark-surface: #1e293b;
@@ -42,6 +61,11 @@
   --color-dark-primary: #3b82f6;
   --color-dark-hover: #1e293b;
 
+  /* Layer scale (low -> high): content < sticky toolbar (450) < header (500)
+     < header popovers/panels (550-600) < mobile sidebar backdrop (900) <
+     sidebar (950) < modal/backdrop (1000) < popover menus (1050) < drawers
+     (1100) < toasts (1200). Modals/popovers must use the tokens below so the
+     app shell (header, sidebar, side panels) always stays underneath them. */
   --z-index-dropdown: 100;
   --z-index-modal: 1000;
   --z-index-popover: 1050;
@@ -144,11 +168,12 @@
    into library internals (plan 247 §3). */
 @layer utilities {
   .persona-switcher-on-brand {
-    --as-fg: white;
-    --as-muted-fg: rgb(255 255 255 / 0.72);
-    --as-secondary: rgb(255 255 255 / 0.14);
-    --as-border: rgb(255 255 255 / 0.28);
-    --as-focus-ring: white;
+    --as-fg: #ffffff;
+    --as-muted-fg: rgb(255 255 255 / 0.95);
+    --as-secondary: rgb(0 0 0 / 0.2);
+    --as-secondary-fg: #ffffff;
+    --as-border: rgb(255 255 255 / 0.75);
+    --as-focus-ring: #ffffff;
   }
 }
 
@@ -279,7 +304,7 @@
 
   /* Global focus rings for dark mode inputs/buttons */
   .dark *:focus-visible {
-    outline: 2px solid #3b82f6;
+    outline: 2px solid var(--as-focus-ring);
     outline-offset: 2px;
   }
 

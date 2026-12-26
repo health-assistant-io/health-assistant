@@ -213,7 +213,7 @@
     "loading_examination_details": "Loading examination details...",
     "no_events": "No events",
     "no_upcoming_events": "No upcoming events",
-    "no_past_events": "No past events this month",
+    "no_past_events": "No events this month",
     "remove_named": "Remove {{name}}",
     "all_day": "All day",
     "app_name": "Health Assistant",
@@ -328,7 +328,16 @@
     "layout_name_label": "Layout name",
     "smart_overview_name": "Smart Overview",
     "toggle_sparkline": "Toggle Sparkline",
-    "change_icon": "Change card icon"
+    "change_icon": "Change card icon",
+    "calendar_settings": {
+      "title": "Calendar settings",
+      "view_mode": "Default view",
+      "display": "Display",
+      "compact_mode": "Compact card mode",
+      "hide_header": "Hide calendar header",
+      "categories": "Included categories",
+      "apply": "Apply & save"
+    }
   },
   "patients": {
     "directory": "Patients Directory",
@@ -780,7 +789,6 @@
     "info_text": "Snapshot of the patient's most out-of-range biomarkers (highlighted first) with sparkline trends over the last 30 days. Click a tile to open the full longitudinal chart.",
     "no_trends_yet": "No biomarker data yet",
     "single_reading": "Single reading",
-    "trend_for": "Trend for {{name}}",
     "tab_relations": "Relations",
     "tab_trend": "Trend",
     "tab_clinical": "Clinical",
@@ -1980,13 +1988,18 @@
       "mfa_help": "Members with a selected role must enroll a second factor before sign-in completes. SYSTEM_ADMIN is always required and cannot be waived.",
       "mfa_roles_label": "Require MFA for roles",
       "mfa_always_on": "always required",
+      "state_on": "ON",
+      "state_off": "OFF",
       "mfa_system_admin_help": "SYSTEM_ADMIN MFA can never be waived.",
       "idle_label": "Idle timeout (minutes)",
       "idle_help": "Sign out sessions idle for longer. Empty = platform default.",
+      "idle_placeholder": "Off — no idle timeout",
       "max_age_label": "Session lifetime (hours)",
       "max_age_help": "Hard cap on how long a session can live. Empty = platform default.",
+      "max_age_placeholder": "Default: 30 days",
       "concurrent_label": "Concurrent sessions",
       "concurrent_help": "Maximum devices per user; beyond it the longest-lived (first-created) session is signed out. Empty = unlimited.",
+      "concurrent_placeholder": "Unlimited",
       "ip_section": "IP allowlist",
       "ip_help": "Only these CIDR ranges may sign in or refresh a session. Empty = any address.",
       "ip_add": "Add",
@@ -4467,7 +4480,10 @@
     "clinical_details": "Clinical Details",
     "no_clinical_details": "No additional clinical details available for this record.",
     "indication_reason": "Indication / Reason",
-    "go_to_record": "Go to Record"
+    "go_to_record": "Go to Record",
+    "timeline_events": "Timeline events",
+    "no_events_in_range": "No events in this range",
+    "no_events_in_range_hint": "Try another date range or adjust your filters."
   },
   "export_import": {
     "title": "Export & Import (Backup)",
