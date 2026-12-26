@@ -966,7 +966,7 @@ const ExaminationDetail = () => {
                            />
                         ) : (
                            examination?.organization ? (
-                              <Link to={`/organizations/${examination.organization.id}`} className="font-bold text-blue-600 hover:underline">
+                              <Link to={`/organizations/${examination.organization.id}`} className="px-3 py-1.5 font-bold text-blue-600 hover:underline">
                                  {examination.organization.name}
                               </Link>
                            ) : (
@@ -1061,7 +1061,7 @@ const ExaminationDetail = () => {
                           {t('biomarkers.data_modes.raw')}
                         </button>
                     </div>
-                    <button onClick={() => handleTabChange('biomarkers')} className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase hover:underline">{t('examination_detail.widgets.full_report')} &rarr;</button>
+                    <button onClick={() => handleTabChange('biomarkers')} className="min-h-6 text-xs font-bold text-blue-600 dark:text-blue-400 uppercase hover:underline">{t('examination_detail.widgets.full_report')} &rarr;</button>
                   </div>
                </div>
                
@@ -1138,7 +1138,7 @@ const ExaminationDetail = () => {
                               {hasNotesDraft && !isGlobalEditing && (
                                  <button 
                                     onClick={applyNotesDraft} 
-                                    className="flex items-center gap-1 px-2 py-0.5 bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 rounded-full text-[10px] font-bold border border-amber-200 animate-pulse hover:animate-none"
+                                    className="flex items-center gap-1 px-2 py-1.5 bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 rounded-full text-[10px] font-bold border border-amber-200 animate-pulse hover:animate-none"
                                  >
                                     <RotateCcw className="w-2.5 h-2.5" />
                                     <span>{t('examination_detail.overview.restore_draft')}</span>
@@ -1166,7 +1166,7 @@ const ExaminationDetail = () => {
                                {hasPatientNotesDraft && !isGlobalEditing && (
                                   <button 
                                      onClick={applyPatientNotesDraft} 
-                                     className="flex items-center gap-1 px-2 py-0.5 bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400 rounded-full text-[10px] font-bold border border-indigo-200 animate-pulse hover:animate-none"
+                                     className="flex items-center gap-1 px-2 py-1.5 bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400 rounded-full text-[10px] font-bold border border-indigo-200 animate-pulse hover:animate-none"
                                   >
                                      <RotateCcw className="w-2.5 h-2.5" />
                                      <span>{t('examination_detail.overview.restore_draft')}</span>
@@ -1423,7 +1423,7 @@ const ExaminationDetail = () => {
                                     onClick={() => handleToggleInclusion(doc.id, doc.include_in_extraction)}
                                     aria-pressed={doc.include_in_extraction}
                                     title={doc.include_in_extraction ? 'AI extraction enabled — click to disable' : 'AI extraction disabled — click to enable'}
-                                    className={`flex items-center gap-1 px-2 py-1 rounded-lg transition-all border ${
+                                    className={`flex items-center gap-1 px-2 py-1.5 rounded-lg transition-all border ${
                                        doc.include_in_extraction
                                           ? 'bg-indigo-500/10 border-indigo-500/30 shadow-xs hover:bg-indigo-500/20'
                                           : 'bg-gray-500/5 border-transparent hover:bg-gray-500/10 hover:border-gray-300/30'
@@ -1470,15 +1470,15 @@ const ExaminationDetail = () => {
 
                                   {doc.error_message && (
                                     <div className="mt-1">
-                                      <span className={`text-[9px] text-red-700 dark:text-red-400 font-bold leading-snug cursor-pointer whitespace-normal block ${expandedErrorId === doc.id ? '' : 'line-clamp-2 max-w-[150px]'}`}
+                                      <span className={`text-[9px] text-red-700 dark:text-red-400 font-bold leading-snug cursor-pointer whitespace-normal block min-h-6 ${expandedErrorId === doc.id ? '' : 'line-clamp-2 max-w-[150px]'}`}
                                             onClick={(e) => { e.stopPropagation(); setExpandedErrorId(expandedErrorId === doc.id ? null : doc.id); }}>
                                         {doc.error_message}
                                       </span>
                                       {expandedErrorId !== doc.id && doc.error_message.length > 50 && (
-                                        <button type="button" onClick={(e) => { e.stopPropagation(); setExpandedErrorId(doc.id); }} className="text-[8px] font-black uppercase text-red-700 dark:text-red-400 hover:text-red-600 mt-0.5">{t('common.show_more')}</button>
+                                        <button type="button" onClick={(e) => { e.stopPropagation(); setExpandedErrorId(doc.id); }} className="min-h-6 text-[8px] font-black uppercase text-red-700 dark:text-red-400 hover:text-red-600 mt-0.5">{t('common.show_more')}</button>
                                       )}
                                       {expandedErrorId === doc.id && (
-                                        <button type="button" onClick={(e) => { e.stopPropagation(); setExpandedErrorId(null); }} className="text-[8px] font-black uppercase text-red-700 dark:text-red-400 hover:text-red-600 mt-0.5">{t('common.show_less')}</button>
+                                        <button type="button" onClick={(e) => { e.stopPropagation(); setExpandedErrorId(null); }} className="min-h-6 text-[8px] font-black uppercase text-red-700 dark:text-red-400 hover:text-red-600 mt-0.5">{t('common.show_less')}</button>
                                       )}
                                     </div>
                                   )}

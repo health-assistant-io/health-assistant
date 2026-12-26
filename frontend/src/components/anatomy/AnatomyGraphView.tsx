@@ -14,6 +14,7 @@ import type {
   AnatomyCategory,
 } from '../../types/anatomy';
 import { CATEGORY_COLORS } from '../../types/anatomy';
+import { anatomyHue, categoryForeground } from './AnatomyDetail';
 import { useTranslation } from 'react-i18next';
 
 interface Props {
@@ -92,14 +93,15 @@ export const AnatomyGraphView: React.FC<Props> = ({
       const isRoot = n.id === rootId;
       const isSelected = n.id === selectedNodeId;
       const dimmed = isDimmed(n.category);
+      const hue = anatomyHue(n);
       return {
         id: n.id,
         data: { label: n.name },
         position: pos,
         style: {
-          color: '#fff',
+          color: categoryForeground(hue),
           borderRadius: '8px',
-          background: CATEGORY_COLORS[n.category],
+          background: hue,
           border: isSelected
             ? `3px solid #1d4ed8`
             : isRoot

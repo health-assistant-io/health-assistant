@@ -13,7 +13,7 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { AnatomyStructure, AnatomyRelatedResponse } from '../../types/anatomy';
+import type { AnatomyStructure, AnatomyRelatedResponse, AnatomyCategory } from '../../types/anatomy';
 import { CATEGORY_COLORS } from '../../types/anatomy';
 import { OrganPreview } from './OrganPreview';
 import { markerForStructure, useAnatomyAtlas } from './atlas';
@@ -25,6 +25,73 @@ interface Props {
   onSelectRelated: (structure: AnatomyStructure) => void;
   /** Opens the relationship graph modal. */
   onViewGraph: () => void;
+}
+
+function hexLuminance(hex: string): number {
+  const raw = hex.replace('#', '');
+  const channels = [0, 2, 4].map((offset) => parseInt(raw.slice(offset, offset + 2), 16) / 255);
+  const linear = channels.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * linear[0]! + 0.7152 * linear[1]! + 0.0722 * linear[2]!;
+}
+
+function contrastRatio(fg: string, bg: string): number {
+  const a = hexLuminance(fg);
+  const b = hexLuminance(bg);
+  const [light, dark] = a > b ? [a, b] : [b, a];
+  return (light + 0.05) / (dark + 0.05);
+}
+
+const SLUG_TO_CATEGORY: Record<string, AnatomyCategory> = {
+  system: 'SYSTEM',
+  region: 'REGION',
+  organ: 'ORGAN',
+  'organ-part': 'ORGAN_PART',
+  tissue: 'TISSUE',
+  cell: 'CELL',
+  substance: 'SUBSTANCE',
+  joint: 'JOINT',
+  other: 'OTHER',
+  'other-anatomy': 'OTHER',
+};
+
+/** Visible contrast-safe default: OTHER hue with its pinned white foreground. */
+export const FALLBACK_HUE = CATEGORY_COLORS.OTHER;
+
+/**
+ * Resolve the AnatomyCategory key for a structure from the backend fields that
+ * actually carry taxonomy: the uppercase `category` when present, else the
+ * canonical lowercase `class_concept_slug`; unmapped (and inherited-property)
+ * slugs fall back to OTHER.
+ */
+export function anatomyCategoryKeyOf(structure: {
+  category?: AnatomyCategory | string | null;
+  class_concept_slug?: string | null;
+}): AnatomyCategory {
+  const category = structure.category;
+  if (category && Object.prototype.hasOwnProperty.call(CATEGORY_COLORS, category)) {
+    return category as AnatomyCategory;
+  }
+  const slug = (structure.class_concept_slug ?? '').toLowerCase();
+  return Object.prototype.hasOwnProperty.call(SLUG_TO_CATEGORY, slug)
+    ? SLUG_TO_CATEGORY[slug]!
+    : 'OTHER';
+}
+
+/** CATEGORY_COLORS hue for a structure — never undefined (OTHER fallback). */
+export function anatomyHue(structure: {
+  category?: AnatomyCategory | string | null;
+  class_concept_slug?: string | null;
+}): string {
+  return CATEGORY_COLORS[anatomyCategoryKeyOf(structure)];
+}
+
+/** Pinned per-hue AA foreground for CATEGORY_COLORS surfaces (HITL-UX-02 C):
+ * `#000000` for the CATEGORY_FILTERS hues + SUBSTANCE, `#ffffff` for OTHER.
+ * A missing/invalid hue pairs with the visible OTHER fallback — the returned
+ * foreground is always AA against its paired background, never white-on-white. */
+export function categoryForeground(background?: string | null): string {
+  const hue = background && /^#[0-9a-fA-F]{6}$/.test(background) ? background : FALLBACK_HUE;
+  return contrastRatio('#000000', hue) >= contrastRatio('#ffffff', hue) ? '#000000' : '#ffffff';
 }
 
 const CATEGORY_ICONS: Record<string, React.ReactNode> = {
@@ -51,7 +118,7 @@ export const AnatomyDetail: React.FC<Props> = ({
   const children = related?.outgoing ?? [];
   const parentCount = parents.length;
   const childCount = children.length;
-  const categoryColor = CATEGORY_COLORS[structure.category];
+  const categoryColor = anatomyHue(structure);
   const { figureSlug: markerFigure, marker } = markerForStructure(structure, figureOrder);
 
   const [showParents, setShowParents] = useState(false);
@@ -75,7 +142,7 @@ export const AnatomyDetail: React.FC<Props> = ({
             <div className="flex items-center gap-2 min-w-0">
               <span
                 className="w-2 h-2 rounded-full shrink-0"
-                style={{ background: CATEGORY_COLORS[rel.structure.category] }}
+                style={{ background: anatomyHue(rel.structure) }}
               />
               <span className="font-medium text-gray-700 dark:text-dark-text truncate">
                 {rel.structure.name}
@@ -99,10 +166,10 @@ export const AnatomyDetail: React.FC<Props> = ({
       >
         <div className="flex items-start gap-3">
           <div
-            className="w-12 h-12 rounded-xl flex items-center justify-center text-white shrink-0"
-            style={{ background: categoryColor }}
+            className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
+            style={{ background: categoryColor, color: categoryForeground(categoryColor) }}
           >
-            {CATEGORY_ICONS[structure.category]}
+            {CATEGORY_ICONS[anatomyCategoryKeyOf(structure)]}
           </div>
           <div className="flex-1 min-w-0">
             <h3 className="text-lg font-bold text-gray-900 dark:text-dark-text truncate">
@@ -110,8 +177,8 @@ export const AnatomyDetail: React.FC<Props> = ({
             </h3>
             <div className="flex items-center gap-2 mt-1 flex-wrap">
               <span
-                className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full text-white"
-                style={{ background: categoryColor }}
+                className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full"
+                style={{ background: categoryColor, color: categoryForeground(categoryColor) }}
               >
                 {anatomyCategoryLabel(t, structure)}
               </span>
@@ -142,8 +209,8 @@ export const AnatomyDetail: React.FC<Props> = ({
         <div className="mt-3 flex gap-2">
           <button
             onClick={onViewGraph}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-white text-[10px] font-black uppercase tracking-widest transition-all hover:brightness-110 active:scale-[0.98]"
-            style={{ background: categoryColor }}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all hover:underline active:scale-[0.98]"
+            style={{ background: categoryColor, color: categoryForeground(categoryColor) }}
           >
             <Network className="w-3 h-3" />
             {t('anatomy.view_graph')}

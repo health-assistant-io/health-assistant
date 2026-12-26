@@ -18,7 +18,8 @@ import type {
   AnatomyGraphNodeItem,
   AnatomyCategory,
 } from '../../types/anatomy';
-import { CATEGORY_COLORS, CATEGORY_LABELS } from '../../types/anatomy';
+import { CATEGORY_COLORS } from '../../types/anatomy';
+import { anatomyCategoryKeyOf, anatomyHue, categoryForeground } from './AnatomyDetail';
 import { anatomyCategoryLabel } from '../../utils/anatomyCategory';
 
 const MAX_DEPTH = 3;
@@ -89,7 +90,7 @@ export const AnatomyGraphModal: React.FC<Props> = ({
   // Categories present in the current graph (drives the legend).
   const presentCategories = useMemo(() => {
     const set = new Set<AnatomyCategory>();
-    nodes.forEach((n) => set.add(n.category));
+    nodes.forEach((n) => set.add(anatomyCategoryKeyOf(n)));
     return Array.from(set);
   }, [nodes]);
 
@@ -216,7 +217,7 @@ export const AnatomyGraphModal: React.FC<Props> = ({
             <div className="flex items-center gap-2 min-w-0">
               <span
                 className="w-2.5 h-2.5 rounded-full shrink-0"
-                style={{ background: CATEGORY_COLORS[selectedNode.category] }}
+                style={{ background: anatomyHue(selectedNode) }}
               />
               <span className="text-sm font-bold text-gray-800 dark:text-dark-text truncate">
                 {selectedNode.name}
@@ -240,8 +241,11 @@ export const AnatomyGraphModal: React.FC<Props> = ({
               {onNavigate && (
                 <button
                   onClick={handleOpenSelected}
-                  className="flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest text-white transition-colors"
-                  style={{ background: CATEGORY_COLORS[selectedNode.category] }}
+                  className="flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest transition-colors"
+                  style={{
+                    background: anatomyHue(selectedNode),
+                    color: categoryForeground(anatomyHue(selectedNode)),
+                  }}
                 >
                   <ExternalLink className="w-3 h-3" />
                   {t('anatomy.graph_open')}
@@ -275,7 +279,7 @@ export const AnatomyGraphModal: React.FC<Props> = ({
                     opacity: hidden ? 0.3 : 1,
                   }}
                 />
-                {CATEGORY_LABELS[cat]}
+                {anatomyCategoryLabel(t, { category: cat, name: cat })}
               </button>
             );
           })}

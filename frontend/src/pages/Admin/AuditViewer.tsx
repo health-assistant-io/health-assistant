@@ -95,7 +95,7 @@ function RowHashCell({ label, value }: { label: string; value: string | null | u
       <button
         type="button"
         onClick={copy}
-        className="p-0.5 text-muted-fg hover:text-blue-600"
+        className="p-1.5 text-muted-fg hover:text-blue-600"
         aria-label={t('admin.audit.copy_hash', { label })}
         title={t('admin.audit.copy_hash', { label })}
       >
@@ -161,7 +161,7 @@ function EventRow({ event }: { event: AuditEvent }) {
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
-            className="p-1 text-muted-fg hover:text-blue-600"
+            className="p-1.5 text-muted-fg hover:text-blue-600"
             aria-label={t('admin.audit.toggle_row')}
             aria-expanded={expanded}
             data-testid="audit-row-toggle"
@@ -693,7 +693,7 @@ export default function AuditViewer() {
               setOffset(0);
               setLimit(Number(e.target.value));
             }}
-            className="ml-2 px-2 py-1 border border-gray-200 dark:border-dark-border rounded-lg text-xs dark:bg-dark-border dark:text-dark-text"
+            className="ml-2 px-2 py-1.5 min-w-6 border border-gray-200 dark:border-dark-border rounded-lg text-xs dark:bg-dark-border dark:text-dark-text"
           >
             {PAGE_SIZES.map((size) => (
               <option key={size} value={size}>
