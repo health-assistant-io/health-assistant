@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The doctor page lists every visit the doctor is on.** It filtered the 50
+  newest visits in the browser, so a doctor seen only earlier showed "0
+  examinations". `GET /api/v1/examinations` now takes a `doctor_id` filter, and
+  its pages are ordered by date and then id, so visits on the same day cannot
+  repeat or go missing between pages.
 - **WCAG 2.5.8 touch-target hardening (≥24×24 CSS px) and anatomy category-color
   contrast.** The anatomy category filter chips, figure select and Clear
   button, the audit viewer row copy/expand controls and page-size select, the
