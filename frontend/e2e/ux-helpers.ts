@@ -180,6 +180,12 @@ export function installReadOnlyGuard(
   if (page && typeof (page as any).routeWebSocket === 'function') {
     (page as any).routeWebSocket('**', wsHandler).catch(() => undefined);
   }
+  context.on('close', () => {
+    if (state.reported || state.noReport) return;
+    try {
+      writeGuardReportSnapshot(context, 'matrix', `auto-${state.contextId}`, { autoFlushed: true });
+    } catch { /* best effort on close */ }
+  });
   return state;
 }
 

@@ -166,7 +166,7 @@ export function compareSnapshots(before, after, guard, opts = {}) {
         }
         return set;
       })();
-  const mutableTables = new Set(['auth_sessions', 'audit_events', 'notifications', 'notification_recipients', 'notification_deliveries', 'notification_dedup_claims', 'notification_subscriptions', 'users']);
+  const mutableTables = new Set(['auth_sessions', 'audit_events', 'audit_chain_heads', 'notifications', 'notification_recipients', 'notification_deliveries', 'notification_dedup_claims', 'notification_subscriptions', 'users']);
   const tableNames = new Set([...Object.keys(bTables), ...Object.keys(aTables)]);
   for (const table of tableNames) {
     const b = bTables[table];
@@ -188,6 +188,25 @@ export function compareSnapshots(before, after, guard, opts = {}) {
           const trackedOk = tracked ? tracked.has(key) : false;
           if (!synthetic && !trackedOk) errors.push('third-account users row changed');
         }
+      }
+      continue;
+    }
+    if (table === 'audit_chain_heads') {
+      if (b.count !== a.count) errors.push(`audit_chain_heads row count changed before=${b.count} after=${a.count}`);
+      const bKeys = new Set(b.rows.map((r) => r.key));
+      const aKeys = new Set(a.rows.map((r) => r.key));
+      for (const k of bKeys) if (!aKeys.has(k)) errors.push('audit_chain_heads row removed');
+      for (const k of aKeys) if (!bKeys.has(k)) errors.push('audit_chain_heads row added');
+      const bAudit = new Map((bTables.audit_events?.rows || []).map((r) => [r.key, r]));
+      const addedAudit = (aTables.audit_events?.rows || []).filter((r) => !bAudit.has(r.key));
+      const changedHeads = a.rows.filter((r) => {
+        const old = b.rows.find((x) => x.key === r.key);
+        return old && old.hash !== r.hash;
+      });
+      if (changedHeads.length && addedAudit.length === 0) errors.push('audit_chain_heads changed without new audit rows');
+      for (const row of addedAudit) {
+        const ck = String(row.meta?.chain_key || '');
+        if (!aKeys.has(ck)) errors.push('audit row references missing chain head');
       }
       continue;
     }
@@ -213,7 +232,7 @@ export function compareSnapshots(before, after, guard, opts = {}) {
         if (!nrow || nrow.hash !== r.hash) errors.push('pre-existing audit row mutated/deleted');
       }
       const added = a.rows.filter((r) => !bMap.has(r.key));
-      const actions = { authLogin: 0, mfaChallenge: 0, mfaVerify: 0, auditView: 0, readRows: 0, recordAccessDoc: 0 };
+      const actions = { authLogin: 0, mfaChallenge: 0, mfaVerify: 0, auditView: 0, readRows: 0, recordAccessDoc: 0, aiPrices: 0, aiCosts: 0 };
       for (const row of added) {
         const m = row.meta || {};
         if (m.action === 'auth.login' && m.resource_type === 'auth') actions.authLogin += 1;
@@ -221,6 +240,8 @@ export function compareSnapshots(before, after, guard, opts = {}) {
         else if (m.action === 'admin.audit_view' && m.resource_type === 'audit') actions.auditView += 1;
         else if (String(m.action || '').startsWith('read_')) actions.readRows += 1;
         else if (m.action === 'record_access' && m.resource_type === 'Document') actions.recordAccessDoc += 1;
+        else if (m.action === 'ai.prices.global_read' && m.resource_type === 'ai_price_override') actions.aiPrices += 1;
+        else if (m.action === 'ai.costs.global_read' && m.resource_type === 'ai_call_log') actions.aiCosts += 1;
         else errors.push(`unexpected audit action inserted: ${m.action || 'unknown'}`);
       }
       if (actions.authLogin > loginPosts) errors.push(`auth.login count ${actions.authLogin} > loginPosts ${loginPosts}`);
@@ -231,6 +252,10 @@ export function compareSnapshots(before, after, guard, opts = {}) {
       if (actions.readRows > detailGets + 2) errors.push(`read_* audit rows ${actions.readRows} out of bound`);
       const docGets = Number(allowedGet['/api/v1/documents/:id/download']) || 0;
       if (actions.recordAccessDoc > docGets) errors.push(`record_access Document rows ${actions.recordAccessDoc} > download GETs ${docGets}`);
+      const priceGets = Number(allowedGet['/api/v1/ai/prices']) || 0;
+      if (actions.aiPrices > priceGets) errors.push(`ai.prices.global_read rows ${actions.aiPrices} > prices GETs ${priceGets}`);
+      const costGets = Number(allowedGet['/api/v1/ai/usage/costs']) || 0;
+      if (actions.aiCosts > costGets) errors.push(`ai.costs.global_read rows ${actions.aiCosts} > costs GETs ${costGets}`);
       continue;
     }
     if (table === 'notification_dedup_claims') {
@@ -295,6 +320,7 @@ function selfTest() {
     users: { count: 3, rows: [row('u1', 'uh1', { id: 'u1', synthetic: true, role: 'SYSTEM_ADMIN' }), row('u2', 'uh2', { id: 'u2', synthetic: false, role: 'ADMIN' }), row('u3', 'uh3', { id: 'u3', synthetic: false, role: 'USER' })] },
     auth_sessions: { count: 0, rows: [] },
     audit_events: { count: 1, rows: [row('c|1', 'a1', { action: 'seed', resource_type: 'x', chain_key: 'c', seq: 1 })] },
+    audit_chain_heads: { count: 1, rows: [row('c', 'head1')] },
     notification_dedup_claims: { count: 0, rows: [] },
     notifications: { count: 0, rows: [] },
     notification_recipients: { count: 0, rows: [] },
@@ -338,6 +364,17 @@ function selfTest() {
   t('foreign notification fails when tracked', !compareSnapshots(base, foreignNotif, { loginPosts: 1, distinctUserIpUa: { total: 1 } }, { trackedUserIds: ['user:u1'] }).ok);
   const outOfBound = structuredClone(afterAudit);
   t('audit view out of bound fails', !compareSnapshots(base, outOfBound, { loginPosts: 0, allowedGetByEndpoint: { '/api/v1/admin/audit': 0 } }).ok);
+  const aiAudit = structuredClone(base);
+  aiAudit.tables.audit_events.rows.push(row('c|3', 'a3', { action: 'ai.prices.global_read', resource_type: 'ai_price_override', chain_key: 'c', seq: 3 }));
+  aiAudit.tables.audit_events.count += 1;
+  t('ai prices audit bounded passes', compareSnapshots(base, aiAudit, { loginPosts: 0, allowedGetByEndpoint: { '/api/v1/ai/prices': 1 } }).ok);
+  t('ai prices audit out of bound fails', !compareSnapshots(base, aiAudit, { loginPosts: 0, allowedGetByEndpoint: { '/api/v1/ai/prices': 0 } }).ok);
+  const chainHead = structuredClone(afterAudit);
+  chainHead.tables.audit_chain_heads = { count: 1, rows: [row('c', 'head2')] };
+  t('audit_chain_heads advances with added audit row', compareSnapshots(base, chainHead, { loginPosts: 0, allowedGetByEndpoint: { '/api/v1/admin/audit': 1 } }).ok);
+  const chainHeadAlone = structuredClone(base);
+  chainHeadAlone.tables.audit_chain_heads = { count: 1, rows: [row('c', 'head2')] };
+  t('audit_chain_heads change without audit rows fails', !compareSnapshots(base, chainHeadAlone, { loginPosts: 0 }).ok);
   const preMut = structuredClone(base);
   preMut.tables.audit_events.rows[0].hash = 'mutated';
   t('pre-existing audit mutation fails', !compareSnapshots(base, preMut, { loginPosts: 1 }).ok);
@@ -375,6 +412,7 @@ function main() {
   const cmp = compareSnapshots(beforeSnap, afterSnap, guard);
   if (!cmp.ok) {
     console.error(`w5-invariants: invariant failure (${cmp.errors.length})`);
+    for (const e of cmp.errors.slice(0, 20)) console.error(` - ${e}`);
     process.exit(1);
   }
   const counts = countDigests(afterSnap);
