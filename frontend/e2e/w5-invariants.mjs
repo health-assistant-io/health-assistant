@@ -153,7 +153,19 @@ export function compareSnapshots(before, after, guard, opts = {}) {
   const systemAdminLogins = Number(g.distinctUserIpUa?.systemAdmin) || 0;
   const totalAuthEvents = loginPosts + Math.min(refreshPosts, 8 * Math.max(1, loginPosts + 1));
   const allowedGet = g.allowedGetByEndpoint ?? {};
-  const tracked = opts.trackedUserIds ? new Set(opts.trackedUserIds) : null;
+  const tracked = opts.trackedUserIds
+    ? new Set(opts.trackedUserIds)
+    : (() => {
+        const set = new Set();
+        for (const row of bTables.users?.rows ?? []) {
+          const m = row.meta || {};
+          const role = String(m.role || '').toUpperCase();
+          if (m.synthetic === true || role === 'ADMIN') {
+            if (m.id) { set.add(String(m.id)); set.add(`user:${m.id}`); }
+          }
+        }
+        return set;
+      })();
   const mutableTables = new Set(['auth_sessions', 'audit_events', 'notifications', 'notification_recipients', 'notification_deliveries', 'notification_dedup_claims', 'notification_subscriptions', 'users']);
   const tableNames = new Set([...Object.keys(bTables), ...Object.keys(aTables)]);
   for (const table of tableNames) {
@@ -280,7 +292,7 @@ function selfTest() {
   const row = (key, hash, meta = {}) => ({ key, hash, meta });
   const base = mk({
     patients: { count: 1, rows: [row('p1', 'h1')] },
-    users: { count: 2, rows: [row('u1', 'uh1', { id: 'u1', synthetic: true }), row('u2', 'uh2', { id: 'u2', synthetic: false })] },
+    users: { count: 3, rows: [row('u1', 'uh1', { id: 'u1', synthetic: true, role: 'SYSTEM_ADMIN' }), row('u2', 'uh2', { id: 'u2', synthetic: false, role: 'ADMIN' }), row('u3', 'uh3', { id: 'u3', synthetic: false, role: 'USER' })] },
     auth_sessions: { count: 0, rows: [] },
     audit_events: { count: 1, rows: [row('c|1', 'a1', { action: 'seed', resource_type: 'x', chain_key: 'c', seq: 1 })] },
     notification_dedup_claims: { count: 0, rows: [] },
@@ -305,11 +317,20 @@ function selfTest() {
   domain.tables.patients.rows[0].hash = 'changed';
   t('domain change fails', !compareSnapshots(base, domain, { loginPosts: 0 }).ok);
   const thirdUser = structuredClone(base);
-  thirdUser.tables.users.rows[1].hash = 'changed';
+  thirdUser.tables.users.rows[2].hash = 'changed';
   t('third-account users change fails', !compareSnapshots(base, thirdUser, { loginPosts: 0 }).ok);
   const syntheticUser = structuredClone(base);
   syntheticUser.tables.users.rows[0].hash = 'changed';
   t('synthetic user allowed', compareSnapshots(base, syntheticUser, { loginPosts: 0 }).ok);
+  const demoUser = structuredClone(base);
+  demoUser.tables.users.rows[1].hash = 'changed';
+  t('demo admin user allowed', compareSnapshots(base, demoUser, { loginPosts: 0 }).ok);
+  const defaultForeignSession = structuredClone(base);
+  defaultForeignSession.tables.auth_sessions = { count: 1, rows: [row('s1', 'sh1', { user_id: 'u3' })] };
+  t('foreign auth_session fails without explicit tracked set', !compareSnapshots(base, defaultForeignSession, { loginPosts: 1 }).ok);
+  const defaultForeignNotif = structuredClone(base);
+  defaultForeignNotif.tables.notification_recipients = { count: 1, rows: [row('n1', 'nh1', { user_id: 'u3' })] };
+  t('foreign notification fails without explicit tracked set', !compareSnapshots(base, defaultForeignNotif, { loginPosts: 1, distinctUserIpUa: { total: 1 } }).ok);
   const foreignSession = structuredClone(afterLogin);
   t('foreign auth_session fails when tracked', !compareSnapshots(base, foreignSession, { loginPosts: 1 }, { trackedUserIds: ['user:u2'] }).ok);
   const foreignNotif = structuredClone(base);

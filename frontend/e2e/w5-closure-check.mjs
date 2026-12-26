@@ -6,7 +6,7 @@ import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { decodeAttachmentBody, collectAxeTuples, validateReviewerHandle } from './w5-baseline.mjs';
-import { allowlistDigest, getAllowlist } from './w5-guard-policy.mjs';
+import { allowlistDigest, getAllowlist, SHIPPED_LOCALES } from './w5-guard-policy.mjs';
 import { assertCleanText, loadArtifactPatterns, scanText, scanDirectory } from './artifact-guard.mjs';
 import { compareSnapshots } from './w5-invariants.mjs';
 
@@ -17,6 +17,7 @@ const NEURONECTION_ROOT = resolve(CORE_ROOT, '../..');
 const DEV_ROOT = resolve(NEURONECTION_ROOT, 'dev');
 const LEDGER_PATH = resolve(DEV_ROOT, 'audits/ux-remediation-2026-12-22-hitl-ledger.md');
 const PLAN_0020 = resolve(DEV_ROOT, 'projects/health-assistant/plans/0020-ux-remediation-program-2026-12-22.md');
+const EXPECTED_EVIDENCE_DIR = resolve(DEV_ROOT, 'projects/health-assistant/plans/evidence/ux-2026-12-22/w5-axe-2026-12-26');
 export const REQUIRED_CAPTURE_SCENES = [
   ...[
     'dashboard','patients','documents','biomarkers','anatomy','examinations','events','medications','allergies','vaccinations','catalogs','examinations-upload','medications-catalog','allergies-catalog','biomarker-catalog','notifications-triggers','analytics-correlative','ai-assistant','calendar','notifications','task-monitor','settings-general','settings-personas','settings-appearance','settings-notifications','settings-export-import','settings-security','settings-ai','settings-integrations','profile','about','not-found','no-access','doctors','organizations','admin-tenant-audit','admin-tenant-security','admin-tenant-settings','admin-tenant-users','admin-tenant-data-cost','admin-system-settings','admin-system-users','admin-system-tenants','admin-system-data-cost',
@@ -201,9 +202,12 @@ export function validateClosureData(data) {
   const me = validateManualEvidenceText(data.manualEvidenceText || '', { patterns: data.patterns });
   for (const e of me.errors) errors.push(`manual-evidence: ${e}`);
   // manual checker record exit 0 covered above
-  // locale mechanism manifest
+  // locale mechanism manifest (derived from manual guard report + shipped locales)
   const lm = data.localeMechanism || {};
-  check(lm.method === 'get-only-effective-settings-route-fulfill' && lm.writes === 0, 'manifest localeMechanism missing/invalid');
+  check(lm.method === 'get-only-effective-settings-route-fulfill' && lm.endpoint === 'GET /api/v1/settings/effective' && lm.writes === 0, 'manifest localeMechanism missing/invalid');
+  check(Array.isArray(lm.locales) && lm.locales.length === SHIPPED_LOCALES.length && SHIPPED_LOCALES.every((l) => lm.locales.includes(l)), 'manifest localeMechanism locales incomplete');
+  check(Array.isArray(lm.renderedLocales) && lm.renderedLocales.length === SHIPPED_LOCALES.length && SHIPPED_LOCALES.every((l) => lm.renderedLocales.includes(l)), 'manifest localeMechanism renderedLocales incomplete');
+  check(String(data.manualEvidenceText || '').includes('/api/v1/settings/effective') && String(data.manualEvidenceText || '').includes('settings.localization.language') && String(data.manualEvidenceText || '').includes('sources.localization.language'), 'manual evidence locale mechanism fields missing');
   // reviewer artifacts: role/handle + independence + email/name rejection
   const reviewerArtifacts = [
     ['security', data.securityReview], ['allowlist', data.allowlistReview],
@@ -223,16 +227,44 @@ export function validateClosureData(data) {
   check(sec.commitSha === commitSha, 'security-review commitSha mismatch');
   check(sec.residualId === 'RS-PROC-1' && sec.status === 'open' && sec.owner === 'ilias' && sec.expiry === 'W6/020-W4 closure', 'security-review residual fields mismatch');
   check(sec.acknowledged === true && sec.ownerAccepted === true && Boolean(sec.ledgerRef), 'security-review owner acceptance missing');
+  check(/^[0-9a-f]{64}$/.test(String(sec.ledgerSha256 || '')), 'security-review ledgerSha256 missing/invalid');
   check(sec.ledgerSha256 === data.ledgerRowSha256, 'security-review ledgerSha256 mismatch');
   check(data.ledgerRow && /RS-PROC-1/.test(data.ledgerRow) && /ilias/.test(data.ledgerRow) && /W6\/020-W4/.test(data.ledgerRow) && /signed/i.test(data.ledgerRow), 'owner-signed RS-PROC-1 ledger row missing/unsigned');
   // allowlist review canonical anchor
   const ar = data.allowlistReview || {};
   check(ar.commitSha === commitSha, 'allowlist-review commitSha mismatch');
   check(ar.sortedEntriesSha256 === allowlistDigest(), 'allowlist-review digest mismatch canonical w5-guard-policy.mjs anchor');
-  check(Array.isArray(ar.entries) && ar.entries.length === getAllowlist().length, 'allowlist-review entries incomplete');
+  const canonicalAllowlist = getAllowlist();
+  const canonicalByKey = new Map(canonicalAllowlist.map((e) => [`${e.method} ${e.pathTemplate}`, e]));
+  const seenAllow = new Set();
+  check(Array.isArray(ar.entries) && ar.entries.length === canonicalAllowlist.length, 'allowlist-review entries incomplete');
   for (const e of ar.entries || []) {
     check(Boolean(String(e.justification || '').trim()), `allowlist entry ${e.pathTemplate} missing justification`);
     check(Number(e.bound) > 0 && Boolean(e.guardReportKey), `allowlist entry ${e.pathTemplate} missing bound/guardReportKey`);
+    const key = `${e.method} ${e.pathTemplate}`;
+    const ce = canonicalByKey.get(key);
+    check(Boolean(ce), `allowlist entry ${key} not in canonical policy`);
+    if (ce) {
+      check(!seenAllow.has(key), `allowlist entry duplicate ${key}`);
+      seenAllow.add(key);
+      check(e.bound === ce.bound, `allowlist entry bound mismatch ${key}`);
+      check(e.guardReportKey === ce.guardReportKey, `allowlist entry guardReportKey mismatch ${key}`);
+      check(e.justification === ce.justification, `allowlist entry justification mismatch ${key}`);
+      check(e.sideEffectFree === ce.sideEffectFree && e.sideEffect === ce.sideEffect, `allowlist entry side-effect mismatch ${key}`);
+    }
+  }
+  check(seenAllow.size === canonicalAllowlist.length, 'allowlist review entries count/duplicate mismatch');
+  const observedByTemplate = {};
+  for (const suite of ['matrix', 'popup', 'capture', 'manual']) {
+    for (const [k, v] of Object.entries(guards[suite]?.allowedGetByEndpoint || {})) {
+      observedByTemplate[k] = (observedByTemplate[k] ?? 0) + Number(v || 0);
+    }
+  }
+  const canonicalByTemplate = new Map(canonicalAllowlist.map((e) => [e.pathTemplate, e]));
+  for (const [k, n] of Object.entries(observedByTemplate)) {
+    const ce = canonicalByTemplate.get(k);
+    if (!ce) check(false, `guard observed unallowlisted GET ${k}`);
+    else check(n <= Number(ce.bound), `allowlist bound exceeded ${k} observed=${n} bound=${ce.bound}`);
   }
   // baseline review
   const br = data.baselineReview || {};
@@ -273,10 +305,13 @@ export function validateClosureData(data) {
   check(Boolean(rec.cleanup?.userId), 'cleanup userId missing');
   // coverage record exit 0 already; writers record etc.
   // config pins / skipped counts
+  const cp = data.configPin || {};
+  check(cp.trace === 'off' && cp.video === 'off' && cp.screenshot === 'off' && cp.serviceWorkers === 'block' && cp.storageState === false && cp.metadata === true, 'Playwright config pins invalid');
+  check(data.evidenceDirOk === true, 'manifest/evidence dir outside canonical W5 evidence root');
+  check(data.verificationOnlyScopeOk === true && (data.scopeDisallowedPaths || []).length === 0, `verification-only scope violated: ${(data.scopeDisallowedPaths || []).join(',')}`);
   check(data.coreClean === true, 'product repo working tree not clean');
   check(data.headEqualsCommit === true, 'HEAD does not equal --commit-sha');
   check(data.baseIsAncestor === true, 'expected base is not an ancestor of commitSha');
-  check(data.prHeadOk !== false, 'PR head mismatch');
   // core allowlist digests
   for (const [path, ok] of Object.entries(data.coreAllowlistDigests || {})) {
     check(ok === true, `core allowlist file digest mismatch/uncommitted: ${path}`);
@@ -335,12 +370,38 @@ export function buildManifest(data) {
     baselineReview: data.baselineReview,
     docsImageReview: { reviewer: data.docsImageReview?.reviewer, date: data.docsImageReview?.date, images: data.docsImageReview?.images?.map((i) => ({ file: i.file, outcome: i.outcome, affected: i.affected, handoffRef: i.handoffRef })) },
     reviewersDistinctFromImplementer: true,
-    git: { branchHead: c.commitSha, baseAncestor: true, cleanTree: true, prHeadMatches: true },
-    configPin: { trace: 'off', video: 'off', screenshot: 'off', serviceWorkers: 'block', storageState: false, metadata: true },
+    git: { branchHead: c.commitSha, baseAncestor: true, cleanTree: true, prHeadMatches: null },
+    configPin: { trace: data.configPin?.trace, video: data.configPin?.video, screenshot: data.configPin?.screenshot, serviceWorkers: data.configPin?.serviceWorkers, storageState: data.configPin?.storageState, metadata: data.configPin?.metadata },
     rateLimits: { matrixLoginPosts: guards.matrix?.loginPosts, popupLoginPosts: guards.popup?.loginPosts, manualLoginPosts: guards.manual?.loginPosts, manualRefreshPosts: guards.manual?.refreshPosts, throttled429: 0 },
     evidenceScan: { secretsPhi: 0, trackedMedia: 0 },
     docsImages: { changedInW5: 0, reviewed: data.docsImageReview?.images?.length || 0, policy: 'reviewed-no-change-only' },
     timestamp: new Date().toISOString(),
+  };
+}
+
+function readConfigPin() {
+  const files = ['playwright.ux.config.ts', 'playwright.popup.config.ts', 'playwright.w5-capture.config.ts'];
+  const perFile = {};
+  for (const file of files) {
+    const text = readFileSync(resolve(FRONTEND_ROOT, file), 'utf8');
+    perFile[file] = {
+      traceOff: /trace:\s*['"]off['"]/.test(text),
+      videoOff: /video:\s*['"]off['"]/.test(text),
+      screenshotOff: /screenshot:\s*['"]off['"]/.test(text),
+      serviceWorkersBlock: /serviceWorkers:\s*['"]block['"]/.test(text),
+      metadataDeclared: /metadata:\s*\{/.test(text),
+      storageStateNotPersisted: !/storageState\s*:\s*['"{[]/.test(text) && !/storageState\s*:\s*(?!undefined\b)[^,}\s]+/.test(text),
+    };
+  }
+  const vals = Object.values(perFile);
+  return {
+    trace: vals.every((v) => v.traceOff) ? 'off' : 'invalid',
+    video: vals.every((v) => v.videoOff) ? 'off' : 'invalid',
+    screenshot: vals.every((v) => v.screenshotOff) ? 'off' : 'invalid',
+    serviceWorkers: vals.every((v) => v.serviceWorkersBlock) ? 'block' : 'invalid',
+    metadata: vals.every((v) => v.metadataDeclared),
+    storageState: vals.every((v) => v.storageStateNotPersisted) ? false : 'invalid',
+    perFile,
   };
 }
 
@@ -404,21 +465,29 @@ function gather(opts) {
     if (wt.isSymbolicLink() || !wt.isFile()) { coreAllowlistDigests[path] = false; continue; }
     coreAllowlistDigests[path] = sha256(show.stdout) === sha256(readFileSync(wtPath));
   }
-  // evidence media tracked check: git ls-files on dev evidence dir (dev repo)
+  // evidence containment + media tracked check on canonical dev evidence dir
   const evidenceDir = dirname(manifestPath);
-  let evidenceMediaTracked = false;
-  const evRel = relative(DEV_ROOT, evidenceDir);
-  if (!evRel.startsWith('..')) {
-    const ls = git(['ls-files', '--', evRel], DEV_ROOT);
-    const media = String(ls.stdout || '').split('\n').filter((f) => /\.(png|jpe?g|webp|gif|pdf|webm|zip|har|trace)$/i.test(f));
-    evidenceMediaTracked = media.length > 0;
+  const manifestFileOk = resolve(manifestPath) === resolve(EXPECTED_EVIDENCE_DIR, 'manifest.json');
+  let evidenceDirReal = '';
+  let expectedEvidenceDirReal = '';
+  try { evidenceDirReal = realpathSync(evidenceDir); } catch { evidenceDirReal = ''; }
+  try { expectedEvidenceDirReal = realpathSync(EXPECTED_EVIDENCE_DIR); } catch { expectedEvidenceDirReal = EXPECTED_EVIDENCE_DIR; }
+  const evidenceDirOk = Boolean(manifestFileOk && evidenceDirReal && expectedEvidenceDirReal && evidenceDirReal === expectedEvidenceDirReal);
+  let evidenceMediaTracked = true;
+  if (evidenceDirOk) {
+    const evRel = relative(DEV_ROOT, expectedEvidenceDirReal);
+    if (!evRel.startsWith('..')) {
+      const ls = git(['ls-files', '--', evRel], DEV_ROOT);
+      const media = String(ls.stdout || '').split('\n').filter((f) => /\.(png|jpe?g|webp|gif|pdf|webm|zip|har|trace)$/i.test(f));
+      evidenceMediaTracked = media.length > 0;
+    }
   }
   const manualEvidenceText = readFileSync(manualEvidencePath, 'utf8');
   const captureManifestPath = resolve(evidenceDir, 'captures', 'manifest.json');
   const captureProvenancePath = resolve(evidenceDir, 'capture-provenance.json');
   let capture = { manifest: null, provenance: null };
   let captureFilesOk = false;
-  if (existsSync(captureManifestPath) && existsSync(captureProvenancePath)) {
+  if (evidenceDirOk && existsSync(captureManifestPath) && existsSync(captureProvenancePath)) {
     try {
       capture.manifest = JSON.parse(readFileSync(captureManifestPath, 'utf8'));
       capture.provenance = JSON.parse(readFileSync(captureProvenancePath, 'utf8'));
@@ -444,8 +513,28 @@ function gather(opts) {
   };
   visitTests(report);
   const patterns = loadArtifactPatterns();
+  const configPin = readConfigPin();
+  const diffRes = git(['diff', '--name-only', `${expectedBaseSha}..${commitSha}`], CORE_ROOT);
+  const changedPaths = diffRes.status === 0 ? String(diffRes.stdout || '').split('\n').filter(Boolean) : ['<git-diff-failed>'];
+  const allowedScope = new Set(CORE_ALLOWLIST_PATHS);
+  const scopeDisallowedPaths = changedPaths.filter((p) => !allowedScope.has(p));
+  const manualGuard = guards.manual || {};
+  const manualByLocale = manualGuard.localeInterceptions?.byLocale || {};
+  const localeMechanism = {
+    method: 'get-only-effective-settings-route-fulfill',
+    endpoint: 'GET /api/v1/settings/effective',
+    overrideKeys: ['settings.localization.language', 'sources.localization.language'],
+    writes: Number(manualGuard.localeInterceptions?.writes ?? -1),
+    locales: [...SHIPPED_LOCALES],
+    renderedLocales: SHIPPED_LOCALES.filter((l) => Number(manualByLocale[l] || 0) > 0),
+    attestation: 'documentElement.lang + manual evidence',
+  };
   const data = {
     patterns,
+    configPin,
+    evidenceDirOk,
+    verificationOnlyScopeOk: diffRes.status === 0 && scopeDisallowedPaths.length === 0,
+    scopeDisallowedPaths,
     checks: {
       commitSha, runNonce: opts.runNonce, expectedBaseSha, implementerHandle,
     },
@@ -465,8 +554,8 @@ function gather(opts) {
     baseJsonSha256: sha256(baseRaw),
     baseShaFromJson: residuals.baseSha,
     manualEvidenceText,
-    localeMechanism: { method: 'get-only-effective-settings-route-fulfill', endpoint: 'GET /api/v1/settings/effective', overrideKeys: ['settings.localization.language', 'sources.localization.language'], writes: 0, locales: ['en', 'el', 'es', 'de', 'fr', 'zh-Hans'], renderedLocales: ['en', 'el', 'es', 'de', 'fr', 'zh-Hans'], attestation: 'documentElement.lang + manual evidence' },
-    securityReview: { ...securityReview, ledgerSha256: securityReview.ledgerSha256 || ledgerRowSha },
+    localeMechanism,
+    securityReview: { ...securityReview },
     allowlistReview,
     baselineReview,
     docsImageReview,
@@ -474,11 +563,10 @@ function gather(opts) {
     ledgerRow,
     ledgerRowSha256: ledgerRowSha,
     capture: capture.manifest ? capture : null, captureFilesOk,
-    securityResiduals: [{ id: 'RS-PROC-1', status: 'open', owner: 'ilias', expiry: 'W6/020-W4 closure' }],
+    securityResiduals: [{ id: securityReview.residualId, status: securityReview.status, owner: securityReview.owner, expiry: securityReview.expiry }],
     coreClean: status.status === 0 && String(status.stdout || '').trim() === '',
     headEqualsCommit: head.status === 0 && String(head.stdout || '').trim() === commitSha,
     baseIsAncestor: ancestor.status === 0,
-    prHeadOk: true,
     coreAllowlistDigests,
     evidenceMediaTracked,
   };

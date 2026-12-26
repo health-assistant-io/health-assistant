@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Plan 0022 W5 — exclusive demo-DB writer precondition check. */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -49,6 +49,57 @@ export function computeActiveOtherSessions(rows) {
   return [...counts.entries()].map(([role, count]) => ({ role, count })).sort((a, b) => a.role.localeCompare(b.role));
 }
 
+export function parseProcNetTcpInodePorts(text) {
+  const out = new Map();
+  for (const line of String(text || '').split('\n').slice(1)) {
+    const parts = line.trim().split(/\s+/);
+    if (parts.length < 10) continue;
+    const local = parts[1] || '';
+    const inode = parts[9];
+    const portHex = local.includes(':') ? local.split(':').pop() : '';
+    if (!inode || !portHex) continue;
+    const port = parseInt(portHex, 16);
+    if (Number.isFinite(port) && port > 0) out.set(String(inode), String(port));
+  }
+  return out;
+}
+
+export function discoverExcludedBringupPorts(opts = {}) {
+  const procRoot = opts.procRoot || '/proc';
+  const coreRoot = opts.coreRoot || CORE_ROOT;
+  const excluded = new Set();
+  try {
+    const pids = readdirSync(procRoot).filter((name) => /^\d+$/.test(name));
+    const inodePorts = new Map();
+    for (const netFile of ['tcp', 'tcp6']) {
+      try {
+        const text = readFileSync(`${procRoot}/net/${netFile}`, 'utf8');
+        for (const [inode, port] of parseProcNetTcpInodePorts(text)) inodePorts.set(inode, port);
+      } catch { /* optional proc file */ }
+    }
+    for (const pid of pids) {
+      try {
+        const cwd = readlinkSync(`${procRoot}/${pid}/cwd`);
+        if (!cwd.startsWith(coreRoot)) continue;
+        const cmd = readFileSync(`${procRoot}/${pid}/cmdline`, 'utf8').replace(/\0/g, ' ');
+        if (!/(?:uvicorn|vite)/.test(cmd)) continue;
+        for (const fd of readdirSync(`${procRoot}/${pid}/fd`)) {
+          let target = '';
+          try { target = readlinkSync(`${procRoot}/${pid}/fd/${fd}`); } catch { continue; }
+          const m = /^socket:\[(\d+)\]$/.exec(target);
+          if (m && inodePorts.has(m[1])) excluded.add(inodePorts.get(m[1]));
+        }
+      } catch { /* process exited or unreadable */ }
+    }
+  } catch { /* fail closed: no exclusions */ }
+  return excluded;
+}
+
+export function filterRowsExcludingPorts(rows, excludedPorts) {
+  const excluded = excludedPorts instanceof Set ? excludedPorts : new Set(excludedPorts || []);
+  return (rows || []).filter((r) => !excluded.has(String(r.port ?? '')));
+}
+
 function storeRecord(record) {
   mkdirSync(dirname(OUT), { recursive: true });
   writeFileSync(OUT, JSON.stringify(record, null, 2) + '\n');
@@ -60,6 +111,11 @@ function selfTest() {
   const res = computeActiveOtherSessions(rows);
   if (rows.length && res.length === 0) fails.push('nonempty rows must produce activeOtherSessions');
   if (computeActiveOtherSessions([]).length !== 0) fails.push('empty rows must yield empty activeOtherSessions');
+  const parsed = parseProcNetTcpInodePorts('  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n   0: 0100007F:1538 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 12345 1 0 100 0 0 10 0\n');
+  if (parsed.get('12345') !== '5432') fails.push('proc net tcp parser failed');
+  const filtered = filterRowsExcludingPorts([{ role: 'a', port: '1111' }, { role: 'b', port: '2222' }], new Set(['1111']));
+  if (filtered.length !== 1 || filtered[0].role !== 'b') fails.push('bring-up port exclusion failed');
+  if (filterRowsExcludingPorts([{ role: 'a', port: '1111' }], new Set(['1111'])).length !== 0) fails.push('all-excluded should be empty');
   // fixture: record shape is value-free (opaque role/count only)
   const fixture = { command: 'w5-writers', exit: 1, activeOtherSessions: res, W5_RUN_NONCE: 'n', W5_COMMIT_SHA: 'c', inputSha256: 'h', timestamp: new Date().toISOString() };
   const text = JSON.stringify(fixture);
@@ -81,7 +137,8 @@ function main() {
     throw new Error('w5-writers: query failed (value-free)');
   }
   const rows = JSON.parse(res.stdout);
-  const active = computeActiveOtherSessions(rows);
+  const excludedPorts = discoverExcludedBringupPorts();
+  const active = computeActiveOtherSessions(filterRowsExcludingPorts(rows, excludedPorts));
   const rec = {
     command: 'w5-writers', exit: active.length === 0 ? 0 : 1, activeOtherSessions: active,
     W5_RUN_NONCE: process.env.W5_RUN_NONCE || '', W5_COMMIT_SHA: process.env.W5_COMMIT_SHA || '',

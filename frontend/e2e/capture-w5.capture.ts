@@ -12,7 +12,7 @@ import {
   guardStateFor, isGuardErrorDenied, guardDeniedSummary, setGuardDocumentDownloadIds,
   stabilizeForVisualAudit,
 } from './ux-helpers';
-import { assertAuditRowsMasked } from '../src/utils/auditCaptureGuard';
+import { assertAuditRowsMasked, maskAuditTableDom, readAuditTableDom, MASKED_MARKER } from '../src/utils/auditCaptureGuard';
 import {
   assertCapturePathContained, assertDemoMode, assertNoSecretsInRecord, loadArtifactPatterns,
 } from './artifact-guard.mjs';
@@ -75,24 +75,17 @@ async function discoverIds(request: any) {
 }
 
 async function applyAuditMask(page: any) {
-  const rows = page.locator('tr[data-testid="audit-row"]');
-  const count = await rows.count();
-  const maskedRows = [];
-  const meta = [];
-  for (let i = 0; i < count; i += 1) {
-    const row = rows.nth(i);
-    const had = await row.evaluate((el: Element) => ({
-      hadResourceId: Boolean(el.querySelector('[data-testid="audit-resource_id"], [data-testid="audit-resource-id"]')),
-      hadEntryHash: Boolean(el.querySelector('[data-testid="audit-entry_hash"], [data-testid="audit-entry-hash"], [data-testid="audit-chain-key"]')),
-    }));
-    await row.evaluate((el: Element) => {
-      el.querySelectorAll('td').forEach((cell) => { cell.textContent = '[masked]'; });
-    });
-    maskedRows.push({ created_at: '[masked]', actor: '[masked]', action: '[masked]', resource: '[masked]', outcome: '[masked]', hash: '[masked]' });
-    meta.push(had);
-  }
-  if (count > 0) assertAuditRowsMasked(maskedRows as any, meta as any);
-  return count;
+  const maskSrc = maskAuditTableDom.toString();
+  const meta = await page.evaluate(`(${maskSrc})(document, ${JSON.stringify(MASKED_MARKER)})`);
+  const readSrc = readAuditTableDom.toString();
+  const report = await page.evaluate(`(${readSrc})(document)`);
+  expect(report, 'audit table missing').not.toBeNull();
+  expect(report.titleCount, 'audit title tooltips must be stripped').toBe(0);
+  expect(report.diffCount, 'collapsed view must expose no diff payloads').toBe(0);
+  expect(report.chainCount, 'collapsed view must expose no chain_key').toBe(0);
+  expect(report.hashLike, 'collapsed view must expose no hash material').toBe(false);
+  assertAuditRowsMasked(report.rows, meta, process.env);
+  return report.rows.length;
 }
 
 test('capture-w5 guarded closure captures', async ({ browser, context, page, request }) => {
@@ -191,7 +184,6 @@ test('capture-w5 guarded closure captures', async ({ browser, context, page, req
         }
         await setDark(p, theme === 'dark');
         await p.waitForTimeout(180);
-        if (sc.scene === 'route:admin-tenant-audit') await applyAuditMask(p);
         if (sc.scene === 'scene:catalog-item-info') {
           const row = p.locator('[data-catalog-row-button]').first();
           if (await row.count()) { await row.click().catch(() => undefined); await p.waitForTimeout(100); }
@@ -207,6 +199,7 @@ test('capture-w5 guarded closure captures', async ({ browser, context, page, req
         mkdirSync(subdir, { recursive: true });
         const filename = `${sc.scene.replace(/[^a-zA-Z0-9_-]/g, '_')}.png`;
         await stabilizeForVisualAudit(p);
+        if (sc.scene === 'route:admin-tenant-audit') await applyAuditMask(p);
         const abs = assertCapturePathContained(resolve(subdir, filename), evidenceRoot);
         const masks = maskLocators(p).filter((l) => l);
         await p.screenshot({ path: abs, mask: masks });

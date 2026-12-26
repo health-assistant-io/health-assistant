@@ -52,9 +52,11 @@ async def main():
             if existing is not None:
                 print('create failed: email already exists (refusing promotion)', file=sys.stderr); sys.exit(4)
             tenant=(await session.execute(select(TenantModel).limit(1))).scalar_one_or_none()
+            created_tenant=False
             if tenant is None:
-                tenant=TenantModel(name='Synthetic W5 System Tenant', slug=slugify('synthetic-w5-system-tenant', fallback='synthetic-w5-tenant'), settings={'is_system': True})
+                tenant=TenantModel(name='Synthetic W5 System Tenant', slug=slugify('synthetic-w5-system-tenant', fallback='synthetic-w5-tenant'), settings={'is_system': True, 'synthetic_w5_nonce': nonce})
                 session.add(tenant); await session.flush()
+                created_tenant=True
             user=UserModel(
                 email=email,
                 password_hash=get_password_hash(password),
@@ -70,7 +72,7 @@ async def main():
             marker = (user.settings or {}).get('synthetic_w5_nonce')
             if marker != nonce or str(user.role.value if hasattr(user.role,'value') else user.role) != 'SYSTEM_ADMIN':
                 print('create failed: marker/role verification failed', file=sys.stderr); sys.exit(5)
-            out={'userId': str(user.id), 'role': 'SYSTEM_ADMIN', 'createdAt': datetime.datetime.now(datetime.timezone.utc).isoformat(), 'nonce': nonce}
+            out={'userId': str(user.id), 'role': 'SYSTEM_ADMIN', 'createdAt': datetime.datetime.now(datetime.timezone.utc).isoformat(), 'nonce': nonce, 'syntheticTenantId': str(tenant.id) if created_tenant else None}
             print(json.dumps(out))
     finally:
         if engine:
@@ -92,6 +94,7 @@ export function validateCreateOutput(obj, expectedNonce) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(obj.userId || ''))) throw new Error('w5-system-admin-create: invalid userId');
   if (obj.role !== 'SYSTEM_ADMIN') throw new Error('w5-system-admin-create: role mismatch');
   if (obj.nonce !== expectedNonce) throw new Error('w5-system-admin-create: nonce mismatch');
+  if (obj.syntheticTenantId != null && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(obj.syntheticTenantId))) throw new Error('w5-system-admin-create: invalid syntheticTenantId');
   return obj;
 }
 export function validateIdentityOut(p) {
@@ -157,7 +160,7 @@ function main() {
   try { parsed = JSON.parse(lines[lines.length - 1]); } catch { throw new Error('w5-system-admin-create: malformed helper output'); }
   validateCreateOutput(parsed, nonce);
   mkdirSync(dirname(identityPath), { recursive: true });
-  writeFileSync(identityPath, JSON.stringify({ userId: parsed.userId, role: 'SYSTEM_ADMIN', createdAt: parsed.createdAt, nonce }) + '\n', { mode: 0o600 });
+  writeFileSync(identityPath, JSON.stringify({ userId: parsed.userId, role: 'SYSTEM_ADMIN', createdAt: parsed.createdAt, nonce, syntheticTenantId: parsed.syntheticTenantId || null }) + '\n', { mode: 0o600 });
   chmodSync(identityPath, 0o600);
   console.log(JSON.stringify({ ok: true, role: 'SYSTEM_ADMIN', identity: 'written' }));
 }

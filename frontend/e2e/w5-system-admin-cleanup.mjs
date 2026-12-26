@@ -33,6 +33,13 @@ async def main():
     nonce=str(payload.get('nonce',''))
     if not nonce:
         print('cleanup failed: missing nonce marker', file=sys.stderr); sys.exit(2)
+    tenant_id_raw=str(payload.get('tenantId') or '')
+    tenant_uid=None
+    if tenant_id_raw:
+        try:
+            tenant_uid=uuid.UUID(tenant_id_raw)
+        except Exception:
+            print('cleanup failed: invalid recorded tenant id', file=sys.stderr); sys.exit(2)
     from sqlalchemy import text
     from app.core.database import AsyncSessionLocal, engine
     try:
@@ -52,6 +59,16 @@ async def main():
             marker=settings.get('synthetic_w5_nonce') if isinstance(settings, dict) else None
             if role != 'SYSTEM_ADMIN' or marker != nonce:
                 print('cleanup failed: target role/marker mismatch (zero writes)', file=sys.stderr); sys.exit(4)
+            if tenant_uid is not None:
+                trow=(await session.execute(text('SELECT id, settings FROM tenants WHERE id = :tid'), {'tid': tenant_uid})).mappings().first()
+                if trow is None:
+                    print('cleanup failed: recorded synthetic tenant missing (zero writes)', file=sys.stderr); sys.exit(4)
+                tsettings=trow['settings'] or {}
+                if not isinstance(tsettings, dict) or tsettings.get('synthetic_w5_nonce') != nonce:
+                    print('cleanup failed: synthetic tenant marker mismatch (zero writes)', file=sys.stderr); sys.exit(4)
+                other=(await session.execute(text('SELECT count(*) FROM users WHERE tenant_id = :tid AND id <> :uid'), {'tid': tenant_uid, 'uid': uid})).scalar_one()
+                if other:
+                    print('cleanup failed: synthetic tenant still has other users (zero writes)', file=sys.stderr); sys.exit(4)
             # explicit dependent cleanup only for this user where no FK cascade guarantees removal
             await session.execute(text('DELETE FROM auth_sessions WHERE user_id = :uid'), {'uid': uid})
             for table in ('notification_recipients','notification_deliveries','notification_subscriptions','mobile_push_targets'):
@@ -61,6 +78,8 @@ async def main():
                     await session.rollback()
                     raise
             await session.execute(text('DELETE FROM users WHERE id = :uid'), {'uid': uid})
+            if tenant_uid is not None:
+                await session.execute(text('DELETE FROM tenants WHERE id = :tid'), {'tid': tenant_uid})
             await session.commit()
             left=(await session.execute(text('SELECT 1 FROM users WHERE id = :uid'), {'uid': uid})).first()
             if left is not None:
@@ -88,18 +107,25 @@ export function validateIdentity(identity) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(identity.userId || ''))) throw new Error('w5-system-admin-cleanup: invalid recorded userId');
   if (identity.role !== 'SYSTEM_ADMIN') throw new Error('w5-system-admin-cleanup: identity role mismatch');
   if (!identity.nonce || String(identity.nonce).length < 8) throw new Error('w5-system-admin-cleanup: identity nonce missing');
+  if (identity.syntheticTenantId != null && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(identity.syntheticTenantId))) throw new Error('w5-system-admin-cleanup: invalid syntheticTenantId');
   return identity;
 }
 
-export function simulateCleanupFixture({ users, sessions, notifications, audit, userId, nonce }) {
+export function simulateCleanupFixture({ users, sessions, notifications, audit, userId, nonce, tenantId = null, tenants = new Map() }) {
   const user = users.get(userId);
-  if (!user) return { verified: true, deletionVerified: true, cleanupTargetVerified: true, deleted: false, users, sessions, notifications, audit };
+  if (!user) return { verified: true, deletionVerified: true, cleanupTargetVerified: true, deleted: false, users, sessions, notifications, audit, tenants };
   if (user.role !== 'SYSTEM_ADMIN' || user.marker !== nonce) throw new Error('cleanup marker/role mismatch');
+  if (tenantId) {
+    const tenant = tenants.get(tenantId);
+    if (!tenant || tenant.marker !== nonce) throw new Error('synthetic tenant marker mismatch');
+    if ([...users.values()].some((u) => u.id !== userId && u.tenantId === tenantId)) throw new Error('synthetic tenant has other users');
+  }
   users.delete(userId);
+  if (tenantId) tenants.delete(tenantId);
   for (const k of [...sessions.keys()]) if (sessions.get(k).user_id === userId) sessions.delete(k);
   for (const k of [...notifications.keys()]) if (notifications.get(k).user_id === userId) notifications.delete(k);
   // append-only audit rows retained; chain intact
-  return { verified: true, deletionVerified: true, cleanupTargetVerified: true, deleted: true, users, sessions, notifications, audit };
+  return { verified: true, deletionVerified: true, cleanupTargetVerified: true, deleted: true, users, sessions, notifications, audit, tenants };
 }
 
 function selfTest() {
@@ -115,8 +141,11 @@ function selfTest() {
   // identity & marker fixtures
   const uid = '11111111-1111-4111-8111-111111111111';
   const nonce = 'nonce-' + 'x'.repeat(12);
+  const tenantId = '22222222-2222-4222-8222-222222222222';
   validateIdentity({ userId: uid, role: 'SYSTEM_ADMIN', createdAt: new Date().toISOString(), nonce });
+  validateIdentity({ userId: uid, role: 'SYSTEM_ADMIN', createdAt: new Date().toISOString(), nonce, syntheticTenantId: tenantId });
   expectThrow('identity-role', () => validateIdentity({ userId: uid, role: 'ADMIN', nonce }));
+  expectThrow('identity-tenant', () => validateIdentity({ userId: uid, role: 'SYSTEM_ADMIN', nonce, syntheticTenantId: 'bad' }));
   expectThrow('identity-sql', () => validateIdentity({ userId: "x'; DROP TABLE users", role: 'SYSTEM_ADMIN', nonce }));
   // create -> login -> delete -> verify fixture with dependent rows + audit chain preserved
   const auditRow = { chain_key: 'system', seq: 1, entry_hash: 'a'.repeat(64) };
@@ -129,6 +158,12 @@ function selfTest() {
   t('audit-chain-retained', res.audit.length === 1 && res.audit[0].entry_hash === 'a'.repeat(64));
   const again = simulateCleanupFixture({ users, sessions, notifications, audit, userId: uid, nonce });
   t('idempotent-absent', again.verified && again.deletionVerified && again.deleted === false);
+  const tUsers = new Map([[uid, { id: uid, role: 'SYSTEM_ADMIN', marker: nonce, tenantId }]]);
+  const tTenants = new Map([[tenantId, { marker: nonce }]]);
+  const tres = simulateCleanupFixture({ users: tUsers, sessions: new Map(), notifications: new Map(), audit, userId: uid, nonce, tenantId, tenants: tTenants });
+  t('synthetic-tenant-deleted', tres.deleted && tTenants.size === 0);
+  const tOtherUsers = new Map([[uid, { id: uid, role: 'SYSTEM_ADMIN', marker: nonce, tenantId }], ['u2', { id: 'u2', role: 'USER', tenantId }]]);
+  expectThrow('synthetic-tenant-other-users', () => simulateCleanupFixture({ users: tOtherUsers, sessions: new Map(), notifications: new Map(), audit, userId: uid, nonce, tenantId, tenants: new Map([[tenantId, { marker: nonce }]]) }));
   const wrong = new Map([[uid, { role: 'SYSTEM_ADMIN', marker: 'other' }]]);
   expectThrow('marker-mismatch-zero-writes', () => simulateCleanupFixture({ users: wrong, sessions: new Map(), notifications: new Map(), audit, userId: uid, nonce }));
   t('marker-mismatch-preserved', wrong.has(uid));
@@ -159,7 +194,7 @@ function main() {
     PATH: process.env.PATH || '/usr/bin:/bin', HOME: process.env.HOME || '/tmp',
     PYTHONPATH: `${resolve(CORE_ROOT, 'backend')}:${CORE_ROOT}`, HA_ENV_FILE: process.env.HA_ENV_FILE,
   };
-  const res = spawnSync(PY, ['-c', PY_CLEANUP], { env, cwd: CORE_ROOT, shell: false, encoding: 'utf8', input: JSON.stringify({ userId: identity.userId, nonce: identity.nonce }) });
+  const res = spawnSync(PY, ['-c', PY_CLEANUP], { env, cwd: CORE_ROOT, shell: false, encoding: 'utf8', input: JSON.stringify({ userId: identity.userId, nonce: identity.nonce, tenantId: identity.syntheticTenantId || '' }) });
   if (res.status !== 0) throw new Error('w5-system-admin-cleanup: deletion/verification failed (value-free)');
   let result;
   try { result = JSON.parse(String(res.stdout || '').trim().split('\n').filter(Boolean).pop()); } catch { throw new Error('w5-system-admin-cleanup: malformed helper output'); }

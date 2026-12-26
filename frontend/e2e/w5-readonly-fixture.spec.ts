@@ -8,7 +8,7 @@ import {
   isAllowedApiRequest, isAllowedHmrClientFrame, isAllowedWsUrl, newGuardState,
   normalizePath, allowlistDigest, getAllowlist,
 } from './w5-guard-policy.mjs';
-import { assertAuditRowsMasked } from '../src/utils/auditCaptureGuard';
+import { assertAuditRowsMasked, maskAuditTableDom, readAuditTableDom } from '../src/utils/auditCaptureGuard';
 
 const FRONT = 'http://127.0.0.1:3011';
 const API = 'http://127.0.0.1:8010/api/v1';
@@ -135,9 +135,43 @@ test('@negative audit DOM mask parity predicate rejects unmasked sensitive rows'
   ], meta, {})).not.toThrow();
   // unmasked resource_id / entry_hash fails closed with value-free error
   expect(() => assertAuditRowsMasked([
-    { created_at: '[masked]', actor: '[masked]', action: '[masked]', resource: 'patient-name-leak', outcome: '[masked]', hash: '[masked]' },
+    { created_at: '[masked]', actor: 'u', action: '[masked]', resource: 'patient-name-leak', outcome: '[masked]', hash: '[masked]' },
   ], meta, {})).toThrow();
   expect(() => assertAuditRowsMasked([
     { created_at: '[masked]', actor: '[masked]', action: '[masked]', resource: '[masked]', outcome: '[masked]', hash: 'abcdef0123456789' },
   ], meta, {})).toThrow();
+});
+
+test('@negative capture DOM audit mask read-back aborts on unmasked rendered rows before any screenshot', async ({ page }) => {
+  await page.setContent(`<!doctype html><html><body><table data-testid="audit-table"><tbody>
+    <tr data-testid="audit-row">
+      <td>2026-01-01T00:00:00Z</td>
+      <td title="masked-user-secret">user</td>
+      <td>auth.login</td>
+      <td>Document <span title="masked-resource-secret">resource</span></td>
+      <td>ok</td>
+      <td>1</td>
+      <td><span data-testid="audit-entry_hash"><code>abcdef0123456789</code></span></td>
+      <td><button title="copy_hash">x</button></td>
+    </tr>
+  </tbody></table></body></html>`);
+  const readSrc = readAuditTableDom.toString();
+  const maskSrc = maskAuditTableDom.toString();
+  const pre = (await page.evaluate(`(${readSrc})(document)`)) as any;
+  expect(pre.titleCount).toBeGreaterThan(0);
+  expect(() => assertAuditRowsMasked(pre.rows, [{ hadResourceId: true, hadEntryHash: true }], {})).toThrow();
+  const meta = (await page.evaluate(`(${maskSrc})(document, "[masked]")`)) as any;
+  const post = (await page.evaluate(`(${readSrc})(document)`)) as any;
+  expect(post.titleCount).toBe(0);
+  expect(post.diffCount).toBe(0);
+  expect(post.chainCount).toBe(0);
+  expect(post.hashLike).toBe(false);
+  expect(post.rows[0].actor).toBe('[masked]');
+  expect(post.rows[0].resource).toContain('[masked]');
+  expect(post.rows[0].hash).toBe('[masked]');
+  expect(() => assertAuditRowsMasked(post.rows, meta, {})).not.toThrow();
+  // tampered read-back after mask still fails closed
+  const tampered = structuredClone(post);
+  tampered.rows[0].hash = 'abcdef0123456789';
+  expect(() => assertAuditRowsMasked(tampered.rows, meta, {})).toThrow();
 });

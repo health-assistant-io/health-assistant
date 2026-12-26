@@ -22,7 +22,7 @@ const manualText = `---
 deferredResidualMap: {"dialogs/modals":["UX-INT-20"]}
 scopeLimit: 390/1366 only; 1920/2560 owned by 0020 W4
 uxXc10KeyboardScroll: pass evidence/manual-keyboard.md
-localeMechanism: GET-only /api/v1/settings/effective route-fulfill; no writes; documentElement.lang attested
+localeMechanism: GET-only /api/v1/settings/effective route-fulfill settings.localization.language=<locale> sources.localization.language=user; writes:0; documentElement.lang attested
 demo_mode: true
 ---
 # Manual evidence
@@ -78,7 +78,11 @@ function validFixture() {
     baseJsonSha256: 'c'.repeat(64),
     baseShaFromJson: baseSha,
     manualEvidenceText: manualText,
-    localeMechanism: { method: 'get-only-effective-settings-route-fulfill', writes: 0 },
+    configPin: { trace: 'off', video: 'off', screenshot: 'off', serviceWorkers: 'block', storageState: false, metadata: true },
+    evidenceDirOk: true,
+    verificationOnlyScopeOk: true,
+    scopeDisallowedPaths: [],
+    localeMechanism: { method: 'get-only-effective-settings-route-fulfill', endpoint: 'GET /api/v1/settings/effective', overrideKeys: ['settings.localization.language', 'sources.localization.language'], writes: 0, locales: ['en', 'el', 'es', 'de', 'fr', 'zh-Hans'], renderedLocales: ['en', 'el', 'es', 'de', 'fr', 'zh-Hans'], attestation: 'documentElement.lang + manual evidence' },
     securityReview: { reviewer: 'security-reviewer', date: '2026-12-26', commitSha, residualId: 'RS-PROC-1', status: 'open', owner: 'ilias', expiry: 'W6/020-W4 closure', acknowledged: true, ownerAccepted: true, ledgerRef: 'RS-PROC-1 row', ledgerSha256: 'e'.repeat(64) },
     allowlistReview: { reviewer: 'security-reviewer', date: '2026-12-26', commitSha, sortedEntriesSha256: allowlistDigest(), entries: [] },
     baselineReview: { reviewer: 'tester', date: '2026-12-26', baseSha, baseJsonSha256: 'c'.repeat(64), residualsSha256: 'd'.repeat(64), method: 'full', artifactPath: 'base.json' },
@@ -96,7 +100,7 @@ function validFixture() {
 }
 // valid baseline fixture uses allowlist entries from canonical policy
 const baseFix = validFixture();
-baseFix.allowlistReview.entries = (await import('./w5-guard-policy.mjs')).getAllowlist().map((e) => ({ method: e.method, pathTemplate: e.pathTemplate, bound: e.bound, guardReportKey: e.guardReportKey, justification: e.justification }));
+baseFix.allowlistReview.entries = (await import('./w5-guard-policy.mjs')).getAllowlist().map((e) => ({ method: e.method, pathTemplate: e.pathTemplate, sideEffectFree: e.sideEffectFree, sideEffect: e.sideEffect, bound: e.bound, guardReportKey: e.guardReportKey, justification: e.justification }));
 check('valid fixture passes', () => { const r = validateClosureData(baseFix); if (!r.ok) throw new Error(r.errors.join('; ')); });
 // manual evidence fixtures
 check('manual evidence valid', () => { const r = validateManualEvidenceText(manualText, { patterns }); if (!r.ok) throw new Error(r.errors.join('; ')); });
@@ -153,6 +157,15 @@ expectFail('dirty core tree', mutate((f) => { f.coreClean = false; }), /not clea
 expectFail('HEAD mismatch', mutate((f) => { f.headEqualsCommit = false; }), /HEAD does not equal/);
 expectFail('base not ancestor', mutate((f) => { f.baseIsAncestor = false; }), /ancestor/);
 expectFail('allowlist digest uncommitted', mutate((f) => { f.coreAllowlistDigests = digestMap(false); }), /digest mismatch/);
+expectFail('config pin trace on', mutate((f) => { f.configPin.trace = 'on'; }), /config pins invalid/);
+expectFail('config pin storageState persisted', mutate((f) => { f.configPin.storageState = 'state.json'; }), /config pins invalid/);
+expectFail('evidence dir outside canonical root', mutate((f) => { f.evidenceDirOk = false; }), /outside canonical/);
+expectFail('verification-only scope violation', mutate((f) => { f.verificationOnlyScopeOk = false; f.scopeDisallowedPaths = ['frontend/src/pages/X.tsx']; }), /verification-only scope violated/);
+expectFail('allowlist bound exceeded', mutate((f) => { f.guards.matrix.allowedGetByEndpoint['/api/v1/documents/:id/download'] = 9999; }), /bound exceeded/);
+expectFail('allowlist entry bound mismatch', mutate((f) => { f.allowlistReview.entries[0].bound += 1; }), /bound mismatch/);
+expectFail('allowlist entry side-effect mismatch', mutate((f) => { f.allowlistReview.entries[0].sideEffectFree = !f.allowlistReview.entries[0].sideEffectFree; }), /side-effect mismatch/);
+expectFail('security ledger hash missing', mutate((f) => { delete f.securityReview.ledgerSha256; }), /ledgerSha256/);
+expectFail('locale mechanism rendered incomplete', mutate((f) => { f.localeMechanism.renderedLocales = ['en']; }), /renderedLocales/);
 
 check('accountHandle deterministic and opaque', () => {
   const h = computeAccountHandle(userId, runNonce);
