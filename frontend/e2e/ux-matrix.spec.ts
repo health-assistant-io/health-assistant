@@ -43,12 +43,17 @@ test.describe('UX matrix', () => {
           await loginDemo(context, request);
         }
         if (route.name === 'documents') {
-          const docRes = await request.get(`${API_URL}/documents?limit=1`);
+          const patRes = await request.get(`${API_URL}/patients?limit=1`);
+          const patBody = patRes.ok() ? await patRes.json().catch(() => ({})) : {};
+          const patItems = Array.isArray(patBody) ? patBody : patBody?.items ?? patBody?.data ?? [];
+          const patientId = String(patItems?.[0]?.id ?? '');
+          const docRes = await request.get(`${API_URL}/documents?limit=100`);
           if (docRes.ok()) {
-            const body = await docRes.json().catch(() => ({}));
-            const items = Array.isArray(body) ? body : body?.items ?? body?.data ?? [];
-            const docId = items?.[0]?.id ?? items?.[0]?.documentId ?? '';
-            if (typeof docId === 'string' && docId) setGuardDocumentDownloadIds(context, [docId]);
+            const body: any = await docRes.json().catch(() => ({}));
+            const items: any[] = Array.isArray(body) ? body : body?.items ?? body?.data ?? [];
+            const matching = items.filter((d: any) => !patientId || String(d?.patient_id ?? '') === patientId);
+            const ids: string[] = [...new Set<string>(matching.map((d: any) => String(d?.id ?? d?.documentId ?? '')).filter(Boolean))];
+            if (ids.length) setGuardDocumentDownloadIds(context, ids);
           }
         }
         const viewports = MATRIX_MODE === 'smoke' ? VIEWPORTS.slice(0, 3) : VIEWPORTS;

@@ -337,6 +337,9 @@ export function isDeniedMutatingPath(pathname, method = 'GET') {
   if ((method === 'GET' || method === 'HEAD') && (p === '/api/v1/admin/audit/retention' || p === '/api/v1/admin/audit/verify' || p === '/api/v1/admin/audit')) return false;
   if (p.startsWith('/api/v1/documents/') && p.endsWith('/download') && p.split('/').length === 6 && method === 'GET') return false;
   if (p === '/api/v1/documents/:id/download') return false;
+  // GET /api/v1/export/jobs is a read-only list of export jobs (allowlisted);
+  // POST /api/v1/export and export downloads remain denied.
+  if ((method === 'GET' || method === 'HEAD') && (p === '/api/v1/export/jobs' || p === '/api/v1/export/jobs/')) return false;
   return DENIED_MUTATING_PATHS.some((d) => p === d || p.startsWith(`${d}/`))
     || /\/(verify|retention\/run|purge|delete|export|mark-read|apply)\b/.test(p);
 }

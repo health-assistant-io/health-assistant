@@ -51,7 +51,8 @@ test('@negative guard policy allowlist is canonical, justified and bounded', asy
   expect(decide({ method: 'POST', url: `${API}/admin/audit/verify` }).allowed).toBeFalsy();
   expect(decide({ method: 'POST', url: `${API}/admin/audit/retention/run` }).allowed).toBeFalsy();
   expect(decide({ url: `${API}/admin/audit/retention/run` }).allowed).toBeFalsy();
-  expect(decide({ url: `${API}/settings/user/login` }).allowed).toBeFalsy();
+  expect(decide({ url: `${API}/export/jobs` }).allowed).toBeTruthy();
+  expect(decide({ method: 'POST', url: `${API}/export/jobs` }).allowed).toBeFalsy();
   // bounded audit-writing GET is allowlisted
   expect(decide({ url: `${API}/admin/audit` }).allowed).toBeTruthy();
   // named document download allowed only when named

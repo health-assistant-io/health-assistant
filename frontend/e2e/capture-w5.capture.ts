@@ -63,7 +63,18 @@ async function discoverIds(request: any) {
   };
   const patient = await first('/patients?limit=1');
   const exam = await first('/examinations?limit=1');
-  const doc = await first('/documents?limit=1');
+  const docList = async () => {
+    try {
+      const r = await request.get(`${API_URL}/documents?limit=100`);
+      if (!r.ok()) return [] as any[];
+      const b = await r.json();
+      return (Array.isArray(b) ? b : b?.items ?? b?.data ?? []) as any[];
+    } catch { return [] as any[]; }
+  };
+  const allDocs = await docList();
+  const patientDocs = allDocs.filter((d) => !patient || String(d?.patient_id ?? '') === patient);
+  const docIds = [...new Set(patientDocs.map((d) => String(d?.id ?? d?.documentId ?? '')).filter(Boolean))];
+  const doc = docIds[0] || (await first('/documents?limit=1'));
   const med = patient ? await first(`/medications/patient/${patient}?limit=1`) : '';
   const allergy = patient ? await first(`/allergies/patient/${patient}?limit=1`) : '';
   const doctor = (await first('/doctors?limit=1')) || 'w5-synthetic-doctor';
@@ -71,7 +82,7 @@ async function discoverIds(request: any) {
   const integration = 'w5-synthetic-integration';
   const biomarker = await first('/biomarkers/?limit=1');
   const syntheticAnchors: Array<[string, string]> = [];
-  return { patient, exam, doc, med, allergy, doctor, org, integration, biomarker, syntheticAnchors };
+  return { patient, exam, doc, docIds, med, allergy, doctor, org, integration, biomarker, syntheticAnchors };
 }
 
 async function applyAuditMask(page: any) {
@@ -103,8 +114,9 @@ test('capture-w5 guarded closure captures', async ({ browser, context, page, req
   const sysOk = await loginSystemAdmin(sysContext, sysContext.request);
   if (!sysOk) throw new Error('capture: HA_SYSTEM_* required');
   const ids = await discoverIds(request);
-  setGuardDocumentDownloadIds(context, ids.doc ? [ids.doc] : []);
-  setGuardDocumentDownloadIds(sysContext, ids.doc ? [ids.doc] : []);
+  const allowedDocIds = ids.docIds.length ? ids.docIds : (ids.doc ? [ids.doc] : []);
+  setGuardDocumentDownloadIds(context, allowedDocIds);
+  setGuardDocumentDownloadIds(sysContext, allowedDocIds);
   const sceneList: Array<{ scene: string; path: string; system?: boolean }> = [];
   for (const name of STATIC_NAMES) {
     const r = ROUTES.find((x) => x.name === name);
