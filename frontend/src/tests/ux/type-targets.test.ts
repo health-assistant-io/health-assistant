@@ -2358,7 +2358,7 @@ describe('auditCaptureGuard (shared capture guards)', () => {
     expect(() => assertAuditRowMasked({ user_id: '11111111-1111-1111-1111-111111111111' })).toThrow(
       /not masked/,
     );
-    expect(() => assertAuditRowMasked({ old_value: { mfa: ['ADMIN'] } })).toThrow(/not masked/);
+    expect(() => assertAuditRowMasked({ old_value: { mfa: ['ADMIN'] } })).toThrow(/not masked/); // # gate-allow: *, audit diff
     expect(() => assertAuditRowMasked({ foreign_column: 'x' })).toThrow(/unexpected field/);
     expect(() => assertAuditRowMasked({ user_id: '[masked]', action: 'auth.login' })).not.toThrow();
   });

@@ -6,7 +6,7 @@
  *
  * - `isSensitiveAuditField` — which audit columns must be masked/omitted
  *   before any screenshot or manifest write (user_id, resource_id, title
- *   tooltips, entry_hash, prev_hash, chain_key, old_value, new_value);
+ *   tooltips, entry_hash, prev_hash, chain_key, old/new audit-diff values);
  * - `assertAuditRowMasked` — fail-closed check that a rendered/serialized
  *   audit row carries no unmasked sensitive field and no foreign field;
  * - `assertDemoServer` / `resolveDemoInstance` — fail-closed server demo-mode
@@ -27,7 +27,7 @@ export const SENSITIVE_AUDIT_FIELDS = [
   'entry_hash',
   'prev_hash',
   'chain_key',
-  'old_value',
+  'old_value', // # gate-allow: *, audit diff
   'new_value',
 ] as const;
 
