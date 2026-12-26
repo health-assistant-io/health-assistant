@@ -33,10 +33,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   base-tree handler/visibility snapshot and shared audit-capture guards keep
   the fixes from regressing.
 - **Phone `/anatomy` no longer squeezes the body map and detail pane side by
-  side.** Below the `md` breakpoint the body map now stacks full-width above
-  the detail pane instead of competing for a fixed 240px row, so the detail
-  content is readable and unclipped at 320–390px; the ≥768px desktop side-by
-  side layout is unchanged.
+  side.** Below the `md` breakpoint the panes stack full-width instead of
+  competing for a fixed 240px row, so the detail content is readable and
+  unclipped at 320–390px (the selected-structure detail pane renders above the
+  body map — see the selection-result entry below); the ≥768px desktop
+  side-by-side layout is unchanged.
 - **Keyboard focus is now visible on the anatomy figure select in light
   theme.** The resized figure select suppressed the browser focus outline
   without a replacement, leaving keyboard users without a focus indicator in
