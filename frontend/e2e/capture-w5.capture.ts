@@ -172,13 +172,22 @@ test('capture-w5 guarded closure captures', async ({ browser, context, page, req
     }
     return arr;
   };
+  const loadedPages = new Set<any>();
   for (const vp of activeViewports) {
     for (const theme of THEMES) {
       for (const sc of selectedScenes) {
         const p = sc.system ? sysPage : page;
         await p.setViewportSize({ width: vp.width, height: vp.height });
-        await p.goto(sc.path, { waitUntil: 'domcontentloaded', timeout: 15_000 }).catch(() => undefined);
-        await p.locator('main').waitFor({ state: 'visible', timeout: 5_000 }).catch(() => undefined);
+        if (!loadedPages.has(p)) {
+          await p.goto(sc.path, { waitUntil: 'domcontentloaded', timeout: 15_000 }).catch(() => undefined);
+          loadedPages.add(p);
+        } else {
+          await p.evaluate((path: string) => {
+            window.history.pushState({}, '', path);
+            window.dispatchEvent(new PopStateEvent('popstate'));
+          }, sc.path).catch(() => undefined);
+          await p.waitForTimeout(320);
+        }
         await setDark(p, theme === 'dark');
         await p.waitForTimeout(180);
         if (sc.scene === 'route:admin-tenant-audit') await applyAuditMask(p);

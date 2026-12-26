@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { VIEWPORTS } from './routes';
-import { API_URL, loginDemo, setDark } from './ux-helpers';
+import { API_URL, loginDemo, setDark, writeGuardReportSnapshot } from './ux-helpers';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -11,6 +11,12 @@ test.use({ serviceWorkers: 'block' });
  * - the dialog stays inside the window with no horizontal overflow
  * - Escape closes the dialog and restores scrolling
  */
+test.afterEach(async ({ context }, testInfo) => {
+  if (!process.env.W5_GUARD_NO_REPORT) {
+    writeGuardReportSnapshot(context, 'popup', `${testInfo.project.name}-${testInfo.workerIndex}-${testInfo.retry}`);
+  }
+});
+
 test('@baseline @calendar @popup calendar card popups layer above shell and render rich text across windows', async ({ page, context, request }) => {
   test.setTimeout(240_000);
   const auth = await loginDemo(context, request);

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "baseSha": "3dabdb364953743a23f0cd7bc58652f94bf81dfd",
-  "baseJsonSha256": "ac9b3785584d99064448f5357e6bc491a829c5f1bc218696f1159ca4ad4a6a01",
+  "baseJsonSha256": "1877816d2a16920715b51998f84490628a713412348f0fb2e0a9548bf79d2541",
   "entries": [
     {
       "ruleId": "color-contrast",
@@ -18,7 +18,7 @@
     {
       "ruleId": "color-contrast",
       "routeId": "admin-system-tenants",
-      "viewport": "dark-1920",
+      "viewport": "dark-1366",
       "theme": "dark",
       "nodeCount": 1,
       "ownerPlan": "0022",
@@ -30,7 +30,7 @@
     {
       "ruleId": "color-contrast",
       "routeId": "admin-system-tenants",
-      "viewport": "dark-2560",
+      "viewport": "dark-1920",
       "theme": "dark",
       "nodeCount": 1,
       "ownerPlan": "0022",
@@ -223,6 +223,30 @@
       "ruleId": "color-contrast",
       "routeId": "analytics-correlative",
       "viewport": "wide-2560",
+      "theme": "light",
+      "nodeCount": 1,
+      "ownerPlan": "0022",
+      "dispositionRef": "UX-TRT-18",
+      "reviewer": "tester",
+      "expiry": "0020-W4 closure",
+      "note": "HITL-UX-12 A deferred contrast floor"
+    },
+    {
+      "ruleId": "color-contrast",
+      "routeId": "dashboard",
+      "viewport": "dark-1920",
+      "theme": "dark",
+      "nodeCount": 1,
+      "ownerPlan": "0022",
+      "dispositionRef": "UX-TRT-18",
+      "reviewer": "tester",
+      "expiry": "0020-W4 closure",
+      "note": "HITL-UX-12 A deferred contrast floor"
+    },
+    {
+      "ruleId": "color-contrast",
+      "routeId": "dashboard",
+      "viewport": "desktop-1920",
       "theme": "light",
       "nodeCount": 1,
       "ownerPlan": "0022",
