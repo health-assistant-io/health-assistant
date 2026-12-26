@@ -43,6 +43,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   light theme; it now carries the family focus ring (`2px` solid
   `--as-focus-ring` outline, `2px` offset) on `:focus-visible`, matching the
   dark-theme ring and the other resized controls.
+- **Anatomy graph legend labels are localized.** The relations-graph modal
+  legend showed hard-coded English category names (e.g. "Organ Part"); it now
+  renders the same localized category labels as the anatomy explorer chips and
+  the legend tooltip (no new copy — existing category keys).
 - **Dashboard calendar view dropdown now works and stays in sync.** The
   calendar card exposes a view-style dropdown; selecting a view previously
   snapped back to the configured default because `UniversalCalendar` reset its

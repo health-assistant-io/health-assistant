@@ -18,7 +18,7 @@ import type {
   AnatomyGraphNodeItem,
   AnatomyCategory,
 } from '../../types/anatomy';
-import { CATEGORY_COLORS, CATEGORY_LABELS } from '../../types/anatomy';
+import { CATEGORY_COLORS } from '../../types/anatomy';
 import { anatomyCategoryKeyOf, anatomyHue, categoryForeground } from './AnatomyDetail';
 import { anatomyCategoryLabel } from '../../utils/anatomyCategory';
 
@@ -279,7 +279,7 @@ export const AnatomyGraphModal: React.FC<Props> = ({
                     opacity: hidden ? 0.3 : 1,
                   }}
                 />
-                {CATEGORY_LABELS[cat]}
+                {anatomyCategoryLabel(t, { category: cat, name: cat })}
               </button>
             );
           })}

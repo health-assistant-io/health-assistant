@@ -1499,6 +1499,11 @@ function snapshotFromBaseTree(): Record<string, ControlRecord[]> {
   return out;
 }
 
+const REGEN_ALLOWED_ROOTS = [
+  '/tmp/opencode',
+  resolve(REPO_ROOT, '../../dev/projects/health-assistant/plans/evidence/ux-2026-12-22'),
+];
+
 if (process.env.W4_REGEN_SNAPSHOT === '1') {
   execFileSync('git', ['rev-parse', '--verify', BASE_SHA], { cwd: REPO_ROOT });
   writeFileSync(
@@ -1506,11 +1511,6 @@ if (process.env.W4_REGEN_SNAPSHOT === '1') {
     JSON.stringify(snapshotFromBaseTree(), null, 2),
   );
 }
-
-const REGEN_ALLOWED_ROOTS = [
-  '/tmp/opencode',
-  resolve(REPO_ROOT, '../../dev/projects/health-assistant/plans/evidence/ux-2026-12-22'),
-];
 
 function resolveRegenOutputPath(raw: string): string {
   const abs = resolve(raw);

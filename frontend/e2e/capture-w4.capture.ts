@@ -122,15 +122,33 @@ async function installSyntheticClinicalEventFixture(page: Page): Promise<void> {
   });
   await page.route(
     (url) => url.pathname === `/api/v1/clinical-events/${SYNTHETIC_EVENT_ID}`,
-    (route) => route.fulfill(fulfillJson(syntheticEvent())),
+    async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill(fulfillJson(syntheticEvent()));
+    },
   );
   await page.route(
     (url) => url.pathname === `/api/v1/anatomy/${SYNTHETIC_STRUCTURE_ID}/graph`,
-    (route) => route.fulfill(fulfillJson(syntheticGraph())),
+    async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill(fulfillJson(syntheticGraph()));
+    },
   );
   await page.route(
     (url) => url.pathname === `/api/v1/anatomy/${SYNTHETIC_STRUCTURE_ID}`,
-    (route) => route.fulfill(fulfillJson(syntheticStructure())),
+    async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill(fulfillJson(syntheticStructure()));
+    },
   );
 }
 
@@ -853,6 +871,23 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
               .waitFor({ state: 'visible', timeout: 20_000 });
             const maskedMeta = await maskAuditRows(page);
             await assertAuditCollapsedMasked(page, maskedMeta);
+            if (viewport.width <= 768) {
+              await page
+                .locator('[data-testid="audit-row"]')
+                .first()
+                .scrollIntoViewIfNeeded();
+              await page
+                .locator('[data-testid="audit-row"] [aria-label]')
+                .first()
+                .scrollIntoViewIfNeeded()
+                .catch(() => undefined);
+              await page
+                .locator('[data-testid="audit-row-toggle"]')
+                .first()
+                .scrollIntoViewIfNeeded()
+                .catch(() => undefined);
+              await page.waitForTimeout(200);
+            }
           }
           const name = `${route.name}-${viewport.name}-${theme}`;
           assertCleanCaptureMeta({ route: route.path, target: name, notes }, process.env);
