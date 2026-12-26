@@ -323,7 +323,7 @@ const BiomarkerDetail: React.FC = () => {
               } as any;
 
               if (bioData?.is_telemetry && !initialDateRangeSet) {
-                setDateRange('last-24-hours');
+                setDateRange('last-7-days');
                 setInitialDateRangeSet(true);
                 return;
               }
@@ -341,7 +341,7 @@ const BiomarkerDetail: React.FC = () => {
           }
         } else {
           if (bioData?.is_telemetry && !initialDateRangeSet) {
-            setDateRange('last-24-hours');
+            setDateRange('last-7-days');
             setInitialDateRangeSet(true);
             return;
           }
