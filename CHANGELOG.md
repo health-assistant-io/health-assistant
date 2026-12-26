@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Telemetry biomarker history now shows on the detail page and dashboard.**
+  The detail page defaulted every telemetry metric to the last 24 hours, so a
+  device whose last reading was older than a day opened to "No historical data
+  available"; it now defaults to 7 days. Dashboard cards now load a recent
+  hourly telemetry series (7 days, falling back to 30-day daily) instead of
+  only the monthly all-time bucket, so telemetry cards render their sparkline
+  and latest value while clinical biomarkers keep their all-time history.
 - **The doctor page lists every visit the doctor is on.** It filtered the 50
   newest visits in the browser, so a doctor seen only earlier showed "0
   examinations". `GET /api/v1/examinations` now takes a `doctor_id` filter, and
