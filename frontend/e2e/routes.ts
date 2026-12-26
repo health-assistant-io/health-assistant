@@ -79,4 +79,7 @@ export const VIEWPORTS = [
   { name: 'wide-2560', width: 2560, height: 1440, dark: false },
   { name: 'dark-390', width: 390, height: 844, dark: true },
   { name: 'dark-1366', width: 1366, height: 768, dark: true },
+  { name: 'dark-768', width: 768, height: 1024, dark: true },
+  { name: 'dark-1920', width: 1920, height: 1080, dark: true },
+  { name: 'dark-2560', width: 2560, height: 1440, dark: true },
 ] as const;

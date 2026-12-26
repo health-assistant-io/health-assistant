@@ -41,7 +41,7 @@ test('@baseline @calendar @popup calendar card popups layer above shell and rend
   };
   await page.route('**/api/v1/examinations**', async (route) => {
     const req = route.request();
-    if (req.method() !== 'GET') return route.continue();
+    if (req.method() !== 'GET') return route.fulfill({ status: 405, contentType: 'text/plain', body: 'read-only guard fixture' });
     const path = new URL(req.url()).pathname;
     if (path.endsWith('/examinations')) {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([fixtureExam]) });
@@ -49,7 +49,7 @@ test('@baseline @calendar @popup calendar card popups layer above shell and rend
     if (path.endsWith('/examinations/e2e-popup-exam/documents')) {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([fixtureDocument]) });
     }
-    return route.continue();
+    return route.abort();
   });
 
   await page.addInitScript(() => {
@@ -157,6 +157,9 @@ test('@baseline @calendar @popup calendar card popups layer above shell and rend
       expect(layout!.attachmentFitsDialog, `attachment inside dialog @ ${vp.name}`).toBeTruthy();
       expect(layout!.filenameInsideCard, `filename inside attachment card @ ${vp.name}`).toBeTruthy();
       expect(layout!.filenameClamp, `filename allows two lines @ ${vp.name}`).toBe('2');
+      const filenameEl = page.getByTestId('exam-attachment-filename').first();
+      expect(await filenameEl.getAttribute('title'), `filename title exposes full name @ ${vp.name}`).toBe(longFilename);
+      expect(((await filenameEl.textContent()) ?? '').trim(), `filename accessible text is full name @ ${vp.name}`).toBe(longFilename);
       expect(layout!.attachmentFullWidth, `attachment card uses full row width @ ${vp.name}`).toBeTruthy();
       expect(layout!.dialogNoOverflowX, `dialog has no horizontal overflow @ ${vp.name}`).toBeTruthy();
       if (vp.width >= 1366) {

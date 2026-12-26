@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Verification tooling (internal).** Added the plan 0022 W5 dual-theme axe/visual/read-only-guard verification harness, manual-evidence checker, baseline ratchet, DB invariant checks and closure manifest gate; no product UI behavior changes.
+
 ### Fixed
 
 - **Telemetry biomarker history now shows on the detail page and dashboard.**

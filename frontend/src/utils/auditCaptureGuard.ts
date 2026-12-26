@@ -18,7 +18,11 @@
  *   `key=value`) anywhere in a manifest/reporter record.
  */
 
+import artifactPatterns from '../../e2e/artifact-patterns.json';
+
 export const EXPECTED_DEMO_INSTANCE = 'neuronection_health_demo';
+export const ARTIFACT_PATTERN_IDS = artifactPatterns.patterns.map((p: { id: string }) => p.id).sort();
+export const ARTIFACT_PATTERN_SET_VERSION = artifactPatterns.version;
 
 export const SENSITIVE_AUDIT_FIELDS = [
   'user_id',

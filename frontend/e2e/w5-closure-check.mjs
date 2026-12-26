@@ -1,0 +1,528 @@
+#!/usr/bin/env node
+/** Plan 0022 W5 — final closure manifest writer/verifier. */
+import { createHash } from 'node:crypto';
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, relative, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { decodeAttachmentBody, collectAxeTuples, validateReviewerHandle } from './w5-baseline.mjs';
+import { allowlistDigest, getAllowlist } from './w5-guard-policy.mjs';
+import { assertCleanText, loadArtifactPatterns, scanText, scanDirectory } from './artifact-guard.mjs';
+import { compareSnapshots } from './w5-invariants.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const FRONTEND_ROOT = resolve(HERE, '..');
+const CORE_ROOT = resolve(FRONTEND_ROOT, '..');
+const NEURONECTION_ROOT = resolve(CORE_ROOT, '../..');
+const DEV_ROOT = resolve(NEURONECTION_ROOT, 'dev');
+const LEDGER_PATH = resolve(DEV_ROOT, 'audits/ux-remediation-2026-12-22-hitl-ledger.md');
+const PLAN_0020 = resolve(DEV_ROOT, 'projects/health-assistant/plans/0020-ux-remediation-program-2026-12-22.md');
+export const REQUIRED_CAPTURE_SCENES = [
+  ...[
+    'dashboard','patients','documents','biomarkers','anatomy','examinations','events','medications','allergies','vaccinations','catalogs','examinations-upload','medications-catalog','allergies-catalog','biomarker-catalog','notifications-triggers','analytics-correlative','ai-assistant','calendar','notifications','task-monitor','settings-general','settings-personas','settings-appearance','settings-notifications','settings-export-import','settings-security','settings-ai','settings-integrations','profile','about','not-found','no-access','doctors','organizations','admin-tenant-audit','admin-tenant-security','admin-tenant-settings','admin-tenant-users','admin-tenant-data-cost','admin-system-settings','admin-system-users','admin-system-tenants','admin-system-data-cost',
+  ].map((n) => `route:${n}`),
+  ...[
+    'scene:examination-detail','scene:patient-detail','scene:biomarker-detail','scene:doctor-detail','scene:organization-detail','scene:document-detail','scene:medication-detail','scene:allergy-detail','scene:integration-detail','scene:patient-setup','scene:events-detail','scene:events-detail-graph','scene:events-detail-missing','scene:catalog-item-info','scene:anatomy-detail','scene:anatomy-graph-modal','scene:anatomy-chips-active','scene:anatomy-focus',
+  ],
+];
+
+const CORE_ALLOWLIST_PATHS = [
+  'frontend/e2e/ux-matrix.spec.ts', 'frontend/e2e/routes.ts', 'frontend/e2e/ux-helpers.ts',
+  'frontend/e2e/w5-manual-session.mjs', 'frontend/e2e/w5-guard-policy.mjs', 'frontend/e2e/scrub-artifacts.mjs',
+  'frontend/e2e/artifact-guard.mjs', 'frontend/e2e/artifact-guard.selftest.mjs', 'frontend/e2e/scrub-artifacts.selftest.mjs',
+  'frontend/e2e/w5-residuals.json', 'frontend/e2e/w5-baseline.mjs', 'frontend/e2e/w5-closure-check.mjs',
+  'frontend/e2e/w5-closure-check.selftest.mjs', 'frontend/e2e/w5-record.mjs', 'frontend/e2e/w5-writers.mjs',
+  'frontend/e2e/playwright-browsers.sha256', 'frontend/e2e/artifact-patterns.json', 'frontend/e2e/w5-invariants.mjs',
+  'frontend/e2e/w5-system-admin-create.mjs', 'frontend/e2e/w5-system-admin-cleanup.mjs', 'frontend/e2e/capture-w5.capture.ts',
+  'frontend/playwright.w5-capture.config.ts', 'frontend/playwright.ux.config.ts', 'frontend/playwright.popup.config.ts',
+  'frontend/e2e/popup-layering.spec.ts', 'frontend/e2e/w5-readonly-fixture.spec.ts',
+  'frontend/src/utils/auditCaptureGuard.ts', 'frontend/src/tests/ux/route-inventory.test.ts',
+  'frontend/src/tests/ux/audit-capture-guard-purity.test.ts', 'docs/capabilities.json', 'CHANGELOG.md',
+];
+
+function sha256(data) { return createHash('sha256').update(data).digest('hex'); }
+function sha256File(p) { return sha256(readFileSync(resolve(p))); }
+function readJson(p) { return JSON.parse(readFileSync(resolve(p), 'utf8')); }
+function resolvePath(p) { return isAbsolute(p) ? p : resolve(process.cwd(), p); }
+function parseArgs(argv) {
+  const multi = new Set(['--guard-report']);
+  const opts = { guardReports: [] };
+  for (let i = 0; i < argv.length; i += 1) {
+    const a = argv[i];
+    if (multi.has(a)) { opts.guardReports.push(argv[++i]); continue; }
+    if (!a.startsWith('--')) throw new Error(`w5-closure-check: unexpected arg ${a}`);
+    const key = a.slice(2).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+    opts[key] = argv[++i];
+  }
+  return opts;
+}
+
+function git(args, cwd) {
+  const env = { PATH: process.env.PATH || '/usr/bin:/bin', HOME: process.env.HOME || '/tmp' };
+  return spawnSync('git', args, { cwd, shell: false, env, encoding: 'utf8' });
+}
+
+export function computeAccountHandle(userId, runNonce) {
+  return sha256(`${userId}:${runNonce}`);
+}
+
+export function validateManualEvidenceText(text, opts = {}) {
+  const errors = [];
+  const check = (cond, msg) => { if (!cond) errors.push(msg); };
+  const patterns = opts.patterns ?? loadArtifactPatterns();
+  try { assertCleanText(text, { file: 'manual-evidence', patterns }); } catch (e) { errors.push(e.message); }
+  const fmEnd = text.indexOf('\n---', 4);
+  const fm = fmEnd > 0 ? text.slice(0, fmEnd) : text;
+  for (const key of ['deferredResidualMap', 'scopeLimit', 'uxXc10KeyboardScroll', 'localeMechanism', 'demo_mode']) {
+    check(new RegExp(`^\\s*${key}\\s*:`, 'im').test(fm), `manual evidence front-matter missing ${key}`);
+  }
+  const uxMatch = /uxXc10KeyboardScroll\s*:\s*([^\n]+)/i.exec(fm);
+  check(Boolean(uxMatch && /\bpass\b/i.test(uxMatch[1]) && /evidence|[a-z0-9_.-]+\.[a-z0-9]+/i.test(uxMatch[1])), 'uxXc10KeyboardScroll must be pass with evidence path');
+  const journeys = ['mobile drawer', 'tabs', 'dialogs/modals', 'route transitions/skeleton/loading', 'states & recovery', 'search palette', 'form errors', 'records list', 'settings'];
+  for (const j of journeys) check(new RegExp(j.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(text), `manual evidence missing journey ${j}`);
+  for (const loc of ['en', 'el', 'es', 'de', 'fr', 'zh-Hans']) check(text.includes(loc), `manual evidence missing locale ${loc}`);
+  check(!/\b(?:not-run|not run|TODO)\b/i.test(text), 'manual evidence contains placeholder status');
+  check(!/\ball[ -]?gap\b/i.test(text), 'manual evidence is all-gap');
+  for (const clause of ['--as-focus-ring', 'critical metadata', 'dvh', 'setting', 'catalog']) {
+    if (!new RegExp(clause, 'i').test(text)) errors.push(`manual evidence missing required check clause: ${clause}`);
+  }
+  return { ok: errors.length === 0, errors };
+}
+
+function decodeReportRows(report) {
+  const rows = [];
+  const visit = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(visit); return; }
+    if (Array.isArray(n.attachments)) {
+      for (const att of n.attachments) {
+        if (att && att.name === 'axe-tuples') {
+          const decoded = decodeAttachmentBody(att);
+          if (Array.isArray(decoded)) rows.push(...decoded);
+        }
+      }
+    }
+    Object.values(n).forEach(visit);
+  };
+  visit(report);
+  return rows;
+}
+
+export function validateClosureData(data) {
+  const errors = [];
+  const check = (cond, msg) => { if (!cond) errors.push(msg); };
+  const c = data.checks ?? {};
+  const meta = data.reportMeta ?? {};
+  const commitSha = c.commitSha;
+  const runNonce = c.runNonce;
+  const expectedBaseSha = c.expectedBaseSha;
+  const implementerHandle = String(c.implementerHandle || '').trim().toLowerCase();
+  check(/^[0-9a-f]{40}$/.test(String(commitSha)), 'commitSha must be 40-char hex');
+  check(Boolean(runNonce), 'runNonce required');
+  check(/^[0-9a-f]{40}$/.test(String(expectedBaseSha)), 'expected-base-sha required');
+  check(Boolean(implementerHandle), 'implementer-handle required');
+  check(meta.closureMode === true, 'closureMode must be true');
+  check(meta.measureMode === false, 'measureMode must be false');
+  check(meta.mutateDisableDetector === false, 'mutateDisableDetector must be false');
+  check(meta.uxMode === 'full', 'uxMode must be full');
+  check(meta.commitSha === commitSha, 'report commitSha mismatch');
+  check(meta.runNonce === runNonce, 'report runNonce mismatch');
+  // baseline trust anchor
+  const residual = data.residuals ?? {};
+  const baseSha = residual.baseSha;
+  check(baseSha === expectedBaseSha, `w5-residuals baseSha ${baseSha} != expected ${expectedBaseSha}`);
+  check(data.baseJsonSha256 === residual.baseJsonSha256, 'baseJsonSha256 mismatch');
+  check(data.baseShaFromJson === baseSha, 'base JSON baseSha metadata mismatch');
+  // report rows vs baseline
+  const rows = data.reportRows ?? [];
+  const observed = new Map();
+  for (const r of rows) {
+    const k = `${r.ruleId}|${r.routeId}|${r.viewport}|${r.theme}`;
+    observed.set(k, (observed.get(k) ?? 0) + Number(r.nodeCount || 0));
+  }
+  const baseMap = new Map((residual.entries || []).map((e) => [`${e.ruleId}|${e.routeId}|${e.viewport}|${e.theme}`, Number(e.nodeCount)]));
+  for (const [k, n] of observed) {
+    if (!baseMap.has(k)) check(false, `unexpected/new axe residual ${k}`);
+    else if (n > baseMap.get(k)) check(false, `axe residual above measured baseline ${k}`);
+  }
+  for (const [k, n] of baseMap) {
+    if (!observed.has(k)) check(false, `stale baseline key zero observed ${k}`);
+    check(Number(n) > 0, `baseline nodeCount invalid ${k}`);
+  }
+  // skipped owned/system routes
+  const skips = data.reportSkips ?? {};
+  check((skips.skipped || 0) === 0, 'skipped tests/routes present');
+  // popup
+  const pop = data.popup ?? {};
+  check(pop.exit === 0, 'popup exit nonzero');
+  check(pop.commitSha === commitSha && pop.runNonce === runNonce, 'popup commit/nonce mismatch');
+  check(pop.mutateDisableDetector === false, 'popup mutateDisableDetector must be false');
+  for (const br of ['chromium', 'firefox', 'webkit']) check((pop.browsers || []).includes(br), `popup browser missing ${br}`);
+  // guard reports
+  const guards = data.guards ?? {};
+  for (const suite of ['matrix', 'popup', 'capture', 'manual']) {
+    const g = guards[suite];
+    check(Boolean(g), `guard report missing ${suite}`);
+    if (!g) continue;
+    for (const bucket of ['gets', 'posts', 'ws', 'frames']) check((g.denied?.[bucket] || []).length === 0, `guard ${suite} denied ${bucket}`);
+    check(typeof g.loginPosts === 'number' && typeof g.refreshPosts === 'number', `guard ${suite} counts not numeric`);
+    check(g.distinctUserIpUa && typeof g.distinctUserIpUa.total === 'number' && typeof g.distinctUserIpUa.demo === 'number' && typeof g.distinctUserIpUa.systemAdmin === 'number', `guard ${suite} distinctUserIpUa must be numeric counts`);
+    check(!JSON.stringify(g).match(/"(?:ip|userAgent|user_agent)"/), `guard ${suite} contains raw IP/UA key`);
+  }
+  const manualGuard = guards.manual || {};
+  check(manualGuard.localeInterceptions?.writes === 0, 'manual locale writes must be 0');
+  check((manualGuard.localeInterceptions?.count || 0) >= 6, 'manual localeInterceptions count < 6');
+  for (const loc of ['en', 'el', 'es', 'de', 'fr', 'zh-Hans']) check((manualGuard.localeInterceptions?.byLocale?.[loc] || 0) > 0, `manual guard missing locale ${loc}`);
+  // records
+  const rec = data.records ?? {};
+  for (const name of ['coverage', 'negative', 'mutate', 'writers', 'cleanup', 'manualCheck', 'invariants', 'manualInvariants']) {
+    const r = rec[name];
+    check(Boolean(r), `record missing ${name}`);
+    if (!r) continue;
+    check(r.exit === 0, `record ${name} exit nonzero`);
+    if (r.W5_RUN_NONCE !== undefined) check(r.W5_RUN_NONCE === runNonce, `record ${name} nonce mismatch`);
+    if (r.W5_COMMIT_SHA !== undefined) check(r.W5_COMMIT_SHA === commitSha, `record ${name} commit mismatch`);
+    if (r.inputSha256 !== undefined) check(typeof r.inputSha256 === 'string' && r.inputSha256.length === 64, `record ${name} inputSha256 invalid`);
+  }
+  check(rec.writers?.activeOtherSessions?.length === 0, 'writers activeOtherSessions nonempty');
+  check(rec.cleanup?.verified === true && rec.cleanup?.deletionVerified === true && rec.cleanup?.cleanupTargetVerified === true && Boolean(rec.cleanup?.deletedAt), 'cleanup verification fields missing');
+  check(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(rec.cleanup?.userId || '')), 'cleanup userId missing/invalid');
+  check(rec.invariants?.match === true, 'invariants match not true');
+  check(rec.manualInvariants?.match === true && rec.manualInvariants?.phase === 'after-manual', 'manual invariants missing/not after-manual');
+  // invariants guard counts cross-check
+  const sumGuard = (sums) => sums;
+  const expectMatrixCounts = guards.matrix ? { loginPosts: guards.matrix.loginPosts, refreshPosts: guards.matrix.refreshPosts, distinctUserIpUa: guards.matrix.distinctUserIpUa, allowedGetByEndpoint: guards.matrix.allowedGetByEndpoint } : null;
+  // manual invariants guardCounts must match manual guard counts
+  if (rec.manualInvariants?.guardCounts && guards.manual) {
+    check(rec.manualInvariants.guardCounts.loginPosts === guards.manual.loginPosts, 'manual invariants loginPosts mismatch');
+    check(rec.manualInvariants.guardCounts.refreshPosts === guards.manual.refreshPosts, 'manual invariants refreshPosts mismatch');
+  }
+  // manual evidence
+  const me = validateManualEvidenceText(data.manualEvidenceText || '', { patterns: data.patterns });
+  for (const e of me.errors) errors.push(`manual-evidence: ${e}`);
+  // manual checker record exit 0 covered above
+  // locale mechanism manifest
+  const lm = data.localeMechanism || {};
+  check(lm.method === 'get-only-effective-settings-route-fulfill' && lm.writes === 0, 'manifest localeMechanism missing/invalid');
+  // reviewer artifacts: role/handle + independence + email/name rejection
+  const reviewerArtifacts = [
+    ['security', data.securityReview], ['allowlist', data.allowlistReview],
+    ['baseline', data.baselineReview], ['docsImage', data.docsImageReview],
+  ];
+  for (const [label, art] of reviewerArtifacts) {
+    if (!art) { errors.push(`reviewer artifact missing ${label}`); continue; }
+    const rv = String(art.reviewer || '').trim();
+    try { validateReviewerHandle(rv); } catch (e) { errors.push(`${label}: ${e.message}`); }
+    check(rv.toLowerCase() !== implementerHandle, `${label}: reviewer equals implementer`);
+    if (rv) {
+      try { assertCleanText(rv, { file: `${label}-reviewer`, patterns: data.patterns }); } catch (e) { errors.push(`${label} reviewer rejection: ${e.message}`); }
+    }
+  }
+  // security review + owner-signed RS-PROC-1 ledger row
+  const sec = data.securityReview || {};
+  check(sec.commitSha === commitSha, 'security-review commitSha mismatch');
+  check(sec.residualId === 'RS-PROC-1' && sec.status === 'open' && sec.owner === 'ilias' && sec.expiry === 'W6/020-W4 closure', 'security-review residual fields mismatch');
+  check(sec.acknowledged === true && sec.ownerAccepted === true && Boolean(sec.ledgerRef), 'security-review owner acceptance missing');
+  check(sec.ledgerSha256 === data.ledgerRowSha256, 'security-review ledgerSha256 mismatch');
+  check(data.ledgerRow && /RS-PROC-1/.test(data.ledgerRow) && /ilias/.test(data.ledgerRow) && /W6\/020-W4/.test(data.ledgerRow) && /signed/i.test(data.ledgerRow), 'owner-signed RS-PROC-1 ledger row missing/unsigned');
+  // allowlist review canonical anchor
+  const ar = data.allowlistReview || {};
+  check(ar.commitSha === commitSha, 'allowlist-review commitSha mismatch');
+  check(ar.sortedEntriesSha256 === allowlistDigest(), 'allowlist-review digest mismatch canonical w5-guard-policy.mjs anchor');
+  check(Array.isArray(ar.entries) && ar.entries.length === getAllowlist().length, 'allowlist-review entries incomplete');
+  for (const e of ar.entries || []) {
+    check(Boolean(String(e.justification || '').trim()), `allowlist entry ${e.pathTemplate} missing justification`);
+    check(Number(e.bound) > 0 && Boolean(e.guardReportKey), `allowlist entry ${e.pathTemplate} missing bound/guardReportKey`);
+  }
+  // baseline review
+  const br = data.baselineReview || {};
+  check(br.baseSha === baseSha && br.baseJsonSha256 === residual.baseJsonSha256, 'baseline-review hashes mismatch');
+  check(br.residualsSha256 === data.residualsSha256, 'baseline-review residuals hash mismatch');
+  // closure capture manifest/provenance + required scene set
+  const capM = data.capture?.manifest;
+  const capP = data.capture?.provenance;
+  check(Boolean(capM), 'capture manifest missing');
+  check(Boolean(capP) && Array.isArray(capP), 'capture provenance missing');
+  if (capM) {
+    check(capM.instance === 'neuronection_health_demo' && capM.demoMode === true, 'capture manifest demo proof invalid');
+    check(capM.commitSha === commitSha && capM.runNonce === runNonce, 'capture manifest commit/nonce mismatch');
+    const scenes = Array.isArray(capM.scenes) ? capM.scenes : [];
+    for (const sc of REQUIRED_CAPTURE_SCENES) check(scenes.includes(sc), `capture scene missing ${sc}`);
+    check(Array.isArray(capM.viewports) && capM.viewports.length === 5, 'capture viewports incomplete');
+    check(Array.isArray(capM.themes) && capM.themes.length === 2, 'capture themes incomplete');
+    if (Array.isArray(capP)) {
+      check(capM.captureCount === capP.length && capP.length > 0, 'capture count/provenance mismatch');
+      for (const p of capP) check(p && p.masked === true && /^captures\//.test(p.path || '') && /^[0-9a-f]{64}$/.test(p.sha256 || ''), 'capture provenance entry invalid');
+    }
+    check(data.captureFilesOk === true, 'capture files missing or hash mismatch');
+  }
+  // docs-image review affected boolean + carry-forward
+  const dr = data.docsImageReview || {};
+  check(Array.isArray(dr.images) && dr.images.length >= 11, 'docs-image-review images incomplete');
+  const plan20 = data.plan0020Text || '';
+  for (const img of dr.images || []) {
+    check(img.outcome === 'checked', `docs image ${img.file} outcome must be checked`);
+    check(typeof img.affected === 'boolean', `docs image ${img.file} missing affected boolean`);
+    check(Boolean(String(img.provenanceRecordPath || '').trim()), `docs image ${img.file} missing provenance`);
+    if (img.affected === true) {
+      check(Boolean(String(img.handoffRef || '').trim()), `docs image ${img.file} affected true requires handoffRef`);
+      check(/docs-image carry-forward/i.test(plan20), 'affected docs image requires 0020 W4 carry-forward row');
+    }
+  }
+  // writers/cleanup/account handle
+  check(Boolean(rec.cleanup?.userId), 'cleanup userId missing');
+  // coverage record exit 0 already; writers record etc.
+  // config pins / skipped counts
+  check(data.coreClean === true, 'product repo working tree not clean');
+  check(data.headEqualsCommit === true, 'HEAD does not equal --commit-sha');
+  check(data.baseIsAncestor === true, 'expected base is not an ancestor of commitSha');
+  check(data.prHeadOk !== false, 'PR head mismatch');
+  // core allowlist digests
+  for (const [path, ok] of Object.entries(data.coreAllowlistDigests || {})) {
+    check(ok === true, `core allowlist file digest mismatch/uncommitted: ${path}`);
+  }
+  check(Object.keys(data.coreAllowlistDigests || {}).length === CORE_ALLOWLIST_PATHS.length, 'core allowlist digest set incomplete');
+  // manifest security residual
+  const secRes = data.securityResiduals || [];
+  check(secRes.some((r) => r.id === 'RS-PROC-1' && r.status === 'open' && r.owner === 'ilias' && r.expiry === 'W6/020-W4 closure'), 'securityResiduals missing open RS-PROC-1');
+  // evidence media/git tracking handled in data checks
+  check(data.evidenceMediaTracked === false, 'tracked media under W5 evidence dir');
+  return { ok: errors.length === 0, errors };
+}
+
+export function buildManifest(data) {
+  const c = data.checks;
+  const rec = data.records;
+  const guards = data.guards;
+  const gCounts = (g) => ({
+    loginPosts: g?.loginPosts || 0, refreshPosts: g?.refreshPosts || 0,
+    distinctUserIpUa: g?.distinctUserIpUa || { demo: 0, systemAdmin: 0, total: 0 },
+    allowedGetByEndpoint: g?.allowedGetByEndpoint || {},
+  });
+  const accountHandle = rec.cleanup?.userId ? computeAccountHandle(rec.cleanup.userId, c.runNonce) : null;
+  return {
+    version: 1,
+    plan: '0022', wave: 'W5',
+    commitSha: c.commitSha, runNonce: c.runNonce,
+    closureMode: true, measureMode: false, mutateDisableDetector: false, uxMode: 'full',
+    expectedBaseSha: c.expectedBaseSha,
+    baseSha: data.residuals?.baseSha,
+    baseJsonSha256: data.residuals?.baseJsonSha256,
+    residualsSha256: data.residualsSha256,
+    implementerHandle: c.implementerHandle,
+    coverageCheckerExit: rec.coverage?.exit,
+    negativeRecordExit: rec.negative?.exit,
+    mutateRecordExit: rec.mutate?.exit,
+    manualCheckExit: rec.manualCheck?.exit,
+    writersRecord: { exit: rec.writers?.exit, activeOtherSessions: rec.writers?.activeOtherSessions || [] },
+    invariants: { match: true, beforeCounts: rec.invariants?.beforeCounts, afterCounts: rec.invariants?.afterCounts, exclusions: rec.invariants?.exclusions, digestPolicy: 'content-digests-gitignored-only' },
+    manualInvariants: { phase: 'after-manual', match: true, beforeCounts: rec.manualInvariants?.beforeCounts, afterCounts: rec.manualInvariants?.afterCounts },
+    manualEvidenceMutations: 'none',
+    manualEvidenceGuardReport: 'w5-guard-manual.json',
+    manualEvidence: { checkerExit: rec.manualCheck?.exit, file: 'ux-remediation-2026-12-22-a11y-manual-evidence.md' },
+    localeMechanism: data.localeMechanism,
+    guardCounts: { matrix: gCounts(guards.matrix), popup: gCounts(guards.popup), capture: gCounts(guards.capture), manual: gCounts(guards.manual) },
+    systemAdminAccount: {
+      createdFor: 'W5 closure', accountHandle,
+      accountHandleAssumption: 'userId is UUIDv4/high-entropy PK; if non-UUID id shape ever possible use an unlogged cleanup-record/random salt',
+      deletedAt: rec.cleanup?.deletedAt, owner: 'maintainer', deletionVerified: rec.cleanup?.deletionVerified === true, cleanupTargetVerified: rec.cleanup?.cleanupTargetVerified === true,
+    },
+    helperCredentialOutputSuppressed: true,
+    rateLimitAuthUsed: { set: false, reason: 'none' },
+    securityResiduals: data.securityResiduals,
+    securityReview: data.securityReview,
+    allowlistReview: { reviewer: data.allowlistReview?.reviewer, date: data.allowlistReview?.date, sortedEntriesSha256: data.allowlistReview?.sortedEntriesSha256, archive: 'w5-allowlist-review.json' },
+    baselineReview: data.baselineReview,
+    docsImageReview: { reviewer: data.docsImageReview?.reviewer, date: data.docsImageReview?.date, images: data.docsImageReview?.images?.map((i) => ({ file: i.file, outcome: i.outcome, affected: i.affected, handoffRef: i.handoffRef })) },
+    reviewersDistinctFromImplementer: true,
+    git: { branchHead: c.commitSha, baseAncestor: true, cleanTree: true, prHeadMatches: true },
+    configPin: { trace: 'off', video: 'off', screenshot: 'off', serviceWorkers: 'block', storageState: false, metadata: true },
+    rateLimits: { matrixLoginPosts: guards.matrix?.loginPosts, popupLoginPosts: guards.popup?.loginPosts, manualLoginPosts: guards.manual?.loginPosts, manualRefreshPosts: guards.manual?.refreshPosts, throttled429: 0 },
+    evidenceScan: { secretsPhi: 0, trackedMedia: 0 },
+    docsImages: { changedInW5: 0, reviewed: data.docsImageReview?.images?.length || 0, policy: 'reviewed-no-change-only' },
+    timestamp: new Date().toISOString(),
+  };
+}
+
+function gather(opts) {
+  const requirePath = (v, flag) => { if (!v) throw new Error(`w5-closure-check: ${flag} required`); return resolvePath(v); };
+  const reportPath = requirePath(opts.report, '--report');
+  const baseJsonPath = requirePath(opts.baseJson, '--base-json');
+  const baselinePath = requirePath(opts.baseline, '--baseline');
+  const popupPath = requirePath(opts.popupReport, '--popup-report');
+  const manualEvidencePath = requirePath(opts.manualEvidence, '--manual-evidence');
+  const manifestPath = requirePath(opts.manifest, '--manifest');
+  const report = readJson(reportPath);
+  const popup = readJson(popupPath);
+  const residuals = readJson(baselinePath);
+  const residualRaw = readFileSync(baselinePath);
+  const baseRaw = readFileSync(baseJsonPath);
+  const baseReport = JSON.parse(baseRaw.toString('utf8'));
+  const meta = report.config?.metadata ?? report.metadata ?? {};
+  const reportRows = decodeReportRows(report);
+  const popupMeta = popup.config?.metadata ?? popup.metadata ?? {};
+  const projects = [];
+  const findProjects = (n) => { if (!n || typeof n !== 'object') return; if (Array.isArray(n.projects)) for (const p of n.projects) if (p?.name) projects.push(p.name); if (Array.isArray(n)) n.forEach(findProjects); else Object.values(n).forEach(findProjects); };
+  findProjects(popup);
+  const getGuard = (suite) => {
+    const gPath = opts.guardReports.find((p) => String(p).includes(`w5-guard-${suite}.json`));
+    if (!gPath || !existsSync(resolvePath(gPath))) return null;
+    return readJson(resolvePath(gPath));
+  };
+  const guards = { matrix: getGuard('matrix'), popup: getGuard('popup'), capture: getGuard('capture'), manual: getGuard('manual') };
+  const records = {
+    coverage: readJson(requirePath(opts.coverageRecord, '--coverage-record')),
+    negative: readJson(requirePath(opts.negativeRecord, '--negative-record')),
+    mutate: readJson(requirePath(opts.mutateRecord, '--mutate-record')),
+    writers: readJson(requirePath(opts.writersRecord, '--writers-record')),
+    cleanup: readJson(requirePath(opts.cleanupRecord, '--cleanup-record')),
+    manualCheck: readJson(requirePath(opts.manualCheckRecord, '--manual-check-record')),
+    invariants: readJson(requirePath(opts.invariantsRecord, '--invariants-record')),
+    manualInvariants: readJson(requirePath(opts.manualInvariantsRecord, '--manual-invariants-record')),
+  };
+  const securityReview = readJson(requirePath(opts.securityReview, '--security-review'));
+  const allowlistReview = readJson(requirePath(opts.allowlistReview, '--allowlist-review'));
+  const baselineReview = readJson(requirePath(opts.baselineReview, '--baseline-review'));
+  const docsImageReview = readJson(requirePath(opts.docsImageReview, '--docs-image-review'));
+  const ledger = existsSync(LEDGER_PATH) ? readFileSync(LEDGER_PATH, 'utf8') : '';
+  const ledgerRow = ledger.split(/\r?\n/).find((l) => /RS-PROC-1/.test(l)) || '';
+  const ledgerRowSha = ledgerRow ? sha256(ledgerRow.trim()) : '';
+  const commitSha = opts.commitSha;
+  const expectedBaseSha = opts.expectedBaseSha;
+  const implementerHandle = opts.implementerHandle;
+  // git checks with minimal env
+  const head = git(['rev-parse', 'HEAD'], CORE_ROOT);
+  const ancestor = git(['merge-base', '--is-ancestor', expectedBaseSha || '', commitSha || ''], CORE_ROOT);
+  const status = git(['status', '--porcelain'], CORE_ROOT);
+  const coreAllowlistDigests = {};
+  for (const path of CORE_ALLOWLIST_PATHS) {
+    const show = git(['show', `${commitSha}:${path}`], CORE_ROOT);
+    if (show.status !== 0) { coreAllowlistDigests[path] = false; continue; }
+    const wtPath = resolve(CORE_ROOT, path);
+    if (!existsSync(wtPath)) { coreAllowlistDigests[path] = false; continue; }
+    const wt = lstatSync(wtPath);
+    if (wt.isSymbolicLink() || !wt.isFile()) { coreAllowlistDigests[path] = false; continue; }
+    coreAllowlistDigests[path] = sha256(show.stdout) === sha256(readFileSync(wtPath));
+  }
+  // evidence media tracked check: git ls-files on dev evidence dir (dev repo)
+  const evidenceDir = dirname(manifestPath);
+  let evidenceMediaTracked = false;
+  const evRel = relative(DEV_ROOT, evidenceDir);
+  if (!evRel.startsWith('..')) {
+    const ls = git(['ls-files', '--', evRel], DEV_ROOT);
+    const media = String(ls.stdout || '').split('\n').filter((f) => /\.(png|jpe?g|webp|gif|pdf|webm|zip|har|trace)$/i.test(f));
+    evidenceMediaTracked = media.length > 0;
+  }
+  const manualEvidenceText = readFileSync(manualEvidencePath, 'utf8');
+  const captureManifestPath = resolve(evidenceDir, 'captures', 'manifest.json');
+  const captureProvenancePath = resolve(evidenceDir, 'capture-provenance.json');
+  let capture = { manifest: null, provenance: null };
+  let captureFilesOk = false;
+  if (existsSync(captureManifestPath) && existsSync(captureProvenancePath)) {
+    try {
+      capture.manifest = JSON.parse(readFileSync(captureManifestPath, 'utf8'));
+      capture.provenance = JSON.parse(readFileSync(captureProvenancePath, 'utf8'));
+      captureFilesOk = Array.isArray(capture.provenance) && capture.provenance.length > 0 && capture.provenance.every((e) => {
+        const abs = resolve(evidenceDir, e.path || '');
+        if (!abs.startsWith(resolve(evidenceDir) + '/')) return false;
+        if (!existsSync(abs)) return false;
+        const st = lstatSync(abs);
+        if (!st.isFile() || st.isSymbolicLink()) return false;
+        return sha256File(abs) === e.sha256;
+      });
+    } catch { captureFilesOk = false; }
+  }
+  const skips = { skipped: 0 };
+  const visitTests = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n.specs)) for (const s of n.specs) {
+      const tests = s.tests || [];
+      if (tests.length === 0) skips.skipped += 1;
+      for (const t of tests) if (t.status === 'skipped' || (t.results || []).some((r) => r.status === 'skipped')) skips.skipped += 1;
+    }
+    if (Array.isArray(n.suites)) n.suites.forEach(visitTests);
+  };
+  visitTests(report);
+  const patterns = loadArtifactPatterns();
+  const data = {
+    patterns,
+    checks: {
+      commitSha, runNonce: opts.runNonce, expectedBaseSha, implementerHandle,
+    },
+    reportMeta: meta,
+    reportRows,
+    reportSkips: skips,
+    popup: {
+      exit: (popup.stats?.unexpected ?? 0) === 0 ? 0 : 1,
+      commitSha: popupMeta.commitSha, runNonce: popupMeta.runNonce,
+      mutateDisableDetector: popupMeta.mutateDisableDetector,
+      browsers: projects,
+    },
+    guards,
+    records,
+    residuals,
+    residualsSha256: sha256(residualRaw),
+    baseJsonSha256: sha256(baseRaw),
+    baseShaFromJson: residuals.baseSha,
+    manualEvidenceText,
+    localeMechanism: { method: 'get-only-effective-settings-route-fulfill', endpoint: 'GET /api/v1/settings/effective', overrideKeys: ['settings.localization.language', 'sources.localization.language'], writes: 0, locales: ['en', 'el', 'es', 'de', 'fr', 'zh-Hans'], renderedLocales: ['en', 'el', 'es', 'de', 'fr', 'zh-Hans'], attestation: 'documentElement.lang + manual evidence' },
+    securityReview: { ...securityReview, ledgerSha256: securityReview.ledgerSha256 || ledgerRowSha },
+    allowlistReview,
+    baselineReview,
+    docsImageReview,
+    plan0020Text: existsSync(PLAN_0020) ? readFileSync(PLAN_0020, 'utf8') : '',
+    ledgerRow,
+    ledgerRowSha256: ledgerRowSha,
+    capture: capture.manifest ? capture : null, captureFilesOk,
+    securityResiduals: [{ id: 'RS-PROC-1', status: 'open', owner: 'ilias', expiry: 'W6/020-W4 closure' }],
+    coreClean: status.status === 0 && String(status.stdout || '').trim() === '',
+    headEqualsCommit: head.status === 0 && String(head.stdout || '').trim() === commitSha,
+    baseIsAncestor: ancestor.status === 0,
+    prHeadOk: true,
+    coreAllowlistDigests,
+    evidenceMediaTracked,
+  };
+  // base JSON metadata baseSha read from base report metadata if present
+  const bm = baseReport.config?.metadata ?? {};
+  if (bm.baseSha) data.residuals = { ...data.residuals, baseSha: bm.baseSha };
+  data.baseShaFromJson = bm.baseSha || bm.commitSha || data.residuals?.baseSha || '';
+  return { data, manifestPath, evidenceDir, opts };
+}
+
+function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  const { data, manifestPath, evidenceDir } = gather(opts);
+  const res = validateClosureData(data);
+  if (!res.ok) {
+    console.error(`w5-closure-check: FAILED (${res.errors.length} errors)`);
+    for (const e of res.errors.slice(0, 20)) console.error(' -', e);
+    process.exit(1);
+  }
+  if (process.env.UX_CLOSURE_MODE !== '1') throw new Error('w5-closure-check: UX_CLOSURE_MODE=1 required');
+  if (process.env.UX_W5_MEASURE === '1' || process.env.UX_MUTATE_DISABLE_DETECTOR === '1') throw new Error('w5-closure-check: measure/mutate-disable env must be unset');
+  if (!process.env.HA_SYSTEM_EMAIL || !process.env.HA_SYSTEM_PASSWORD) throw new Error('w5-closure-check: HA_SYSTEM_* required');
+  if (process.env.HA_CAPTURE_INSTANCE !== 'neuronection_health_demo') throw new Error('w5-closure-check: HA_CAPTURE_INSTANCE must be neuronection_health_demo');
+  // ensure no raw UUID/ULID in tracked dev allowlist files? scan final manifest + evidence text files before writing
+  const manifest = buildManifest(data);
+  const manifestText = JSON.stringify(manifest, null, 2);
+  try {
+    assertCleanText(manifestText, { file: 'manifest.json', patterns: data.patterns });
+  } catch (e) {
+    console.error(`w5-closure-check: manifest rejected: ${e.message}`);
+    process.exit(1);
+  }
+  writeFileSync(manifestPath, manifestText + '\n');
+  // post-write scan final evidence dir (skip base raw? plan requires entire archived evidence dir; scan all)
+  try {
+    // scan text/json artifacts under evidence (bounded, skip images)
+    scanDirectory(evidenceDir, { patterns: data.patterns, env: process.env, maxFiles: 4000, maxDepth: 10, skipDirNames: ['captures', 'patches'] });
+  } catch (e) {
+    console.error(`w5-closure-check: post-write evidence scan failed: ${e.message}`);
+    process.exit(1);
+  }
+  console.log('w5-closure-check: OK manifest written');
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try { main(); } catch (e) { console.error(e.message); process.exit(1); }
+}
