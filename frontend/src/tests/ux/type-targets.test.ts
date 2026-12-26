@@ -18,12 +18,16 @@
  *
  * Claim-width note (plan 0022 W4 DoD): the changed controls in
  * `BiomarkerList.tsx` (Info icon `min-h-6`/`min-w-6`), `ClinicalEventDetail.tsx`
- * (back button and the View Relations Graph / Open Anatomy Explorer buttons)
- * and `ExaminationDetail.tsx` (organization Link `px-3 py-1.5`, full-report
+ * (back button and the View Relations Graph / Open Anatomy Explorer buttons),
+ * `ExaminationDetail.tsx` (organization Link `px-3 py-1.5`, full-report
  * `min-h-6`, show more/less `min-h-6`, 9px error span `min-h-6`, restore-draft
- * `py-1.5` x2, AI toggle `py-1.5`) are covered by rendered DOM assertions in
+ * `py-1.5` x2, AI toggle `py-1.5`) and `AuditViewer.tsx` (collapsed-row copy
+ * `p-1.5`, expand toggle `p-1.5`, page-size select `px-2 py-1.5 min-w-6`) are
+ * covered by rendered DOM assertions in
  * this file (BiomarkerList, ClinicalEventDetail) and in
- * `src/tests/ux/semantics.test.tsx` (ExaminationDetail); the AST scanner is
+ * `src/tests/ux/semantics.test.tsx` (ExaminationDetail) and
+ * `src/pages/Admin/__tests__/AuditViewer.test.tsx` (page-size select +
+ * limit handler); the AST scanner is
  * the deterministic source guard, and the "claim-width" test below pins the
  * source classes. Playwright geometry covers the anatomy/AuditViewer targets,
  * the anatomy phone detail pane, changed-route overflow and the changed
@@ -1898,11 +1902,12 @@ describe('W4 target files: every parsed visible interactive target is >=24x24 CS
     expect(derived.length).toBe(CLICK_ONLY_MECHANISMS.length);
   });
 
-  it('claim-width: the scanner is the sole unit guard for the BiomarkerList/ClinicalEventDetail/ExaminationDetail size fixes', () => {
+  it('claim-width: the scanner is the sole unit guard for the BiomarkerList/ClinicalEventDetail/ExaminationDetail/AuditViewer size fixes', () => {
     const claim =
       'AST scanner sole unit guard for min-h-6/padding classes on BiomarkerList Info icon, ' +
       'ClinicalEventDetail back + graph/anatomy buttons and ExaminationDetail org Link, ' +
-      'full-report, show more/less, error span, restore-draft x2, AI toggle; ' +
+      'full-report, show more/less, error span, restore-draft x2, AI toggle, ' +
+      'and AuditViewer row copy p-1.5, expand toggle p-1.5, page-size select px-2 py-1.5 min-w-6; ' +
       'Playwright e2e/target-size.spec.ts overflow/geometry is supplementary (plan 0022 W4 DoD)';
     expect(claim).toContain('sole unit guard');
     const checks: Array<[string, RegExp]> = [
@@ -1917,6 +1922,8 @@ describe('W4 target files: every parsed visible interactive target is >=24x24 CS
       ['frontend/src/pages/Examinations/ExaminationDetail.tsx', /px-2 py-1\.5 bg-amber-100/],
       ['frontend/src/pages/Examinations/ExaminationDetail.tsx', /px-2 py-1\.5 bg-indigo-100/],
       ['frontend/src/pages/Examinations/ExaminationDetail.tsx', /px-2 py-1\.5 rounded-lg transition-all border/],
+      ['frontend/src/pages/Admin/AuditViewer.tsx', /className="p-1\.5 text-muted-fg hover:text-blue-600"/],
+      ['frontend/src/pages/Admin/AuditViewer.tsx', /ml-2 px-2 py-1\.5 min-w-6/],
     ];
     for (const [rel, pattern] of checks) {
       const source = readFileSync(join(REPO_ROOT, rel), 'utf8');

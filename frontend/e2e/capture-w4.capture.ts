@@ -891,6 +891,10 @@ test.describe('0022 W4 capture (dev evidence only)', () => {
           }
           const name = `${route.name}-${viewport.name}-${theme}`;
           assertCleanCaptureMeta({ route: route.path, target: name, notes }, process.env);
+          if (route.maskAudit) {
+            const freshMeta = await maskAuditRows(page);
+            await assertAuditCollapsedMasked(page, freshMeta);
+          }
           await page.screenshot({ path: screenshotPath(finalRoot, name), fullPage: true });
           captured.push(name);
         }

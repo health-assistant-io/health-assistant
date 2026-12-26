@@ -1422,7 +1422,10 @@ describe('W2 tabs, listbox and CatalogBrowser row semantics', () => {
     await user.click(showLess);
     await screen.findByRole('button', { name: en.common.show_more });
 
-    const aiToggle = await screen.findByTitle('AI extraction enabled — click to disable');
+    const aiToggle = await screen.findByRole('button', {
+      name: en.examination_detail.repository.ai_extract,
+      pressed: true,
+    });
     expect(aiToggle.className).toContain('py-1.5');
     vi.mocked(updateDocument).mockClear();
     vi.mocked(getExaminationDocuments).mockResolvedValueOnce([

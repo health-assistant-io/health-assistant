@@ -186,6 +186,26 @@ describe('AuditViewer (admin audit surface, ADR 0054 phase 3 UI)', () => {
     });
   });
 
+  it('renders the page-size select with the >=24px classes and changes the limit once', async () => {
+    const user = userEvent.setup();
+    renderViewer();
+
+    await screen.findAllByTestId('audit-row');
+    const select = document.getElementById('audit-limit') as HTMLSelectElement | null;
+    expect(select, 'page-size select must render').not.toBeNull();
+    expect(select!.className).toContain('py-1.5');
+    expect(select!.className).toContain('min-w-6');
+    expect(select!.value).toBe('50');
+
+    vi.mocked(listAuditEvents).mockClear();
+    await user.selectOptions(select!, '100');
+    await waitFor(() => {
+      const calls = vi.mocked(listAuditEvents).mock.calls;
+      expect(calls.length, 'limit onChange must refetch exactly once').toBe(1);
+      expect(calls[0]![0]!).toMatchObject({ limit: 100, offset: 0 });
+    });
+  });
+
   it('exports CSV and JSON with the active filters', async () => {
     const user = userEvent.setup();
     renderViewer();
