@@ -361,7 +361,20 @@ export async function assertNoMainOverflow(page: Page) {
   return m;
 }
 
+export async function stabilizeForVisualAudit(page: Page) {
+  await page.addStyleTag({
+    content: '*, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }',
+  }).catch(() => undefined);
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) {
+      try { animation.cancel(); } catch { /* ignore */ }
+    }
+  }).catch(() => undefined);
+  await page.waitForTimeout(40);
+}
+
 export async function axeViolations(page: Page) {
+  await stabilizeForVisualAudit(page);
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();

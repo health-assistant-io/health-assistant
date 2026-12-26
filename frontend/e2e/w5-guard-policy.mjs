@@ -36,7 +36,7 @@ export const READ_ALLOWLIST = [
   entry('GET', '/api/v1/documents/:id', '@audit_read read_document read (explicit bounded side-effect allowlist; guardReportKey+upper bound)', 'documents.detail', { bound: 100, sideEffectFree: false, sideEffect: 'bounded' }),
   entry('GET', '/api/v1/medications/:id', '@audit_read read_medication read (explicit bounded side-effect allowlist; guardReportKey+upper bound)', 'medications.detail', { bound: 100, sideEffectFree: false, sideEffect: 'bounded' }),
   entry('GET', '/api/v1/allergies/:id', '@audit_read read_allergy read (explicit bounded side-effect allowlist; guardReportKey+upper bound)', 'allergies.detail', { bound: 100, sideEffectFree: false, sideEffect: 'bounded' }),
-  entry('GET', '/api/v1/documents/:id/download', 'record_access Document read (explicit bounded side-effect allowlist; guardReportKey+upper bound)', 'documents.download', { bound: 10, sideEffectFree: false, sideEffect: 'bounded' }),
+  entry('GET', '/api/v1/documents/:id/download', 'record_access Document read (explicit bounded side-effect allowlist; guardReportKey+upper bound)', 'documents.download', { bound: 30, sideEffectFree: false, sideEffect: 'bounded' }),
   entry('GET', '/api/v1/admin/access-elevations', 'openapi GET read endpoint consumed by demo route inventory', 'admin.access-elevations', { bound: 300 }),
   entry('GET', '/api/v1/admin/audit/retention', 'read-only AuditViewer retention/verify carve-out (GET only; mutating POST/PUT denied)', 'admin.audit.retention', { bound: 30 }),
   entry('GET', '/api/v1/admin/audit/verify', 'read-only AuditViewer retention/verify carve-out (GET only; mutating POST/PUT denied)', 'admin.audit.verify', { bound: 30 }),

@@ -4,8 +4,8 @@ import { dirname, resolve } from 'node:path';
 import { ROUTES, VIEWPORTS } from './routes';
 import {
   assertNoMainOverflow, isClosureMode, isGuardErrorDenied, guardDeniedSummary,
-  loginDemo, loginSystemAdmin, measureMainOverflow, seriousAxeViolations, setDark,
-  writeGuardReportSnapshot, isMeasureMode,
+  API_URL, loginDemo, loginSystemAdmin, measureMainOverflow, seriousAxeViolations, setDark,
+  writeGuardReportSnapshot, isMeasureMode, setGuardDocumentDownloadIds,
 } from './ux-helpers';
 
 const MATRIX_MODE = process.env.UX_MATRIX_MODE || 'full';
@@ -41,6 +41,15 @@ test.describe('UX matrix', () => {
           }
         } else {
           await loginDemo(context, request);
+        }
+        if (route.name === 'documents') {
+          const docRes = await request.get(`${API_URL}/documents?limit=1`);
+          if (docRes.ok()) {
+            const body = await docRes.json().catch(() => ({}));
+            const items = Array.isArray(body) ? body : body?.items ?? body?.data ?? [];
+            const docId = items?.[0]?.id ?? items?.[0]?.documentId ?? '';
+            if (typeof docId === 'string' && docId) setGuardDocumentDownloadIds(context, [docId]);
+          }
         }
         const viewports = MATRIX_MODE === 'smoke' ? VIEWPORTS.slice(0, 3) : VIEWPORTS;
         const baseline = closure ? loadBaseline() : null;

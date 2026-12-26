@@ -10,6 +10,7 @@ import { ROUTES } from './routes';
 import {
   FRONTEND_URL, API_URL, loginDemo, loginSystemAdmin, setDark, writeGuardReportSnapshot,
   guardStateFor, isGuardErrorDenied, guardDeniedSummary, setGuardDocumentDownloadIds,
+  stabilizeForVisualAudit,
 } from './ux-helpers';
 import { assertAuditRowsMasked } from '../src/utils/auditCaptureGuard';
 import {
@@ -205,6 +206,7 @@ test('capture-w5 guarded closure captures', async ({ browser, context, page, req
         const subdir = resolve(evidenceRoot, 'captures', `${vp.name}-${theme}`);
         mkdirSync(subdir, { recursive: true });
         const filename = `${sc.scene.replace(/[^a-zA-Z0-9_-]/g, '_')}.png`;
+        await stabilizeForVisualAudit(p);
         const abs = assertCapturePathContained(resolve(subdir, filename), evidenceRoot);
         const masks = maskLocators(p).filter((l) => l);
         await p.screenshot({ path: abs, mask: masks });
