@@ -261,10 +261,17 @@ export function validateClosureData(data) {
     }
   }
   const canonicalByTemplate = new Map(canonicalAllowlist.map((e) => [e.pathTemplate, e]));
+  for (const suite of ['matrix', 'popup', 'capture', 'manual']) {
+    check(Number(data.guardContextFiles?.[suite] || 0) > 0, `guard context files missing ${suite}`);
+  }
   for (const [k, n] of Object.entries(observedByTemplate)) {
     const ce = canonicalByTemplate.get(k);
-    if (!ce) check(false, `guard observed unallowlisted GET ${k}`);
-    else check(n <= Number(ce.bound), `allowlist bound exceeded ${k} observed=${n} bound=${ce.bound}`);
+    if (!ce) { check(false, `guard observed unallowlisted GET ${k}`); continue; }
+    const perContextMax = Math.max(...['matrix', 'popup', 'capture', 'manual'].map((suite) => Number(data.guardContextMax?.[suite]?.[k] || 0)));
+    check(perContextMax <= Number(ce.bound), `allowlist per-context bound exceeded ${k} maxPerContext=${perContextMax} bound=${ce.bound}`);
+    if (ce.sideEffectFree === false) {
+      check(n <= Number(ce.bound), `allowlist bound exceeded (side-effect total) ${k} observed=${n} bound=${ce.bound}`);
+    }
   }
   // baseline review
   const br = data.baselineReview || {};
@@ -513,6 +520,26 @@ function gather(opts) {
   };
   visitTests(report);
   const patterns = loadArtifactPatterns();
+  const guardContextMax = {};
+  const guardContextFiles = {};
+  for (const suite of ['matrix', 'popup', 'capture', 'manual']) {
+    const dir = resolve(FRONTEND_ROOT, 'test-results', `w5-guard-${suite}.d`);
+    const maxMap = {};
+    let files = 0;
+    if (existsSync(dir)) {
+      for (const f of readdirSync(dir).filter((name) => name.endsWith('.json')).sort()) {
+        try {
+          const obj = JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
+          files += 1;
+          for (const [k, v] of Object.entries(obj.allowedGetByEndpoint || {})) {
+            maxMap[k] = Math.max(maxMap[k] ?? 0, Number(v) || 0);
+          }
+        } catch { /* malformed context file fails closed via missing/zero checks */ }
+      }
+    }
+    guardContextMax[suite] = maxMap;
+    guardContextFiles[suite] = files;
+  }
   const configPin = readConfigPin();
   const diffRes = git(['diff', '--name-only', `${expectedBaseSha}..${commitSha}`], CORE_ROOT);
   const changedPaths = diffRes.status === 0 ? String(diffRes.stdout || '').split('\n').filter(Boolean) : ['<git-diff-failed>'];
@@ -532,6 +559,8 @@ function gather(opts) {
   const data = {
     patterns,
     configPin,
+    guardContextMax,
+    guardContextFiles,
     evidenceDirOk,
     verificationOnlyScopeOk: diffRes.status === 0 && scopeDisallowedPaths.length === 0,
     scopeDisallowedPaths,

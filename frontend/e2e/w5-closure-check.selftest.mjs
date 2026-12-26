@@ -79,6 +79,8 @@ function validFixture() {
     baseShaFromJson: baseSha,
     manualEvidenceText: manualText,
     configPin: { trace: 'off', video: 'off', screenshot: 'off', serviceWorkers: 'block', storageState: false, metadata: true },
+    guardContextMax: { matrix: { '/api/v1/admin/audit': 1 }, popup: {}, capture: {}, manual: {} },
+    guardContextFiles: { matrix: 1, popup: 1, capture: 1, manual: 12 },
     evidenceDirOk: true,
     verificationOnlyScopeOk: true,
     scopeDisallowedPaths: [],
@@ -162,6 +164,8 @@ expectFail('config pin storageState persisted', mutate((f) => { f.configPin.stor
 expectFail('evidence dir outside canonical root', mutate((f) => { f.evidenceDirOk = false; }), /outside canonical/);
 expectFail('verification-only scope violation', mutate((f) => { f.verificationOnlyScopeOk = false; f.scopeDisallowedPaths = ['frontend/src/pages/X.tsx']; }), /verification-only scope violated/);
 expectFail('allowlist bound exceeded', mutate((f) => { f.guards.matrix.allowedGetByEndpoint['/api/v1/documents/:id/download'] = 9999; }), /bound exceeded/);
+expectFail('allowlist per-context bound exceeded', mutate((f) => { f.guardContextMax.matrix['/api/v1/settings/effective'] = 999; f.guards.matrix.allowedGetByEndpoint['/api/v1/settings/effective'] = 1; }), /per-context bound exceeded/);
+expectFail('guard context files missing', mutate((f) => { f.guardContextFiles.popup = 0; }), /guard context files missing/);
 expectFail('allowlist entry bound mismatch', mutate((f) => { f.allowlistReview.entries[0].bound += 1; }), /bound mismatch/);
 expectFail('allowlist entry side-effect mismatch', mutate((f) => { f.allowlistReview.entries[0].sideEffectFree = !f.allowlistReview.entries[0].sideEffectFree; }), /side-effect mismatch/);
 expectFail('security ledger hash missing', mutate((f) => { delete f.securityReview.ledgerSha256; }), /ledgerSha256/);
