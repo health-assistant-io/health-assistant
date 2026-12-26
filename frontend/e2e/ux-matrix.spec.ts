@@ -43,11 +43,11 @@ test.describe('UX matrix', () => {
           await loginDemo(context, request);
         }
         if (route.name === 'documents') {
-          const patRes = await request.get(`${API_URL}/patients?limit=1`);
+          const patRes = await context.request.get(`${API_URL}/patients?limit=1`);
           const patBody = patRes.ok() ? await patRes.json().catch(() => ({})) : {};
           const patItems = Array.isArray(patBody) ? patBody : patBody?.items ?? patBody?.data ?? [];
           const patientId = String(patItems?.[0]?.id ?? '');
-          const docRes = await request.get(`${API_URL}/documents?limit=100`);
+          const docRes = await context.request.get(`${API_URL}/documents?limit=100`);
           if (docRes.ok()) {
             const body: any = await docRes.json().catch(() => ({}));
             const items: any[] = Array.isArray(body) ? body : body?.items ?? body?.data ?? [];

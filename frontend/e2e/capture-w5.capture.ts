@@ -113,7 +113,7 @@ test('capture-w5 guarded closure captures', async ({ browser, context, page, req
   const sysPage = await sysContext.newPage();
   const sysOk = await loginSystemAdmin(sysContext, sysContext.request);
   if (!sysOk) throw new Error('capture: HA_SYSTEM_* required');
-  const ids = await discoverIds(request);
+  const ids = await discoverIds(context.request);
   const allowedDocIds = ids.docIds.length ? ids.docIds : (ids.doc ? [ids.doc] : []);
   setGuardDocumentDownloadIds(context, allowedDocIds);
   setGuardDocumentDownloadIds(sysContext, allowedDocIds);
