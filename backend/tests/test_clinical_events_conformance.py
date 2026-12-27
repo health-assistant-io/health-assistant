@@ -1196,3 +1196,41 @@ async def test_examination_surfaces_linked_clinical_events_and_condition_ref(asy
         if isinstance(d.get("condition"), dict)
     ]
     assert f"Condition/{eid}" in refs
+
+
+# ---------------------------------------------------------------------------
+# Create with a coding_system answers 2xx, not a 500 after the commit
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_create_event_with_coding_system_returns_the_event(async_client):
+    """The request carries ``coding_system`` as a plain string; the row the create
+    just committed is still in the session with that string, so serialising the
+    re-fetched row used to fail (``'str' object has no attribute 'value'``) and
+    answer 500 after the event was saved. The re-fetch now reloads it."""
+    tenant_id, headers = await _tenant_and_headers()
+    patient_id = await _make_patient(tenant_id)
+
+    created = await async_client.post(
+        "/api/v1/clinical-events",
+        headers=headers,
+        json={
+            "patient_id": str(patient_id),
+            "title": "Coded event",
+            "status": "ACTIVE",
+            "coding_system": "snomed",
+            "code": "38341003",
+        },
+    )
+    assert created.status_code == 200, created.text
+    body = created.json()
+    assert (body["coding_system"], body["code"]) == ("snomed", "38341003")
+
+    async with AsyncSessionLocal() as db:
+        rows = (
+            (await db.execute(select(ClinicalEvent).where(ClinicalEvent.patient_id == patient_id)))
+            .scalars()
+            .all()
+        )
+    assert [r.title for r in rows] == ["Coded event"], "the failed create used to leave a row"

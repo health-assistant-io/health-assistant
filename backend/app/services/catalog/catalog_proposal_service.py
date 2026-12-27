@@ -36,7 +36,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.catalogs.policy import DEFAULT_CATALOG_POLICY
+from app.catalogs.policy import DEFAULT_CATALOG_POLICY, acting_role
 from app.extensions.sdk.catalog import CatalogProposal
 from app.models.biomarker_model import BiomarkerDefinition, Unit
 from app.models.concept_model import Concept
@@ -213,7 +213,9 @@ async def _apply_biomarker_proposal(
         preferred_unit_id=preferred_unit_id,
         meta_data={"_provenance": "integration"},
     )
-    DEFAULT_CATALOG_POLICY.assign_create_scope(actor.role, new_bio, actor.tenant_id, actor.user_id)
+    DEFAULT_CATALOG_POLICY.assign_create_scope(
+        acting_role(actor), new_bio, actor.tenant_id, actor.user_id
+    )
     db.add(new_bio)
     try:
         await db.flush()
