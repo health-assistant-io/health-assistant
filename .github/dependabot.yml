@@ -122,6 +122,12 @@ updates:
       interval: "weekly"
       day: "monday"
     open-pull-requests-limit: 5
+    ignore:
+      # Python 3.13+ is a deliberate runtime upgrade, not a version bump:
+      # the test suite and product images run 3.12 and asyncpg has no cp315
+      # wheel. Hold Docker's python image on the 3.12 line.
+      - dependency-name: "python"
+        versions: [">=3.13"]
     commit-message:
       prefix: "chore(deps)"
       include: "scope"
