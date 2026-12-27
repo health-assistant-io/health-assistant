@@ -435,7 +435,7 @@ export const CitationButton: React.FC<CitationButtonProps> = ({ reference, toolC
 
   if (!isUUIDReference && !toolCall) {
     return (
-      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-gray-50 dark:bg-dark-surface/50 text-gray-400 dark:text-dark-muted border border-gray-100 dark:border-white/5 text-[9px] font-black uppercase tracking-widest align-middle">
+      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-gray-50 dark:bg-dark-surface/50 text-muted-fg dark:text-dark-muted border border-gray-100 dark:border-white/5 text-[9px] font-black uppercase tracking-widest align-middle">
         <Info className="w-2.5 h-2.5" />
         {displayName}
       </span>
@@ -511,7 +511,7 @@ export const CitationButton: React.FC<CitationButtonProps> = ({ reference, toolC
                    <Database className="w-3 sm:w-3.5 h-3 sm:h-3.5" />
                 </div>
                 <div>
-                   <span className="text-[8px] sm:text-[10px] font-black uppercase tracking-widest text-gray-500 dark:text-dark-muted block leading-none mb-0.5">
+                   <span className="text-[8px] sm:text-[10px] font-black uppercase tracking-widest text-muted-fg dark:text-dark-muted block leading-none mb-0.5">
                      {isUUIDReference ? 'Live Data' : 'Data Source'}
                    </span>
                    <span className="text-[8px] sm:text-[9px] font-mono text-indigo-600 dark:text-indigo-400 leading-none">{displayName}</span>
@@ -538,8 +538,8 @@ export const CitationButton: React.FC<CitationButtonProps> = ({ reference, toolC
           >
              {loading ? (
                <div className="flex flex-col items-center gap-2 py-4">
-                 <Loader2 className="w-5 h-5 animate-spin text-indigo-500" />
-                 <span className="text-[10px] font-black uppercase text-gray-400 tracking-tighter">Fetching Clinical Record...</span>
+                 <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
+                 <span className="text-[10px] font-black uppercase text-muted-fg tracking-tighter">Fetching Clinical Record...</span>
                </div>
              ) : fetchedData ? (
                <DataMiniPage 
@@ -548,7 +548,7 @@ export const CitationButton: React.FC<CitationButtonProps> = ({ reference, toolC
                   onClose={() => closePopup(false)}
                />
              ) : (
-               <p className="text-[10px] text-gray-400 italic">{t('ai_labels.no_record_for_reference')}</p>
+               <p className="text-[10px] text-muted-fg italic">{t('ai_labels.no_record_for_reference')}</p>
              )}
           </div>
         </div>,

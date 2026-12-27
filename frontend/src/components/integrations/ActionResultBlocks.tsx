@@ -29,7 +29,7 @@ export default function ActionResultBlocks({ result }: Props) {
         blocks.map((block, idx) => (
           <div key={idx}>
             {block.title && (
-              <h4 className="text-xs font-black text-gray-500 dark:text-dark-muted uppercase tracking-widest mb-2">
+              <h4 className="text-xs font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-2">
                 {block.title}
               </h4>
             )}
@@ -38,7 +38,7 @@ export default function ActionResultBlocks({ result }: Props) {
         ))
       ) : (
         !result.message && (
-          <p className="text-sm text-gray-400 italic text-center py-4 flex items-center justify-center gap-2">
+          <p className="text-sm text-muted-fg italic text-center py-4 flex items-center justify-center gap-2">
             <Zap className="w-4 h-4" />
             {t('integrations.result.empty', 'Action completed. No structured result returned.')}
           </p>

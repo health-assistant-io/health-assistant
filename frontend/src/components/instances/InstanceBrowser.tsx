@@ -213,7 +213,7 @@ export const InstanceBrowser: React.FC<InstanceBrowserProps> = ({
                 className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md transition-colors ${
                   activeSort
                     ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-300'
-                    : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
+                    : 'text-muted-fg hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
                 }`}
               >
                 <Icon className="w-3 h-3" />
@@ -222,7 +222,7 @@ export const InstanceBrowser: React.FC<InstanceBrowserProps> = ({
             );
           })}
         </div>
-        <span className="text-[11px] text-gray-400 shrink-0">
+        <span className="text-[11px] text-muted-fg shrink-0">
           {rows.length === total
             ? `${total} ${t('common.total', 'total')}`
             : t('instances.count_of', {
@@ -256,11 +256,11 @@ export const InstanceBrowser: React.FC<InstanceBrowserProps> = ({
           <div className="flex flex-col items-center justify-center py-14 px-4 text-center">
             {hasActiveFilters ? (
               <>
-                <SearchX className="w-8 h-8 text-gray-300 dark:text-gray-600 mb-2" />
+                <SearchX className="w-8 h-8 text-muted-fg mb-2" />
                 <p className="text-sm font-medium text-gray-600 dark:text-gray-300">
                   {t('instances.no_matches', 'No matches')}
                 </p>
-                <p className="text-xs text-gray-400 mt-1">
+                <p className="text-xs text-muted-fg mt-1">
                   {t('instances.no_matches_hint', 'Try adjusting your search or filters.')}
                 </p>
                 {onClearFilters && (
@@ -275,11 +275,11 @@ export const InstanceBrowser: React.FC<InstanceBrowserProps> = ({
               </>
             ) : (
               <>
-                <Inbox className="w-8 h-8 text-gray-300 dark:text-gray-600 mb-2" />
+                <Inbox className="w-8 h-8 text-muted-fg mb-2" />
                 <p className="text-sm font-medium text-gray-600 dark:text-gray-300">
                   {t('instances.empty_title', 'No records yet')}
                 </p>
-                <p className="text-xs text-gray-400 mt-1">
+                <p className="text-xs text-muted-fg mt-1">
                   {t('instances.empty_hint', 'Records for this patient will appear here.')}
                 </p>
               </>
@@ -313,7 +313,7 @@ export const InstanceBrowser: React.FC<InstanceBrowserProps> = ({
                   }`}
                 >
                   {/* Icon */}
-                  <div className="shrink-0 mt-0.5 text-gray-400 dark:text-gray-500">
+                  <div className="shrink-0 mt-0.5 text-muted-fg">
                     {row.icon ? (
                       <DynamicIcon icon={row.icon} className="w-4 h-4" />
                     ) : (
@@ -326,7 +326,7 @@ export const InstanceBrowser: React.FC<InstanceBrowserProps> = ({
                       <Highlight text={row.label} term={searchTerm} />
                     </span>
                     {row.subtitle && (
-                      <span className="block text-xs text-gray-500 dark:text-gray-400 line-clamp-2 leading-snug mt-0.5">
+                      <span className="block text-xs text-muted-fg line-clamp-2 leading-snug mt-0.5">
                         <Highlight text={row.subtitle} term={searchTerm} />
                       </span>
                     )}
@@ -372,7 +372,7 @@ export const InstanceBrowser: React.FC<InstanceBrowserProps> = ({
                       {row.badges?.map((b, i) => (
                         <span
                           key={i}
-                          className="text-[10px] font-bold uppercase tracking-wide rounded-sm px-1.5 py-0.5 bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400"
+                          className="text-[10px] font-bold uppercase tracking-wide rounded-sm px-1.5 py-0.5 bg-gray-100 dark:bg-gray-700 text-muted-fg"
                           style={
                             b.color
                               ? {
@@ -386,7 +386,7 @@ export const InstanceBrowser: React.FC<InstanceBrowserProps> = ({
                         </span>
                       ))}
                       {relDate && (
-                        <span className="inline-flex items-center gap-0.5 text-[11px] text-gray-400">
+                        <span className="inline-flex items-center gap-0.5 text-[11px] text-muted-fg">
                           <Calendar className="w-3 h-3" /> {relDate}
                         </span>
                       )}
@@ -400,7 +400,7 @@ export const InstanceBrowser: React.FC<InstanceBrowserProps> = ({
                     {route && (
                       <a
                         href={route}
-                        className="p-1.5 text-gray-400 hover:text-blue-500"
+                        className="p-1.5 text-muted-fg hover:text-blue-500"
                         title={t('instances.open_in_domain', 'Open in domain view')}
                       >
                         <ExternalLink className="w-4 h-4" />

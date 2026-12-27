@@ -100,7 +100,7 @@ export function AccessRequestsCard() {
       <div className="px-8 py-6 border-b border-gray-100 dark:border-dark-border flex items-center justify-between bg-gray-50/30 dark:bg-dark-bg/20">
         <div className="flex items-center space-x-3">
           <div className="p-2 bg-amber-50 dark:bg-amber-900/20 rounded-xl">
-            <KeyRound className="w-5 h-5 text-amber-600" />
+            <KeyRound className="w-5 h-5 text-amber-700 dark:text-amber-400" />
           </div>
           <h3 className="text-lg font-bold text-brand-navy dark:text-dark-text tracking-tight">
             {t('access.requests_title', 'Access requests')}
@@ -109,7 +109,7 @@ export function AccessRequestsCard() {
         {pending.length > 0 && (
           <span
             data-testid="access-pending-badge"
-            className="px-2.5 py-1 rounded-full bg-amber-500 text-white text-[10px] font-black uppercase tracking-widest"
+            className="px-2.5 py-1 rounded-full bg-amber-700 text-white text-[10px] font-black uppercase tracking-widest"
           >
             {pending.length}
           </span>
@@ -124,13 +124,13 @@ export function AccessRequestsCard() {
         )}
 
         {loading && !loadError && (
-          <p className="text-sm text-gray-400">{t('common.loading', 'Loading…')}</p>
+          <p className="text-sm text-muted-fg">{t('common.loading', 'Loading…')}</p>
         )}
 
         {!loading && !loadError && pending.length === 0 && active.length === 0 && (
           <div className="p-6 bg-gray-50 dark:bg-dark-bg/50 rounded-2xl border border-dashed border-gray-200 dark:border-dark-border text-center">
-            <Inbox className="w-8 h-8 text-gray-300 dark:text-dark-border mx-auto mb-2" />
-            <p className="text-sm text-gray-500 italic">
+            <Inbox className="w-8 h-8 text-muted-fg dark:text-dark-border mx-auto mb-2" />
+            <p className="text-sm text-muted-fg italic">
               {t('access.no_requests', 'No care-team access requests or grants.')}
             </p>
           </div>
@@ -138,7 +138,7 @@ export function AccessRequestsCard() {
 
         {!loading && pending.length > 0 && (
           <div>
-            <h4 className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-3">
+            <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-fg mb-3">
               {t('access.pending_title', 'Pending — waiting for your answer')}
             </h4>
             <div className="space-y-3">
@@ -152,7 +152,7 @@ export function AccessRequestsCard() {
                     <p className="font-bold text-sm text-brand-navy dark:text-dark-text truncate">
                       {grant.patient_name || grant.patient_id}
                     </p>
-                    <p className="text-[11px] text-gray-500 dark:text-dark-muted">
+                    <p className="text-[11px] text-muted-fg dark:text-dark-muted">
                       {t('access.pending_row_sub', {
                         defaultValue: '{{permission}} access — shared with you',
                         permission: t(`access.permission_${grant.permission}`, grant.permission),
@@ -163,7 +163,7 @@ export function AccessRequestsCard() {
                     <button
                       onClick={() => accept(grant)}
                       disabled={acting}
-                      className="flex items-center space-x-1.5 px-3 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold hover:bg-emerald-700 disabled:opacity-50 transition-colors"
+                      className="flex items-center space-x-1.5 px-3 py-2 bg-emerald-700 text-white rounded-xl text-xs font-bold hover:bg-emerald-700 disabled:opacity-50 transition-colors"
                     >
                       <Check className="w-3.5 h-3.5" />
                       <span>{t('access.accept', 'Accept')}</span>
@@ -185,7 +185,7 @@ export function AccessRequestsCard() {
 
         {!loading && active.length > 0 && (
           <div>
-            <h4 className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-3">
+            <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-fg mb-3">
               {t('access.active_title', 'Records shared with you')}
             </h4>
             <div className="space-y-2">
@@ -199,7 +199,7 @@ export function AccessRequestsCard() {
                     <p className="font-bold text-sm text-brand-navy dark:text-dark-text truncate">
                       {grant.patient_name || grant.patient_id}
                     </p>
-                    <p className="text-[11px] text-gray-400">
+                    <p className="text-[11px] text-muted-fg">
                       {t(`access.permission_${grant.permission}`, grant.permission)}
                       {grant.expires_at
                         ? ` · ${t('access.expires_date', {
@@ -209,7 +209,7 @@ export function AccessRequestsCard() {
                         : ''}
                     </p>
                   </div>
-                  <span className="text-[10px] font-black uppercase tracking-widest text-blue-500 group-hover:text-blue-600">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-blue-600 group-hover:text-blue-600">
                     {t('access.open_record', 'Open')}
                   </span>
                 </Link>

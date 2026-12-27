@@ -53,7 +53,7 @@ const localToday = () => {
 };
 
 const fieldLabel =
-  'text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest px-1';
+  'text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest px-1';
 
 /**
  * Headless single-examination form: date, documents, clinical notes, category,

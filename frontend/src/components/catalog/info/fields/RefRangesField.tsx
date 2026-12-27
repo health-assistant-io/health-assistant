@@ -32,7 +32,7 @@ function orDash(v: unknown): string {
 
 export const RefRangesField: React.FC<RefRangesFieldProps> = ({ value }) => {
   if (!Array.isArray(value) || value.length === 0) {
-    return <span className="text-gray-400">—</span>;
+    return <span className="text-muted-fg">—</span>;
   }
   const ranges = value as BiomarkerReferenceRange[];
 
@@ -54,7 +54,7 @@ export const RefRangesField: React.FC<RefRangesFieldProps> = ({ value }) => {
       <div className="overflow-x-auto -mx-1">
         <table className="min-w-full text-xs border-separate border-spacing-0">
         <thead>
-          <tr className="text-left text-gray-400">
+          <tr className="text-left text-muted-fg">
             <th className="font-medium py-1 pr-3">Sex</th>
             <th className="font-medium py-1 pr-3">Age</th>
             <th className="font-medium py-1 pr-3">Range</th>
@@ -81,7 +81,7 @@ export const RefRangesField: React.FC<RefRangesFieldProps> = ({ value }) => {
                 <td className="py-1 pr-3 align-top">{rr.sex ? orDash(rr.sex) : 'Any'}</td>
                 <td className="py-1 pr-3 align-top">{age}</td>
                 <td className="py-1 pr-3 align-top font-mono">{range}</td>
-                <td className="py-1 align-top text-gray-500 dark:text-gray-400">
+                <td className="py-1 align-top text-muted-fg">
                   {orDash(rr.applies_to)}
                 </td>
               </tr>

@@ -51,14 +51,14 @@ export const SetupChecklistCard: React.FC<SetupChecklistCardProps> = ({ patientI
   if (allComplete) {
     return (
       <div className="rounded-2xl bg-green-50 dark:bg-green-900/20 border border-green-100 dark:border-green-800/50 p-4 flex items-center gap-3">
-        <CheckCircle2 className="w-5 h-5 text-green-500 shrink-0" />
+        <CheckCircle2 className="w-5 h-5 text-green-700 dark:text-green-400 shrink-0" />
         <div className="flex-1 min-w-0">
           <p className="text-sm font-bold text-green-700 dark:text-green-300">{t('setup.card_complete')}</p>
         </div>
         <button
           type="button"
           onClick={() => navigate(`/patients/${patientId}/setup`)}
-          className="text-xs font-semibold text-green-600 dark:text-green-400 hover:underline"
+          className="text-xs font-semibold text-green-700 dark:text-green-400 hover:underline"
         >
           {t('setup.open_wizard')}
         </button>
@@ -82,7 +82,7 @@ export const SetupChecklistCard: React.FC<SetupChecklistCardProps> = ({ patientI
       </div>
 
       {nextIncomplete && (
-        <p className="text-[11px] text-blue-700/80 dark:text-blue-200/70 mb-3 truncate">
+        <p className="text-[11px] text-blue-700 dark:text-blue-200 mb-3 truncate">
           {t('setup.next_step_hint', { step: t(nextIncomplete.title_i18n_key, nextIncomplete.id) })}
         </p>
       )}

@@ -96,7 +96,7 @@ export const CatalogToolbar: React.FC<CatalogToolbarProps> = ({
             className={`px-2 sm:px-2.5 py-1.5 text-xs font-medium transition-colors ${
               scopeFilter === opt.value
                 ? 'bg-blue-600 text-white'
-                : 'text-gray-500 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                : 'text-muted-fg dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
             }`}
             title={t(opt.labelKey, opt.fallback)}
           >
@@ -134,7 +134,7 @@ export const CatalogToolbar: React.FC<CatalogToolbarProps> = ({
         <button
           onClick={() => onExplorationModeChange('list')}
           title={t('catalogs.view_list', 'List view')}
-          className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-medium ${explorationMode === 'list' ? 'bg-blue-600 text-white' : 'text-gray-500 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'}`}
+          className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-medium ${explorationMode === 'list' ? 'bg-blue-600 text-white' : 'text-muted-fg dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'}`}
         >
           <ListIcon className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">{t('catalogs.view_list', 'List')}</span>
@@ -142,7 +142,7 @@ export const CatalogToolbar: React.FC<CatalogToolbarProps> = ({
         <button
           onClick={() => onExplorationModeChange('card')}
           title={t('catalogs.view_cards', 'Card view')}
-          className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-medium ${explorationMode === 'card' ? 'bg-blue-600 text-white' : 'text-gray-500 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'}`}
+          className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-medium ${explorationMode === 'card' ? 'bg-blue-600 text-white' : 'text-muted-fg dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'}`}
         >
           <LayoutGrid className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">{t('catalogs.view_cards', 'Cards')}</span>
@@ -150,7 +150,7 @@ export const CatalogToolbar: React.FC<CatalogToolbarProps> = ({
         <button
           onClick={() => onExplorationModeChange('graph')}
           title={t('catalogs.view_graph', 'Graph view')}
-          className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-medium ${explorationMode === 'graph' ? 'bg-blue-600 text-white' : 'text-gray-500 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'}`}
+          className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-medium ${explorationMode === 'graph' ? 'bg-blue-600 text-white' : 'text-muted-fg dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'}`}
         >
           <GitBranch className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">{t('catalogs.view_graph', 'Graph')}</span>

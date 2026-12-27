@@ -225,7 +225,7 @@ export const RelationTypeSelect: React.FC<RelationTypeSelectProps> = ({
         )}
         <span className="capitalize truncate">{label}</span>
         <ChevronDown
-          className={`${compact ? 'w-3 h-3' : 'w-4 h-4'} text-blue-500 transition-transform ${open ? 'rotate-180' : ''}`}
+          className={`${compact ? 'w-3 h-3' : 'w-4 h-4'} text-blue-600 transition-transform ${open ? 'rotate-180' : ''}`}
         />
       </button>
 
@@ -244,7 +244,7 @@ export const RelationTypeSelect: React.FC<RelationTypeSelectProps> = ({
             }
           >
             <div className="relative p-2 border-b border-gray-100 dark:border-gray-700">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-fg" />
               <input
                 autoFocus
                 value={query}
@@ -256,13 +256,13 @@ export const RelationTypeSelect: React.FC<RelationTypeSelectProps> = ({
             </div>
             <div className="max-h-72 overflow-auto custom-scrollbar py-1">
               {filteredGroups.length === 0 ? (
-                <p className="px-3 py-2 text-xs text-gray-400">
+                <p className="px-3 py-2 text-xs text-muted-fg">
                   {t('catalogs.edge_no_results', 'No matches.')}
                 </p>
               ) : (
                 filteredGroups.map((grp) => (
                   <div key={grp.group}>
-                    <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                    <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-fg">
                       {grp.group}
                     </p>
                     {grp.values.map((v) => {
@@ -284,7 +284,7 @@ export const RelationTypeSelect: React.FC<RelationTypeSelectProps> = ({
                           {meta?.icon ? (
                             <DynamicIcon
                               icon={meta.icon}
-                              className="w-3.5 h-3.5 mt-0.5 shrink-0 text-gray-500 dark:text-gray-400"
+                              className="w-3.5 h-3.5 mt-0.5 shrink-0 text-muted-fg"
                             />
                           ) : (
                             <span className="w-3.5 h-3.5 mt-0.5 shrink-0" />
@@ -301,7 +301,7 @@ export const RelationTypeSelect: React.FC<RelationTypeSelectProps> = ({
                                   className="relative inline-flex shrink-0"
                                   title={meta.description}
                                 >
-                                  <Info className="w-3 h-3 text-gray-300 group-hover/row:text-blue-500" />
+                                  <Info className="w-3 h-3 text-muted-fg group-hover/row:text-blue-500" />
                                 </span>
                               )}
                               {isSelected && (
@@ -309,7 +309,7 @@ export const RelationTypeSelect: React.FC<RelationTypeSelectProps> = ({
                               )}
                             </span>
                             {meta?.description && (
-                              <span className="block text-[11px] text-gray-400 dark:text-gray-500 leading-snug mt-0.5 line-clamp-2">
+                              <span className="block text-[11px] text-muted-fg leading-snug mt-0.5 line-clamp-2">
                                 {meta.description}
                               </span>
                             )}

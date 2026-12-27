@@ -124,14 +124,14 @@ function TenantManagement() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-full text-gray-500">
+      <div className="flex items-center justify-center h-full text-muted-fg">
         {t('admin.tenants.loading')}
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 pb-20">
+    <div className="w-full space-y-6 pb-20">
       <PageHeader
         title={t('admin.tenants.title')}
         subtitle={t('admin.tenants.subtitle')}
@@ -140,20 +140,20 @@ function TenantManagement() {
 
       <StickyToolbar
         actions={
-          <div className="flex items-center gap-2">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <div className="relative min-w-0 flex-1 sm:flex-none">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-fg" />
               <input
                 type="text"
                 placeholder={t('admin.tenants.search_placeholder')}
                 value={search}
                 onChange={(e) => handleSearch(e.target.value)}
-                className="pl-9 pr-3 py-2 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-xl text-sm focus:ring-2 focus:ring-indigo-500/20 outline-hidden dark:text-dark-text w-64"
+                className="pl-9 pr-3 py-2 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-xl text-sm focus:ring-2 focus:ring-indigo-500/20 outline-hidden dark:text-dark-text w-full sm:w-64"
               />
             </div>
             <button
               onClick={openCreate}
-              className="flex items-center space-x-2 px-5 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-200/50 dark:shadow-none font-bold active:scale-95"
+              className="flex shrink-0 items-center space-x-2 px-5 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-200/50 dark:shadow-none font-bold active:scale-95"
             >
               <Plus className="w-4 h-4" />
               <span>{t('admin.tenants.new')}</span>
@@ -163,7 +163,7 @@ function TenantManagement() {
       />
 
       {tenants.length === 0 ? (
-        <div className="text-center py-16 text-gray-400">
+        <div className="text-center py-16 text-muted-fg">
           <Database className="w-12 h-12 mx-auto mb-3 opacity-50" />
           <p className="font-medium">{t('admin.tenants.empty')}</p>
         </div>
@@ -184,7 +184,7 @@ function TenantManagement() {
                   className="flex items-center space-x-3 text-left min-w-0"
                 >
                   <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-900/30 rounded-2xl flex items-center justify-center border border-indigo-100 dark:border-indigo-800 shrink-0">
-                    <Database className="w-6 h-6 text-indigo-500" />
+                    <Database className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
                   </div>
                   <div className="min-w-0">
                     <h3 className="text-lg font-black text-brand-navy dark:text-dark-text tracking-tight truncate">
@@ -194,20 +194,20 @@ function TenantManagement() {
                       <span
                         className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-widest border ${
                           tenant.is_active
-                            ? 'bg-green-50 dark:bg-green-900/20 text-green-600 border-green-100 dark:border-green-800'
-                            : 'bg-red-50 dark:bg-red-900/20 text-red-600 border-red-100 dark:border-red-800'
+                            ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border-green-100 dark:border-green-800'
+                            : 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 border-red-100 dark:border-red-800'
                         }`}
                       >
                         {tenant.is_active ? t('admin.tenants.status_active') : t('admin.tenants.status_inactive')}
                       </span>
-                      <span className="text-[10px] text-gray-400 font-mono truncate">{tenant.slug}</span>
+                      <span className="text-[10px] text-muted-fg font-mono truncate">{tenant.slug}</span>
                     </div>
                   </div>
                 </button>
                 <div className="flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
                   <button
                     onClick={() => navigate(`/admin/system/tenants/${tenant.id}`)}
-                    className="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-xl transition-all"
+                    className="p-2 text-muted-fg hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-xl transition-all"
                     title={t('admin.tenants.configure')}
                   >
                     <Settings className="w-5 h-5" />
@@ -215,7 +215,7 @@ function TenantManagement() {
                   {tenant.is_active ? (
                     <button
                       onClick={() => handleDeactivate(tenant)}
-                      className="p-2 text-gray-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-xl transition-all"
+                      className="p-2 text-muted-fg hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-xl transition-all"
                       title={t('admin.tenants.deactivate')}
                     >
                       <PowerOff className="w-5 h-5" />
@@ -223,7 +223,7 @@ function TenantManagement() {
                   ) : (
                     <button
                       onClick={() => handleReactivate(tenant)}
-                      className="p-2 text-gray-400 hover:text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 rounded-xl transition-all"
+                      className="p-2 text-muted-fg hover:text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 rounded-xl transition-all"
                       title={t('admin.tenants.reactivate')}
                     >
                       <Power className="w-5 h-5" />
@@ -233,14 +233,14 @@ function TenantManagement() {
               </div>
 
               {tenant.description && (
-                <p className="text-sm text-gray-500 dark:text-dark-muted mb-3 line-clamp-2">
+                <p className="text-sm text-muted-fg dark:text-dark-muted mb-3 line-clamp-2">
                   {tenant.description}
                 </p>
               )}
 
               <div className="grid grid-cols-2 gap-3 py-3 border-y border-gray-50 dark:border-dark-border text-xs">
                 <div className="space-y-0.5">
-                  <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest flex items-center">
+                  <p className="text-[10px] font-black text-muted-fg uppercase tracking-widest flex items-center">
                     <Building2 className="w-3 h-3 mr-1" /> {t('admin.tenants.created')}
                   </p>
                   <p className="font-bold text-brand-navy dark:text-dark-text">
@@ -248,7 +248,7 @@ function TenantManagement() {
                   </p>
                 </div>
                 <div className="space-y-0.5">
-                  <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest flex items-center">
+                  <p className="text-[10px] font-black text-muted-fg uppercase tracking-widest flex items-center">
                     <Calendar className="w-3 h-3 mr-1" /> {t('admin.tenants.updated')}
                   </p>
                   <p className="font-bold text-brand-navy dark:text-dark-text">
@@ -276,7 +276,7 @@ function TenantManagement() {
       {/* Pagination */}
       {total > PAGE_SIZE && (
         <div className="flex items-center justify-between pt-4">
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-muted-fg">
             {t('admin.tenants.pagination', { from: page * PAGE_SIZE + 1, to: Math.min((page + 1) * PAGE_SIZE, total), total })}
           </p>
           <div className="flex items-center gap-2">
@@ -287,7 +287,7 @@ function TenantManagement() {
             >
               ← {t('admin.tenants.prev')}
             </button>
-            <span className="text-xs text-gray-500">
+            <span className="text-xs text-muted-fg">
               {page + 1} / {totalPages}
             </span>
             <button
@@ -311,14 +311,14 @@ function TenantManagement() {
               </h2>
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="p-2 hover:bg-gray-100 dark:hover:bg-dark-border rounded-full transition-colors text-gray-400"
+                className="p-2 hover:bg-gray-100 dark:hover:bg-dark-border rounded-full transition-colors text-muted-fg"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
             <form onSubmit={handleCreate} className="p-8 space-y-5">
               <div>
-                <label className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2">
+                <label className="block text-xs font-black text-muted-fg uppercase tracking-widest mb-2">
                   {t('admin.tenants.field_name')} *
                 </label>
                 <input
@@ -331,7 +331,7 @@ function TenantManagement() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2">
+                <label className="block text-xs font-black text-muted-fg uppercase tracking-widest mb-2">
                   {t('admin.tenants.field_slug')}
                 </label>
                 <input
@@ -343,7 +343,7 @@ function TenantManagement() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2">
+                <label className="block text-xs font-black text-muted-fg uppercase tracking-widest mb-2">
                   {t('admin.tenants.field_description')}
                 </label>
                 <textarea
@@ -354,12 +354,12 @@ function TenantManagement() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2">
+                <label className="block text-xs font-black text-muted-fg uppercase tracking-widest mb-2">
                   {t('admin.tenants.field_settings')}
                 </label>
                 <textarea
                   rows={5}
-                  className="w-full px-5 py-4 bg-gray-900 text-green-400 border border-gray-800 rounded-2xl focus:ring-4 focus:ring-indigo-500/10 outline-hidden transition-all font-mono text-sm leading-relaxed"
+                  className="w-full px-5 py-4 bg-gray-900 text-green-300 border border-gray-800 rounded-2xl focus:ring-4 focus:ring-indigo-500/10 outline-hidden transition-all font-mono text-sm leading-relaxed"
                   value={formData.settings}
                   onChange={(e) => setFormData({ ...formData, settings: e.target.value })}
                   spellCheck={false}
@@ -369,7 +369,7 @@ function TenantManagement() {
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="flex-1 px-6 py-4 border border-gray-100 dark:border-dark-border rounded-2xl hover:bg-gray-50 dark:hover:bg-dark-border transition-all font-bold text-gray-500 uppercase tracking-widest text-xs"
+                  className="flex-1 px-6 py-4 border border-gray-100 dark:border-dark-border rounded-2xl hover:bg-gray-50 dark:hover:bg-dark-border transition-all font-bold text-muted-fg uppercase tracking-widest text-xs"
                 >
                   {t('admin.tenants.cancel')}
                 </button>

@@ -59,7 +59,7 @@ export const SetupProgressRing: React.FC<SetupProgressRingProps> = ({
           strokeDasharray={circumference}
           strokeDashoffset={offset}
           strokeLinecap="round"
-          className={done ? 'text-green-500' : 'text-blue-600'}
+          className={done ? 'text-green-700 dark:text-green-400' : 'text-blue-600'}
           stroke="currentColor"
           style={{ transition: 'stroke-dashoffset 0.4s ease' }}
         />

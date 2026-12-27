@@ -76,7 +76,7 @@ const CorrelationChart: React.FC<CorrelationChartProps> = ({
     if (active && payload && payload.length) {
       return (
         <div className="bg-white/95 dark:bg-dark-surface/95 border border-gray-100 dark:border-dark-border p-4 rounded-xl shadow-xl backdrop-blur-md">
-          <p className="text-xs font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-3 border-b border-gray-50 dark:border-dark-border pb-2">
+          <p className="text-xs font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-3 border-b border-gray-50 dark:border-dark-border pb-2">
             {label}
           </p>
           <div className="space-y-2">
@@ -95,7 +95,7 @@ const CorrelationChart: React.FC<CorrelationChartProps> = ({
                   <span className="text-sm font-black text-gray-900 dark:text-white">
                     {formatBiomarkerValue(entry.payload[`${entry.name}_raw`], precisionProfile)}
                   </span>
-                  <span className="text-[10px] font-bold text-gray-400 ml-1 uppercase">
+                  <span className="text-[10px] font-bold text-muted-fg ml-1 uppercase">
                     {entry.payload[`${entry.name}_unit`]}
                   </span>
                 </div>
@@ -103,7 +103,7 @@ const CorrelationChart: React.FC<CorrelationChartProps> = ({
             ))}
           </div>
           <div className="mt-3 pt-2 border-t border-gray-50 dark:border-dark-border">
-            <p className="text-[10px] font-medium text-blue-500 italic">
+            <p className="text-[10px] font-medium text-blue-600 italic">
               * Values normalized to 0-1 scale for comparison
             </p>
           </div>

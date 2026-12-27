@@ -299,7 +299,7 @@ const IntegrationDetail: React.FC = () => {
 
   const renderSortIcon = (column: SortColumn) => {
     if (sortColumn !== column) return <ArrowUpDown className="w-3 h-3 ml-1 opacity-40 group-hover:opacity-100" />;
-    return sortDirection === 'asc' ? <ArrowUp className="w-3 h-3 ml-1 text-blue-500" /> : <ArrowDown className="w-3 h-3 ml-1 text-blue-500" />;
+    return sortDirection === 'asc' ? <ArrowUp className="w-3 h-3 ml-1 text-blue-600" /> : <ArrowDown className="w-3 h-3 ml-1 text-blue-600" />;
   };
 
   const renderDirectionBadge = (direction?: string) => {
@@ -307,8 +307,8 @@ const IntegrationDetail: React.FC = () => {
     const map: Record<string, { icon: any; label: string; cls: string }> = {
       both: { icon: ArrowUpDown, label: t('integrations.direction_both'), cls: 'text-purple-600 bg-purple-50 dark:bg-purple-900/30 dark:text-purple-400' },
       pull_only: { icon: ArrowDown, label: t('integrations.direction_pull_only'), cls: 'text-blue-600 bg-blue-50 dark:bg-blue-900/30 dark:text-blue-400' },
-      push_only: { icon: ArrowUp, label: t('integrations.direction_push_only'), cls: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/30 dark:text-emerald-400' },
-      none: { icon: Ban, label: t('integrations.direction_none'), cls: 'text-gray-500 bg-gray-100 dark:bg-gray-800 dark:text-gray-400' },
+      push_only: { icon: ArrowUp, label: t('integrations.direction_push_only'), cls: 'text-emerald-700 bg-emerald-50 dark:bg-emerald-900/30 dark:text-emerald-400' },
+      none: { icon: Ban, label: t('integrations.direction_none'), cls: 'text-muted-fg bg-gray-100 dark:bg-gray-800' },
     };
     const cfg = map[direction];
     if (!cfg) return null;
@@ -325,7 +325,7 @@ const IntegrationDetail: React.FC = () => {
       <div className="mb-6">
         <button
           onClick={() => navigate('/settings/integrations')}
-          className="flex items-center text-sm font-bold text-gray-500 hover:text-blue-600 transition-colors"
+          className="flex items-center text-sm font-bold text-muted-fg hover:text-blue-600 transition-colors"
         >
           <ArrowLeft className="w-4 h-4 mr-1" />{t('integrations.back_to_integrations')}</button>
       </div>
@@ -417,15 +417,15 @@ const IntegrationDetail: React.FC = () => {
               <PauseCircle className="w-3 h-3 mr-1" aria-hidden /> {t('integrationCatalog.status.paused', 'Paused')}
             </span>
           ) : isConnected ? (
-            <span className="flex items-center text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full">
+            <span className="flex items-center text-xs font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full">
               <CheckCircle className="w-3 h-3 mr-1" aria-hidden /> {t('integrations.list.statusOk')}
             </span>
           ) : isError ? (
-            <span className="flex items-center text-xs font-bold text-red-600 bg-red-50 dark:bg-red-900/30 px-2 py-0.5 rounded-full">
+            <span className="flex items-center text-xs font-bold text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-900/30 px-2 py-0.5 rounded-full">
               <XCircle className="w-3 h-3 mr-1" aria-hidden /> {t('integrations.status_error')}
             </span>
           ) : (
-            <span className="flex items-center text-xs font-bold text-gray-500 bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded-full">
+            <span className="flex items-center text-xs font-bold text-muted-fg bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded-full">
               <Settings className="w-3 h-3 mr-1" aria-hidden /> {t('integrations.status_pending')}
             </span>
           )}
@@ -436,7 +436,7 @@ const IntegrationDetail: React.FC = () => {
           )}
           {renderDirectionBadge(details.sync_direction)}
           {details.last_synced_at && (
-            <span className="text-xs text-gray-400 font-medium flex items-center ml-1">
+            <span className="text-xs text-muted-fg font-medium flex items-center ml-1">
               <Clock className="w-3 h-3 mr-1" aria-hidden /> {t('integrations.list.lastSynced')}: {formatTimestamp(new Date(details.last_synced_at))}
             </span>
           )}
@@ -462,8 +462,8 @@ const IntegrationDetail: React.FC = () => {
             onClick={() => handleTabChange(tab.id)}
             className={`px-6 py-2 text-sm font-bold rounded-xl whitespace-nowrap transition-all ${
               activeTab === tab.id 
-                ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-xs' 
-                : 'text-gray-500 hover:text-gray-700 dark:text-dark-muted dark:hover:text-dark-text'
+                ? 'bg-white dark:bg-dark-surface text-blue-600 dark:text-blue-400 shadow-xs'
+                : 'text-muted-fg hover:text-gray-700 dark:text-dark-muted dark:hover:text-dark-text'
             }`}
           >
             {tab.label}
@@ -478,7 +478,7 @@ const IntegrationDetail: React.FC = () => {
             <div className="lg:col-span-2 bg-amber-50 dark:bg-amber-900/20 rounded-4xl p-8 border border-amber-200 dark:border-amber-800 shadow-xs">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <PauseCircle className="h-6 w-6 text-amber-600" aria-hidden />
+                  <PauseCircle className="h-6 w-6 text-amber-700 dark:text-amber-400" aria-hidden />
                   <div>
                     <h3 className="text-lg font-bold text-gray-900 dark:text-dark-text">
                       {t('integrationCatalog.list.pausedTitle', 'This integration is paused')}
@@ -494,7 +494,7 @@ const IntegrationDetail: React.FC = () => {
                 <button
                   onClick={() => void handleResume()}
                   disabled={resuming}
-                  className="inline-flex items-center rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50"
+                  className="inline-flex items-center rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50"
                 >
                   <Play className="mr-2 h-4 w-4" aria-hidden />
                   {resuming
@@ -534,7 +534,7 @@ const IntegrationDetail: React.FC = () => {
           {details.custom_actions && details.custom_actions.length > 0 && (
             <div className="bg-white dark:bg-dark-surface rounded-4xl p-8 border border-gray-100 dark:border-dark-border shadow-xs">
               <h3 className="flex items-center text-lg font-bold text-gray-900 dark:text-dark-text mb-6">
-                <Zap className="w-5 h-5 mr-2 text-yellow-500" />{t('integrations.actions')}</h3>
+                <Zap className="w-5 h-5 mr-2 text-yellow-700 dark:text-yellow-400" />{t('integrations.actions')}</h3>
               <div className="flex flex-wrap gap-3">
                 {details.custom_actions.map((action: CustomAction) => (
                   <button
@@ -557,29 +557,29 @@ const IntegrationDetail: React.FC = () => {
           {details.push_status && (
             <div className="bg-white dark:bg-dark-surface rounded-4xl p-8 border border-gray-100 dark:border-dark-border shadow-xs">
               <h3 className="flex items-center text-lg font-bold text-gray-900 dark:text-dark-text mb-6">
-                <Upload className="w-5 h-5 mr-2 text-emerald-500" /> {t('integrations.last_push')}
+                <Upload className="w-5 h-5 mr-2 text-emerald-700 dark:text-emerald-400" /> {t('integrations.last_push')}
               </h3>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
                 {[
-                  { label: t('integrations.pushed'), value: details.push_status.pushed, color: 'text-emerald-600' },
+                  { label: t('integrations.pushed'), value: details.push_status.pushed, color: 'text-emerald-700 dark:text-emerald-400' },
                   { label: t('integrations.created'), value: details.push_status.created, color: 'text-blue-600' },
                   { label: t('integrations.updated'), value: details.push_status.updated, color: 'text-indigo-600' },
-                  { label: t('integrations.skipped_412'), value: details.push_status.skipped, color: 'text-gray-500' },
+                  { label: t('integrations.skipped_412'), value: details.push_status.skipped, color: 'text-muted-fg' },
                 ].map((stat) => (
                   <div key={stat.label} className="bg-gray-50 dark:bg-dark-bg rounded-xl p-4 border border-gray-100 dark:border-dark-border text-center">
                     <div className={`text-2xl font-black ${stat.color}`}>{stat.value ?? 0}</div>
-                    <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mt-1">{stat.label}</div>
+                    <div className="text-[10px] font-bold text-muted-fg uppercase tracking-wider mt-1">{stat.label}</div>
                   </div>
                 ))}
               </div>
               <div className="flex items-center justify-between flex-wrap gap-2 text-xs">
-                <span className={`inline-flex items-center px-2 py-0.5 rounded-full font-bold ${details.push_status.errors > 0 ? 'text-red-600 bg-red-50 dark:bg-red-900/30' : 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/30'}`}>
+                <span className={`inline-flex items-center px-2 py-0.5 rounded-full font-bold ${details.push_status.errors > 0 ? 'text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-900/30' : 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30'}`}>
                   {details.push_status.errors > 0
                     ? t('integrations.errors_count', { count: details.push_status.errors })
                     : t('integrations.no_errors')}
                 </span>
                 {details.push_status.at && (
-                  <span className="text-gray-400 font-medium flex items-center">
+                  <span className="text-muted-fg font-medium flex items-center">
                     <Clock className="w-3 h-3 mr-1" /> {formatTimestamp(new Date(details.push_status.at))}
                   </span>
                 )}
@@ -589,37 +589,37 @@ const IntegrationDetail: React.FC = () => {
           
           <div className="bg-white dark:bg-dark-surface rounded-4xl p-8 border border-gray-100 dark:border-dark-border shadow-xs h-96 flex flex-col">
             <h3 className="flex items-center text-lg font-bold text-gray-900 dark:text-dark-text mb-6">
-               <Activity className="w-5 h-5 mr-2 text-gray-400" /> {t('integrations.sync_history')}
+               <Activity className="w-5 h-5 mr-2 text-muted-fg" /> {t('integrations.sync_history')}
             </h3>
             <div className="space-y-4 overflow-y-auto pr-2 custom-scrollbar flex-1">
               {details.sync_history && details.sync_history.length > 0 ? (
                 details.sync_history.map((log: any) => (
                   <div key={log.id} className="flex flex-col p-4 bg-gray-50 dark:bg-dark-bg rounded-xl border border-gray-100 dark:border-dark-border">
                     <div className="flex items-center justify-between mb-2">
-                      <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">
+                      <span className="text-[10px] font-black text-muted-fg uppercase tracking-widest">
                         {formatTimestamp(new Date(log.started_at))}
                       </span>
                       {log.status === 'success' ? (
-                        <span className="flex items-center text-[10px] font-bold text-emerald-600">
+                        <span className="flex items-center text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
                           <CheckCircle className="w-3 h-3 mr-1" /> {t('integrations.sync_success')}
                         </span>
                       ) : (
-                        <span className="flex items-center text-[10px] font-bold text-red-600">
+                        <span className="flex items-center text-[10px] font-bold text-red-700 dark:text-red-400">
                           <XCircle className="w-3 h-3 mr-1" /> {t('integrations.sync_failed')}
                         </span>
                       )}
                     </div>
                     <div className="flex items-baseline space-x-1">
                       <span className="text-lg font-black text-gray-700 dark:text-dark-text">{log.records_synced}</span>
-                      <span className="text-[10px] font-bold text-gray-400 uppercase">{t('integrations.records')}</span>
+                      <span className="text-[10px] font-bold text-muted-fg uppercase">{t('integrations.records')}</span>
                     </div>
                     {log.error_message && (
-                      <p className="mt-2 text-xs text-red-500 font-medium">{log.error_message}</p>
+                      <p className="mt-2 text-xs text-red-700 dark:text-red-400 font-medium">{log.error_message}</p>
                     )}
                   </div>
                 ))
               ) : (
-                <p className="text-sm text-gray-400 italic text-center py-4">{t('integrations.no_sync_history')}</p>
+                <p className="text-sm text-muted-fg italic text-center py-4">{t('integrations.no_sync_history')}</p>
               )}
             </div>
           </div>
@@ -640,7 +640,7 @@ const IntegrationDetail: React.FC = () => {
       {activeTab === 'examinations' && (
         <div className="bg-white dark:bg-dark-surface rounded-4xl p-8 border border-gray-100 dark:border-dark-border shadow-xs">
           <h3 className="flex items-center text-lg font-bold text-gray-900 dark:text-dark-text mb-6">
-            <FileText className="w-5 h-5 mr-2 text-indigo-500" /> {t('integrations.synced_reports')}
+            <FileText className="w-5 h-5 mr-2 text-indigo-600" /> {t('integrations.synced_reports')}
           </h3>
           {details.synced_examinations && details.synced_examinations.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-h-[800px] overflow-y-auto pr-2 custom-scrollbar">
@@ -657,8 +657,8 @@ const IntegrationDetail: React.FC = () => {
             </div>
           ) : (
              <div className="text-center py-12 bg-gray-50 dark:bg-dark-bg rounded-2xl border border-dashed border-gray-200 dark:border-dark-border">
-                <FileText className="w-8 h-8 mx-auto text-gray-300 mb-3" />
-                <p className="text-sm font-medium text-gray-500">{t('integrations.no_examinations')}</p>
+                <FileText className="w-8 h-8 mx-auto text-muted-fg mb-3" />
+                <p className="text-sm font-medium text-muted-fg">{t('integrations.no_examinations')}</p>
              </div>
           )}
         </div>
@@ -667,7 +667,7 @@ const IntegrationDetail: React.FC = () => {
       {activeTab === 'biomarkers' && (
         <div className="bg-white dark:bg-dark-surface rounded-4xl p-8 border border-gray-100 dark:border-dark-border shadow-xs">
           <h3 className="flex items-center text-lg font-bold text-gray-900 dark:text-dark-text mb-6">
-            <Database className="w-5 h-5 mr-2 text-blue-500" /> {t('integrations.exposed_dictionary')}
+            <Database className="w-5 h-5 mr-2 text-blue-600" /> {t('integrations.exposed_dictionary')}
           </h3>
           {details.exposed_items && details.exposed_items.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 max-h-[800px] overflow-y-auto pr-2 custom-scrollbar">
@@ -680,16 +680,16 @@ const IntegrationDetail: React.FC = () => {
                   <span className="text-sm font-bold text-gray-900 dark:text-dark-text group-hover:text-blue-600">{item.name}</span>
                   <div className="flex items-center justify-between mt-2">
                     <div className="flex items-center space-x-2">
-                      <span className="text-[10px] uppercase font-black text-gray-400 bg-white dark:bg-dark-surface px-2 py-0.5 rounded-sm border border-gray-100 dark:border-dark-border">{item.category}</span>
+                      <span className="text-[10px] uppercase font-black text-muted-fg bg-white dark:bg-dark-surface px-2 py-0.5 rounded-sm border border-gray-100 dark:border-dark-border">{item.category}</span>
                       {details.synced_examinations && details.synced_examinations.length > 0 && (
-                         <span className="text-[10px] uppercase font-bold text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 px-1.5 py-0.5 rounded-sm flex items-center">
+                         <span className="text-[10px] uppercase font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 px-1.5 py-0.5 rounded-sm flex items-center">
                            <FileText className="w-2.5 h-2.5 mr-1" />
                            {t('integrations.report_sourced')}
                          </span>
                       )}
                     </div>
                     {item.last_seen && (
-                      <span className="text-[10px] text-gray-400 font-medium">Seen: {new Date(item.last_seen).toLocaleDateString(uiLocale())}</span>
+                      <span className="text-[10px] text-muted-fg font-medium">Seen: {new Date(item.last_seen).toLocaleDateString(uiLocale())}</span>
                     )}
                   </div>
                 </Link>
@@ -697,8 +697,8 @@ const IntegrationDetail: React.FC = () => {
             </div>
           ) : (
             <div className="text-center py-12 bg-gray-50 dark:bg-dark-bg rounded-2xl border border-dashed border-gray-200 dark:border-dark-border">
-              <Database className="w-8 h-8 mx-auto text-gray-300 mb-3" />
-              <p className="text-sm font-medium text-gray-500">{t('integrations.no_biomarker_dictionary')}</p>
+              <Database className="w-8 h-8 mx-auto text-muted-fg mb-3" />
+              <p className="text-sm font-medium text-muted-fg">{t('integrations.no_biomarker_dictionary')}</p>
             </div>
           )}
         </div>
@@ -707,7 +707,7 @@ const IntegrationDetail: React.FC = () => {
       {activeTab === 'data' && (
         <div className="bg-white dark:bg-dark-surface rounded-4xl p-8 border border-gray-100 dark:border-dark-border shadow-xs">
           <h3 className="flex items-center text-lg font-bold text-gray-900 dark:text-dark-text mb-6">
-            <Activity className="w-5 h-5 mr-2 text-green-500" /> {t('integrations.recent_raw_measurements')}
+            <Activity className="w-5 h-5 mr-2 text-green-700 dark:text-green-400" /> {t('integrations.recent_raw_measurements')}
           </h3>
           {details.recent_data && details.recent_data.length > 0 ? (
             <div className="max-h-[800px] overflow-y-auto custom-scrollbar border rounded-xl border-gray-100 dark:border-dark-border">
@@ -715,25 +715,25 @@ const IntegrationDetail: React.FC = () => {
                 <thead className="bg-gray-50 dark:bg-dark-bg sticky top-0 z-10">
                   <tr>
                     <th 
-                      className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-dark-muted uppercase tracking-wider cursor-pointer group hover:bg-gray-100 dark:hover:bg-dark-surface transition-colors"
+                      className="px-4 py-3 text-left text-xs font-medium text-muted-fg dark:text-dark-muted uppercase tracking-wider cursor-pointer group hover:bg-gray-100 dark:hover:bg-dark-surface transition-colors"
                       onClick={() => handleSort('date')}
                     >
                       <div className="flex items-center">Recorded Time {renderSortIcon('date')}</div>
                     </th>
                     <th 
-                      className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-dark-muted uppercase tracking-wider cursor-pointer group hover:bg-gray-100 dark:hover:bg-dark-surface transition-colors"
+                      className="px-4 py-3 text-left text-xs font-medium text-muted-fg dark:text-dark-muted uppercase tracking-wider cursor-pointer group hover:bg-gray-100 dark:hover:bg-dark-surface transition-colors"
                       onClick={() => handleSort('sync_time')}
                     >
                       <div className="flex items-center">Synced Time {renderSortIcon('sync_time')}</div>
                     </th>
                     <th 
-                      className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-dark-muted uppercase tracking-wider cursor-pointer group hover:bg-gray-100 dark:hover:bg-dark-surface transition-colors"
+                      className="px-4 py-3 text-left text-xs font-medium text-muted-fg dark:text-dark-muted uppercase tracking-wider cursor-pointer group hover:bg-gray-100 dark:hover:bg-dark-surface transition-colors"
                       onClick={() => handleSort('metric')}
                     >
                       <div className="flex items-center">Metric {renderSortIcon('metric')}</div>
                     </th>
                     <th 
-                      className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-dark-muted uppercase tracking-wider cursor-pointer group hover:bg-gray-100 dark:hover:bg-dark-surface transition-colors"
+                      className="px-4 py-3 text-left text-xs font-medium text-muted-fg dark:text-dark-muted uppercase tracking-wider cursor-pointer group hover:bg-gray-100 dark:hover:bg-dark-surface transition-colors"
                       onClick={() => handleSort('value')}
                     >
                       <div className="flex items-center">Value {renderSortIcon('value')}</div>
@@ -743,12 +743,12 @@ const IntegrationDetail: React.FC = () => {
                 <tbody className="divide-y divide-gray-50 dark:divide-dark-border bg-white dark:bg-dark-surface">
                   {sortedData.map((item: any) => (
                     <tr key={item.id} className="hover:bg-gray-50 dark:hover:bg-dark-bg/50 transition-colors">
-                      <td className="px-4 py-3 whitespace-nowrap text-xs text-gray-500 dark:text-dark-muted">
+                      <td className="px-4 py-3 whitespace-nowrap text-xs text-muted-fg dark:text-dark-muted">
                         {new Date(item.date).toLocaleString(undefined, {
                           month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
                         })}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-xs text-gray-400 dark:text-dark-muted italic">
+                      <td className="px-4 py-3 whitespace-nowrap text-xs text-muted-fg dark:text-dark-muted italic">
                         {item.sync_time ? new Date(item.sync_time).toLocaleString(undefined, {
                           month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
                         }) : 'Unknown'}
@@ -775,7 +775,7 @@ const IntegrationDetail: React.FC = () => {
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-dark-text">
                         <span className="font-black text-blue-600 dark:text-blue-400">{item.value}</span>
-                        <span className="ml-1 text-xs text-gray-500 dark:text-dark-muted font-bold">{item.unit}</span>
+                        <span className="ml-1 text-xs text-muted-fg dark:text-dark-muted font-bold">{item.unit}</span>
                       </td>
                     </tr>
                   ))}
@@ -784,8 +784,8 @@ const IntegrationDetail: React.FC = () => {
             </div>
           ) : (
             <div className="text-center py-12 bg-gray-50 dark:bg-dark-bg rounded-2xl border border-dashed border-gray-200 dark:border-dark-border">
-              <Activity className="w-8 h-8 mx-auto text-gray-300 mb-3" />
-              <p className="text-sm font-medium text-gray-500">{t('integrations.no_recent_raw_data')}</p>
+              <Activity className="w-8 h-8 mx-auto text-muted-fg mb-3" />
+              <p className="text-sm font-medium text-muted-fg">{t('integrations.no_recent_raw_data')}</p>
             </div>
           )}
         </div>
@@ -796,7 +796,7 @@ const IntegrationDetail: React.FC = () => {
           <h3 className="text-base font-bold text-gray-900 dark:text-dark-text mb-1">
             {t('integrations.notification_types')}
           </h3>
-          <p className="text-sm text-gray-500 dark:text-dark-muted mb-5">
+          <p className="text-sm text-muted-fg dark:text-dark-muted mb-5">
             {t('integrations.notification_types_desc')}
           </p>
           <div className="space-y-3">
@@ -831,7 +831,7 @@ const IntegrationDetail: React.FC = () => {
               </div>
             ))}
           </div>
-          <p className="text-xs text-gray-400 dark:text-dark-muted mt-5 leading-relaxed">
+          <p className="text-xs text-muted-fg dark:text-dark-muted mt-5 leading-relaxed">
             {t('integrations.notifications_hint_before')}
             <button onClick={() => navigate('/notifications/settings')} className="text-blue-600 dark:text-blue-400 hover:underline">
               {t('notifications.settings_link')}
@@ -846,7 +846,7 @@ const IntegrationDetail: React.FC = () => {
           <div className="bg-white dark:bg-dark-surface rounded-4xl p-8 border border-gray-100 dark:border-dark-border shadow-xs">
             <div className="flex items-center justify-between mb-6">
               <h3 className="flex items-center text-lg font-bold text-gray-900 dark:text-dark-text">
-                <Settings className="w-5 h-5 mr-2 text-gray-400" /> {t('integrations.configuration')}
+                <Settings className="w-5 h-5 mr-2 text-muted-fg" /> {t('integrations.configuration')}
               </h3>
               <button
                 onClick={() => setIsEditingConfig(true)}
@@ -861,7 +861,7 @@ const IntegrationDetail: React.FC = () => {
                 {JSON.stringify(details.user_config, null, 2)}
               </pre>
             ) : (
-              <p className="text-sm text-gray-400">{t('integrations.no_configuration')}</p>
+              <p className="text-sm text-muted-fg">{t('integrations.no_configuration')}</p>
             )}
           </div>
           
@@ -870,15 +870,15 @@ const IntegrationDetail: React.FC = () => {
           )}
 
           <div className="bg-white dark:bg-dark-surface rounded-4xl p-8 border border-red-200 dark:border-red-900/30 shadow-xs">
-            <h3 className="flex items-center text-lg font-bold text-red-600 dark:text-red-400 mb-6">
+            <h3 className="flex items-center text-lg font-bold text-red-700 dark:text-red-400 mb-6">
               {t('integrations.danger_zone')}
             </h3>
-            <p className="text-sm text-gray-500 dark:text-dark-muted mb-4">
+            <p className="text-sm text-muted-fg dark:text-dark-muted mb-4">
               {t('integrations.remove_warning')}
             </p>
             <button 
               onClick={() => setShowRemove(true)}
-              className="flex items-center px-4 py-2 bg-red-50 text-red-600 rounded-xl font-bold text-sm hover:bg-red-100 transition-colors"
+              className="flex items-center px-4 py-2 bg-red-50 text-red-700 rounded-xl font-bold text-sm hover:bg-red-100 transition-colors"
             >
               <Trash2 className="w-4 h-4 mr-2" />
               {t('integrations.remove_integration')}

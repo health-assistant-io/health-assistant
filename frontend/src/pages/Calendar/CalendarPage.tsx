@@ -7,7 +7,6 @@ import { UniversalCalendar } from '../../components/ui/UniversalCalendar';
 import { NoPatientState } from '../../components/ui/NoPatientState';
 import { usePatientStore } from '../../store/slices/patientSlice';
 import { CalendarEventType, CalendarEvent } from '../../types/calendar';
-import { PageHeader } from '../../components/ui/PageHeader';
 import { SummaryModal } from '../../components/shared/SummaryModal';
 import { ExaminationPreview } from '../../components/examinations/ExaminationPreview';
 import { getExaminationDocuments } from '../../services/examinationService';
@@ -149,7 +148,7 @@ const CalendarPage: React.FC = () => {
         }}
       >
         {event.type === 'examination' && event.originalData && (
-          <div className="mt-6 border-t border-gray-100 dark:border-dark-border pt-6">
+          <div className="mt-5 border-t border-gray-100 dark:border-dark-border pt-5">
             {loadingDocs ? (
               <div className="flex flex-col items-center justify-center py-10">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-2"></div>
@@ -188,26 +187,25 @@ const CalendarPage: React.FC = () => {
   }
 
   return (
-    <div className="w-full max-w-full px-2 sm:px-4 lg:px-6 space-y-6 h-[calc(100vh-180px)] flex flex-col overflow-hidden">
-      <PageHeader
+    <div className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden">
+      <UniversalCalendar
+        config={calendarConfig}
+        transparent
         title={t('common.calendar')}
-        subtitle={t('calendar.full_schedule_for', { name: `${currentPatient.name?.given?.join(' ') ?? ''} ${currentPatient.name?.family ?? ''}`.trim() })}
-        icon={<Calendar className="size-5" />}
+        subtitle={t('calendar.full_schedule_for', {
+          name: `${currentPatient.name?.given?.join(' ') ?? ''} ${currentPatient.name?.family ?? ''}`.trim(),
+        })}
+        titleAs="h1"
+        hideHeader={false}
+        fitToContainer
+        renderModal={renderEventModal}
+        view={view}
+        onViewChange={handleViewChange}
+        currentDate={currentDate}
+        onCurrentDateChange={handleCurrentDateChange}
+        selectedCategories={categories}
+        onSelectedCategoriesChange={handleCategoriesChange}
       />
-
-      <div className="flex-1 min-h-0 overflow-hidden">
-        <UniversalCalendar
-          config={calendarConfig}
-          hideHeader={false}
-          renderModal={renderEventModal}
-          view={view}
-          onViewChange={handleViewChange}
-          currentDate={currentDate}
-          onCurrentDateChange={handleCurrentDateChange}
-          selectedCategories={categories}
-          onSelectedCategoriesChange={handleCategoriesChange}
-        />
-      </div>
     </div>
   );
 };

@@ -15,15 +15,15 @@ interface Props {
 }
 
 const CATEGORY_ICONS: Record<AnatomyCategory, React.ReactNode> = {
-  SYSTEM: <Layers className="w-4 h-4 text-blue-500" />,
-  REGION: <Box className="w-4 h-4 text-green-500" />,
-  ORGAN: <Heart className="w-4 h-4 text-red-500" />,
-  ORGAN_PART: <Heart className="w-4 h-4 text-orange-500" />,
-  TISSUE: <Zap className="w-4 h-4 text-purple-500" />,
-  CELL: <Activity className="w-4 h-4 text-pink-500" />,
-  SUBSTANCE: <Activity className="w-4 h-4 text-teal-500" />,
-  JOINT: <Activity className="w-4 h-4 text-yellow-500" />,
-  OTHER: <Activity className="w-4 h-4 text-gray-500" />,
+  SYSTEM: <Layers className="w-4 h-4 text-blue-600" />,
+  REGION: <Box className="w-4 h-4 text-green-700 dark:text-green-400" />,
+  ORGAN: <Heart className="w-4 h-4 text-red-700 dark:text-red-400" />,
+  ORGAN_PART: <Heart className="w-4 h-4 text-orange-700 dark:text-orange-400" />,
+  TISSUE: <Zap className="w-4 h-4 text-purple-600" />,
+  CELL: <Activity className="w-4 h-4 text-pink-700 dark:text-pink-400" />,
+  SUBSTANCE: <Activity className="w-4 h-4 text-teal-700 dark:text-teal-400" />,
+  JOINT: <Activity className="w-4 h-4 text-yellow-700 dark:text-yellow-400" />,
+  OTHER: <Activity className="w-4 h-4 text-muted-fg" />,
 };
 
 const DEBOUNCE_MS = 250;
@@ -150,25 +150,25 @@ export const AnatomySearchPopup: React.FC<Props> = ({
             <>
               {CATEGORY_ICONS[selected.category]}
               <span className="font-bold">{selected.name}</span>
-              <span className="text-[9px] bg-gray-100 dark:bg-dark-bg px-1.5 py-0.5 rounded-sm text-gray-400 font-medium">
+              <span className="text-[9px] bg-gray-100 dark:bg-dark-bg px-1.5 py-0.5 rounded-sm text-muted-fg font-medium">
                 {anatomyCategoryLabel(t, selected)}
               </span>
             </>
           ) : (
             <>
-              <Brain className="w-4 h-4 text-gray-400" />
-              <span className="text-gray-400">{effectivePlaceholder}</span>
+              <Brain className="w-4 h-4 text-muted-fg" />
+              <span className="text-muted-fg">{effectivePlaceholder}</span>
             </>
           )}
         </div>
-        <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`w-4 h-4 text-muted-fg transition-transform ${isOpen ? 'rotate-180' : ''}`} />
       </div>
 
       {isOpen && (
         <div className="absolute z-210 w-full mt-2 bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-2xl shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
           <div className="p-3 border-b border-gray-50 dark:border-dark-border sticky top-0 bg-white dark:bg-dark-surface">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-fg" />
               <input
                 type="text"
                 autoFocus
@@ -187,7 +187,7 @@ export const AnatomySearchPopup: React.FC<Props> = ({
           <div className="max-h-72 overflow-y-auto custom-scrollbar">
             {isLoading ? (
               <div className="p-8 flex justify-center">
-                <Activity className="w-6 h-6 text-blue-500 animate-spin" />
+                <Activity className="w-6 h-6 text-blue-600 animate-spin" />
               </div>
             ) : filtered.length > 0 ? (
               filtered.map((s, idx) => (
@@ -209,18 +209,18 @@ export const AnatomySearchPopup: React.FC<Props> = ({
                     {CATEGORY_ICONS[s.category]}
                     <span>{s.name}</span>
                     {s.standard_code && (
-                      <span className="text-[9px] bg-gray-100 dark:bg-dark-bg px-1.5 py-0.5 rounded-sm text-gray-400 font-medium uppercase">
+                      <span className="text-[9px] bg-gray-100 dark:bg-dark-bg px-1.5 py-0.5 rounded-sm text-muted-fg font-medium uppercase">
                         {s.standard_system}: {s.standard_code}
                       </span>
                     )}
                   </div>
-                  <span className="text-[9px] text-gray-400 uppercase tracking-tighter">
+                  <span className="text-[9px] text-muted-fg uppercase tracking-tighter">
                     {anatomyCategoryLabel(t, s)}
                   </span>
                 </div>
               ))
             ) : (
-              <div className="px-4 py-8 text-sm text-gray-400 italic text-center">
+              <div className="px-4 py-8 text-sm text-muted-fg italic text-center">
                 <Brain className="w-8 h-8 mx-auto mb-2 opacity-20" />
                 <p>{t('anatomy.no_selection_title')}</p>
               </div>

@@ -87,7 +87,7 @@ const CatalogIntegrationsSection: React.FC<Props> = ({
         >
           {t('integrationCatalog.catalog.title', 'Official integrations')}
         </h2>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        <p className="mt-1 text-sm text-muted-fg">
           {t(
             'integrationCatalog.catalog.subtitle',
             'Install official integrations from the signed catalog.',
@@ -102,7 +102,7 @@ const CatalogIntegrationsSection: React.FC<Props> = ({
             aria-live="polite"
             aria-busy="true"
             data-testid="catalog-loading"
-            className="py-8 text-center text-sm text-gray-500 dark:text-gray-400"
+            className="py-8 text-center text-sm text-muted-fg"
           >
             {t('integrationCatalog.catalog.loading', 'Loading official integrations…')}
           </div>
@@ -123,7 +123,7 @@ const CatalogIntegrationsSection: React.FC<Props> = ({
         ) : entries.length === 0 ? (
           <p
             data-testid="catalog-empty"
-            className="py-8 text-center text-sm text-gray-500 dark:text-gray-400"
+            className="py-8 text-center text-sm text-muted-fg"
           >
             {t('integrationCatalog.catalog.empty', 'No integrations in the catalog yet.')}
           </p>
@@ -138,7 +138,7 @@ const CatalogIntegrationsSection: React.FC<Props> = ({
               </label>
               <div className="relative max-w-md">
                 <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-fg"
                   aria-hidden="true"
                 />
                 <input
@@ -158,7 +158,7 @@ const CatalogIntegrationsSection: React.FC<Props> = ({
             {visible.length === 0 ? (
               <p
                 data-testid="catalog-no-matches"
-                className="py-6 text-center text-sm text-gray-500 dark:text-gray-400"
+                className="py-6 text-center text-sm text-muted-fg"
               >
                 {t('integrationCatalog.catalog.noMatches', 'No matching integrations.')}
               </p>
@@ -192,7 +192,7 @@ const CatalogIntegrationsSection: React.FC<Props> = ({
                                 {title}
                               </h3>
                               {entry.version && (
-                                <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                                <span className="text-[11px] text-muted-fg">
                                   {entry.version}
                                 </span>
                               )}

@@ -32,9 +32,9 @@ export const BiomarkerResultCard: React.FC<BiomarkerResultCardProps> = ({ b }) =
     <>
       <div className="flex items-center gap-2 mb-2">
         {b.isUnmapped ? (
-          <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+          <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
         ) : (
-          <Activity className="w-4 h-4 text-blue-500 shrink-0" />
+          <Activity className="w-4 h-4 text-blue-600 shrink-0" />
         )}
         <span className="font-bold text-sm text-gray-900 dark:text-dark-text truncate">
           {b.displayName || t('biomarkers.unmapped_label')}
@@ -46,12 +46,12 @@ export const BiomarkerResultCard: React.FC<BiomarkerResultCardProps> = ({ b }) =
           className={`text-2xl font-black ${
             status === 'Normal'
               ? 'text-gray-900 dark:text-dark-text'
-              : 'text-red-600 dark:text-red-400'
+              : 'text-red-700 dark:text-red-400'
           }`}
         >
           {formatBiomarkerValue(valueNum)}
         </span>
-        <span className="text-xs text-gray-400 font-medium">
+        <span className="text-xs text-muted-fg font-medium">
           {b.unit.normalizedSymbol || b.unit.rawSymbol}
         </span>
         <span
@@ -64,12 +64,12 @@ export const BiomarkerResultCard: React.FC<BiomarkerResultCardProps> = ({ b }) =
       </div>
 
       {b.referenceRange?.displayText && (
-        <p className="text-[11px] text-gray-400 mt-2">
+        <p className="text-[11px] text-muted-fg mt-2">
           {t('biomarkers.ref_range', 'Ref')}: {b.referenceRange.displayText}
         </p>
       )}
       {b.source?.date && (
-        <p className="text-[11px] text-gray-400 mt-1">
+        <p className="text-[11px] text-muted-fg mt-1">
           {new Date(b.source.date).toLocaleDateString(uiLocale())}
         </p>
       )}

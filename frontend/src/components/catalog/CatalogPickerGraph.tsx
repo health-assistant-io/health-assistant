@@ -262,7 +262,7 @@ export const CatalogPickerGraph: React.FC<CatalogPickerGraphProps> = ({
                 className={`flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-medium border transition-all ${
                   active
                     ? 'text-white border-transparent'
-                    : 'text-gray-500 dark:text-gray-400 border-gray-300 dark:border-gray-600 opacity-50 hover:opacity-80'
+                    : 'text-muted-fg border-gray-300 dark:border-gray-600 opacity-50 hover:opacity-80'
                 }`}
                 style={
                   active
@@ -293,7 +293,7 @@ export const CatalogPickerGraph: React.FC<CatalogPickerGraphProps> = ({
             className={`flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-medium border transition-all ${
               includeIsolated
                 ? 'bg-indigo-600 text-white border-transparent'
-                : 'text-gray-500 dark:text-gray-400 border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
+                : 'text-muted-fg border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
             }`}
           >
             {includeIsolated ? (
@@ -318,7 +318,7 @@ export const CatalogPickerGraph: React.FC<CatalogPickerGraphProps> = ({
                   className={`px-2 py-0.5 rounded-full text-[10px] font-medium border transition-all ${
                     active
                       ? 'text-white border-transparent'
-                      : 'text-gray-400 border-gray-200 dark:border-gray-700 opacity-60 hover:opacity-100'
+                      : 'text-muted-fg border-gray-200 dark:border-gray-700 opacity-60 hover:opacity-100'
                   }`}
                   style={
                     active
@@ -336,7 +336,7 @@ export const CatalogPickerGraph: React.FC<CatalogPickerGraphProps> = ({
         {/* Row 3: depth + relation filter */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mr-0.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-fg mr-0.5">
               {t('catalogs.graph_depth', 'Depth')}
             </span>
             {DEPTH_OPTIONS.map((d) => (
@@ -347,7 +347,7 @@ export const CatalogPickerGraph: React.FC<CatalogPickerGraphProps> = ({
                 className={`w-6 h-6 rounded text-[11px] font-bold transition-all disabled:opacity-30 disabled:cursor-not-allowed ${
                   depth === d
                     ? 'bg-blue-600 text-white'
-                    : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
+                    : 'text-muted-fg hover:bg-gray-100 dark:hover:bg-gray-700'
                 }`}
               >
                 {d === 0 ? '∞' : d}
@@ -378,11 +378,11 @@ export const CatalogPickerGraph: React.FC<CatalogPickerGraphProps> = ({
           />
         ) : displayed.nodes.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-center px-4 py-10">
-            <AlertTriangle className="w-8 h-8 text-gray-300 dark:text-gray-600 mb-2" />
+            <AlertTriangle className="w-8 h-8 text-muted-fg mb-2" />
             <p className="text-sm font-medium text-gray-600 dark:text-gray-300">
               {t('catalogs.picker_graph_empty_title', 'No connected items')}
             </p>
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="text-xs text-muted-fg mt-1">
               {t(
                 'catalogs.picker_graph_empty_hint',
                 'This catalog has no relationships to show in graph view. Use the list view to browse all items.',

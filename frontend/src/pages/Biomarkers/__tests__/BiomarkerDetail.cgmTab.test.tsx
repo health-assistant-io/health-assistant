@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
@@ -59,7 +59,9 @@ vi.mock('../../../components/biomarkers/tabs', () => ({
   BiomarkerRelationsTab: () => <div data-testid="relations-tab" />,
   BiomarkerSnapshotTab: () => <div data-testid="snapshot-tab" />,
   BiomarkerTechnicalTab: () => <div data-testid="technical-tab" />,
-  BiomarkerTrendTab: () => <div data-testid="trend-tab" />,
+  BiomarkerTrendTab: ({ filteredTrends }: { filteredTrends: any[] }) => (
+    <div data-testid="trend-tab" data-count={filteredTrends.length} />
+  ),
 }));
 
 vi.mock('../../../components/biomarkers/CgmAnalyticsTab', () => ({
@@ -135,6 +137,15 @@ const HBA1C_WITH_CGM: Biomarker = {
   available_reports: ['cgm'],
 };
 
+const HEART_RATE_TELEMETRY: Biomarker = {
+  ...GLUCOSE,
+  id: 'bio-hr',
+  slug: 'heart-rate',
+  name: 'Heart rate',
+  available_reports: [],
+  is_telemetry: true,
+};
+
 function setBiomarker(fixture: Biomarker) {
   getBiomarkerByIdMock.mockResolvedValue(fixture);
   getBiomarkerTrendsMock.mockResolvedValue({ biomarkers: { [fixture.slug]: [] } });
@@ -165,6 +176,43 @@ describe('BiomarkerDetail CGM Analytics tab', () => {
         gender: 'female',
       },
     });
+  });
+
+  it('defaults telemetry trends to the last 7 days so recent history renders', async () => {
+    const now = Date.now();
+    const history = [
+      {
+        date: new Date(now - 2 * 3600_000).toISOString(),
+        value: 72,
+        unit: 'bpm',
+        name: 'Heart rate',
+        source_type: 'telemetry',
+      },
+      {
+        date: new Date(now - 3600_000).toISOString(),
+        value: 80,
+        unit: 'bpm',
+        name: 'Heart rate',
+        source_type: 'telemetry',
+      },
+    ];
+    getBiomarkerByIdMock.mockResolvedValue(HEART_RATE_TELEMETRY);
+    getBiomarkerTrendsMock.mockResolvedValue({ biomarkers: { 'heart-rate': history } });
+
+    renderAt('/biomarkers/details/bio-hr/trend');
+
+    await waitFor(() => {
+      expect(screen.getByTestId('trend-tab')).toHaveAttribute('data-count', '2');
+    });
+    expect(
+      getBiomarkerTrendsMock.mock.calls.some(
+        ([, slug, period, patientId]) =>
+          slug === 'heart-rate' && period === 'last-7-days' && patientId === 'p1',
+      ),
+    ).toBe(true);
+    expect(getBiomarkerTrendsMock.mock.calls.some(([, , period]) => period === 'last-24-hours')).toBe(
+      false,
+    );
   });
 
   it('shows the CGM Analytics tab when the server reports ["cgm"] for glucose', async () => {

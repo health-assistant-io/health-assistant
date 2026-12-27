@@ -77,7 +77,7 @@ function Sidebar() {
             <button
               onClick={() => setSidebarOpen(false)}
               aria-label={t('nav.close_sidebar', 'Close sidebar')}
-              className="lg:hidden absolute top-1/2 -translate-y-1/2 -right-4 z-50 w-8 h-8 flex items-center justify-center rounded-lg bg-white dark:bg-dark-surface ring-1 ring-black/5 dark:ring-white/10 shadow-md text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:shadow-lg hover:scale-105 active:scale-95 transition-all duration-150"
+              className="lg:hidden absolute top-1/2 -translate-y-1/2 -right-4 z-50 w-8 h-8 flex items-center justify-center rounded-lg bg-white dark:bg-dark-surface ring-1 ring-black/5 dark:ring-white/10 shadow-md text-muted-fg hover:text-gray-900 dark:hover:text-white hover:shadow-lg hover:scale-105 active:scale-95 transition-all duration-150"
             >
               <X className="w-5 h-5" />
             </button>

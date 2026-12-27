@@ -150,7 +150,7 @@ const DeviceDetailModal: React.FC<Props> = ({
         )}
 
         {route.kind === 'health_connect' && route.status === 'via_relay' && (
-          <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+          <p className="mt-1.5 text-xs text-muted-fg">
             {app
               ? t(
                   'integrationCatalog.devices.relayHint',
@@ -170,7 +170,7 @@ const DeviceDetailModal: React.FC<Props> = ({
               <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
               {t('integrationCatalog.devices.companionApp', 'Companion app')}
             </p>
-            <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+            <p className="mt-0.5 text-xs text-muted-fg">
               {t('integrationCatalog.devices.companionAppPackage', 'Package: {{packageId}}', {
                 packageId: app.packageId,
               })}
@@ -192,7 +192,7 @@ const DeviceDetailModal: React.FC<Props> = ({
 
         {isCloud && cloudAvailable && entry && entryStatus && isIos && (
           <p
-            className="mt-2 text-xs text-gray-500 dark:text-gray-400"
+            className="mt-2 text-xs text-muted-fg"
             data-testid="device-ios-cloud-info"
           >
             {t(
@@ -224,7 +224,7 @@ const DeviceDetailModal: React.FC<Props> = ({
         )}
 
         {isCloud && cloudPlanned && (
-          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400" data-testid="device-cloud-unavailable">
+          <p className="mt-2 text-xs text-muted-fg" data-testid="device-cloud-unavailable">
             {entry
               ? t(
                   'integrationCatalog.devices.cloudUnavailable',
@@ -243,7 +243,7 @@ const DeviceDetailModal: React.FC<Props> = ({
           entryStatus &&
           (entryStatus.revoked || entryStatus.incompatible) &&
           route.status !== 'no_public_api' && (
-            <p className="mt-2 text-xs text-red-600 dark:text-red-400" role="status">
+            <p className="mt-2 text-xs text-red-700 dark:text-red-400" role="status">
               {reasonMessage(entryStatus.reasonKey ?? (entryStatus.revoked ? 'revoked' : 'incompatible'), t)}
             </p>
           )}
@@ -271,7 +271,7 @@ const DeviceDetailModal: React.FC<Props> = ({
               <span className="text-sm font-semibold text-gray-900 dark:text-white">
                 {device.vendor}
               </span>
-              <span className="text-xs text-gray-500 dark:text-gray-400">
+              <span className="text-xs text-muted-fg">
                 {deviceCategoryLabel(device.category, t)}
               </span>
               <span
@@ -288,7 +288,7 @@ const DeviceDetailModal: React.FC<Props> = ({
               </span>
             </div>
             {Array.isArray(device.aliases) && device.aliases.length > 0 && (
-              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              <p className="mt-1 text-xs text-muted-fg">
                 {t('integrationCatalog.devices.alsoKnownAs', 'Also known as: {{aliases}}', {
                   aliases: device.aliases.join(', '),
                 })}
@@ -313,7 +313,7 @@ const DeviceDetailModal: React.FC<Props> = ({
             {t('integrationCatalog.devices.routesTitle', 'Connection routes')}
           </h4>
           {routes.length === 0 ? (
-            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            <p className="mt-1 text-xs text-muted-fg">
               {t('integrationCatalog.devices.routesEmpty', 'No routes listed for this device.')}
             </p>
           ) : (
@@ -321,11 +321,11 @@ const DeviceDetailModal: React.FC<Props> = ({
               {platforms.map((platform) => (
                 <div key={platform} data-testid={`device-platform-${platform}`}>
                   <div className="flex items-center gap-2">
-                    <h5 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                    <h5 className="text-xs font-semibold uppercase tracking-wide text-muted-fg">
                       {devicePlatformLabel(platform, t)}
                     </h5>
                     {platform === 'ios' && (
-                      <span className="inline-flex items-center gap-1 text-[11px] text-gray-500 dark:text-gray-400">
+                      <span className="inline-flex items-center gap-1 text-[11px] text-muted-fg">
                         <Info className="h-3 w-3" aria-hidden="true" />
                         {t(
                           'integrationCatalog.devices.platformIosOnly',

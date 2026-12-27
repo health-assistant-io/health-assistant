@@ -70,10 +70,10 @@ export function NotificationItem({
         >
           <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
             <SourceBadge source={n.source} />
-            <span className="text-[9px] text-gray-400 uppercase font-bold tracking-wider">{n.type.replace(/_/g, ' ')}</span>
+            <span className="text-[9px] text-muted-fg uppercase font-bold tracking-wider">{n.type.replace(/_/g, ' ')}</span>
             {isUnread && <SeverityDot severity={n.severity} />}
             {n.created_at && (
-              <span className="text-[10px] text-gray-400 ml-auto whitespace-nowrap">
+              <span className="text-[10px] text-muted-fg ml-auto whitespace-nowrap">
                 {formatDistanceToNow(new Date(n.created_at), { addSuffix: true, locale: dateLocale })}
               </span>
             )}
@@ -86,7 +86,7 @@ export function NotificationItem({
             {n.title}
           </p>
           {n.body && (
-            <p className="text-xs text-gray-500 dark:text-dark-muted line-clamp-1 mt-0.5">{n.body}</p>
+            <p className="text-xs text-muted-fg dark:text-dark-muted line-clamp-1 mt-0.5">{n.body}</p>
           )}
           {hasActions && !selectMode && (
             <p className="text-[10px] text-blue-600 dark:text-blue-400 mt-1 inline-flex items-center gap-0.5 font-semibold">
@@ -107,7 +107,7 @@ export function NotificationItem({
                 }}
                 title={t('common.mark_read')}
                 aria-label={t('common.mark_read')}
-                className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+                className="p-1.5 text-muted-fg hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
               >
                 <Check className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -120,7 +120,7 @@ export function NotificationItem({
               }}
               title={t('common.dismiss')}
               aria-label={t('common.dismiss')}
-              className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+              className="p-1.5 text-muted-fg hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
             >
               <Trash2 className="w-4 h-4" aria-hidden="true" />
             </button>

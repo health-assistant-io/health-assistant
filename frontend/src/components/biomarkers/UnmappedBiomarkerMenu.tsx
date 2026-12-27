@@ -140,7 +140,7 @@ export const UnmappedBiomarkerMenu: React.FC<UnmappedBiomarkerMenuProps> = ({
           }}
           title={t('biomarkers.unmapped_define_title')}
           aria-label={t('biomarkers.unmapped_define_title')}
-          className="p-1.5 text-amber-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-md transition-colors nodrag"
+          className="p-1.5 text-amber-700 dark:text-amber-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-md transition-colors nodrag"
         >
           {isWorking ? (
             <Activity className="w-3.5 h-3.5 animate-spin" />
@@ -152,11 +152,11 @@ export const UnmappedBiomarkerMenu: React.FC<UnmappedBiomarkerMenuProps> = ({
         {isOpen && mode === 'menu' && (
           <div className="absolute top-full right-0 mt-1.5 z-200 w-60 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-2xl shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-1 duration-200">
             <div className="px-4 py-3 border-b border-gray-100 dark:border-dark-border">
-              <p className="text-[9px] font-black uppercase tracking-widest text-amber-500 flex items-center gap-1.5">
+              <p className="text-[9px] font-black uppercase tracking-widest text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
                 <Zap className="w-3 h-3" />
                 {t('biomarkers.unmapped_label')}
               </p>
-              <p className="text-xs text-gray-500 dark:text-dark-muted mt-1 truncate">
+              <p className="text-xs text-muted-fg dark:text-dark-muted mt-1 truncate">
                 {t('biomarkers.unmapped_no_definition', { name: rawName })}
               </p>
             </div>
@@ -166,10 +166,10 @@ export const UnmappedBiomarkerMenu: React.FC<UnmappedBiomarkerMenuProps> = ({
                 onClick={(e) => { e.stopPropagation(); handleCreateClick(); }}
                 className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-bold text-gray-700 dark:text-dark-text hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 transition-colors flex items-center gap-2.5"
               >
-                <Plus className="w-4 h-4 text-blue-500" />
+                <Plus className="w-4 h-4 text-blue-600" />
                 <div className="flex flex-col">
                   <span>{t('biomarkers.unmapped_create')}</span>
-                  <span className="text-[9px] font-medium text-gray-400 normal-case">{t('biomarkers.unmapped_create_hint')}</span>
+                  <span className="text-[9px] font-medium text-muted-fg normal-case">{t('biomarkers.unmapped_create_hint')}</span>
                 </div>
               </button>
               <button
@@ -177,10 +177,10 @@ export const UnmappedBiomarkerMenu: React.FC<UnmappedBiomarkerMenuProps> = ({
                 onClick={(e) => { e.stopPropagation(); openMapMode(); }}
                 className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-bold text-gray-700 dark:text-dark-text hover:bg-emerald-50 dark:hover:bg-emerald-900/30 hover:text-emerald-600 transition-colors flex items-center gap-2.5"
               >
-                <Link2 className="w-4 h-4 text-emerald-500" />
+                <Link2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
                 <div className="flex flex-col">
                   <span>{t('biomarkers.unmapped_map')}</span>
-                  <span className="text-[9px] font-medium text-gray-400 normal-case">{t('biomarkers.unmapped_map_hint')}</span>
+                  <span className="text-[9px] font-medium text-muted-fg normal-case">{t('biomarkers.unmapped_map_hint')}</span>
                 </div>
               </button>
             </div>
@@ -190,19 +190,19 @@ export const UnmappedBiomarkerMenu: React.FC<UnmappedBiomarkerMenuProps> = ({
         {isOpen && mode === 'map' && (
           <div className="absolute top-full right-0 mt-1.5 z-200 w-72 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-2xl shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-1 duration-200">
             <div className="px-4 py-3 border-b border-gray-100 dark:border-dark-border flex items-center justify-between">
-              <p className="text-[9px] font-black uppercase tracking-widest text-gray-400">{t('biomarkers.unmapped_map')}</p>
+              <p className="text-[9px] font-black uppercase tracking-widest text-muted-fg">{t('biomarkers.unmapped_map')}</p>
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); reset(); }}
                 aria-label={t('biomarkers.unmapped_close')}
                 className="p-1.5 hover:bg-gray-100 dark:hover:bg-dark-bg rounded-full"
               >
-                <X className="w-3.5 h-3.5 text-gray-400" />
+                <X className="w-3.5 h-3.5 text-muted-fg" />
               </button>
             </div>
             <div className="p-2 border-b border-gray-100 dark:border-dark-border">
               <div className="relative">
-                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-fg" />
                 <input
                   type="text"
                   className="w-full pl-8 pr-3 py-2 text-xs bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-dark-border rounded-lg outline-hidden focus:border-blue-400 focus:ring-1 focus:ring-blue-400 dark:text-dark-text"
@@ -216,9 +216,9 @@ export const UnmappedBiomarkerMenu: React.FC<UnmappedBiomarkerMenuProps> = ({
             </div>
             <div className="py-1.5 max-h-56 overflow-y-auto custom-scrollbar">
               {loadingDefs ? (
-                <div className="px-4 py-3 text-[10px] text-gray-400 italic">{t('biomarkers.unmapped_loading')}</div>
+                <div className="px-4 py-3 text-[10px] text-muted-fg italic">{t('biomarkers.unmapped_loading')}</div>
               ) : filteredDefs.length === 0 ? (
-                <div className="px-4 py-3 text-[10px] text-gray-400 italic">{t('biomarkers.unmapped_empty')}</div>
+                <div className="px-4 py-3 text-[10px] text-muted-fg italic">{t('biomarkers.unmapped_empty')}</div>
               ) : (
                 filteredDefs.map((opt) => {
                   const isSelected = selected?.id === opt.id;
@@ -242,7 +242,7 @@ export const UnmappedBiomarkerMenu: React.FC<UnmappedBiomarkerMenuProps> = ({
                   type="button"
                   disabled={isWorking}
                   onClick={(e) => { e.stopPropagation(); handleConfirmMap(); }}
-                  className="w-full px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl font-bold text-[10px] uppercase tracking-widest transition-all flex items-center justify-center gap-2"
+                  className="w-full px-4 py-2.5 bg-emerald-700 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl font-bold text-[10px] uppercase tracking-widest transition-all flex items-center justify-center gap-2"
                 >
                   {isWorking ? <Activity className="w-3.5 h-3.5 animate-spin" /> : <Link2 className="w-3.5 h-3.5" />}
                   Link to "{selected.name}"

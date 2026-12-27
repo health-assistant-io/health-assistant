@@ -235,13 +235,13 @@ function DoctorList() {
           >
             <div className="flex justify-between items-start mb-4">
               <div className="w-12 h-12 bg-blue-50 dark:bg-blue-900/30 rounded-full flex items-center justify-center">
-                <User className="w-6 h-6 text-blue-500" />
+                <User className="w-6 h-6 text-blue-600" />
               </div>
               <div className="flex items-center space-x-1" onClick={(e) => e.stopPropagation()}>
-                <button onClick={() => handleOpenModal(doctor)} className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-xl transition-all active:scale-95" title={t('doctors.edit_doctor')}>
+                <button onClick={() => handleOpenModal(doctor)} className="p-2 text-muted-fg hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-xl transition-all active:scale-95" title={t('doctors.edit_doctor')}>
                   <Edit2 className="w-4 h-4" />
                 </button>
-                <button onClick={() => handleDelete(doctor.id, doctor.name)} className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all active:scale-95" title={t('doctors.delete_doctor_title')}>
+                <button onClick={() => handleDelete(doctor.id, doctor.name)} className="p-2 text-muted-fg hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all active:scale-95" title={t('doctors.delete_doctor_title')}>
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
@@ -252,25 +252,25 @@ function DoctorList() {
             
             <div className="space-y-3 pt-4 border-t border-gray-50 dark:border-dark-border">
               {doctor.license_number && (
-                <div className="flex items-center text-sm text-gray-500 dark:text-dark-muted">
-                  <ShieldCheck className="w-4 h-4 mr-2 text-green-500" />
+                <div className="flex items-center text-sm text-muted-fg dark:text-dark-muted">
+                  <ShieldCheck className="w-4 h-4 mr-2 text-green-700 dark:text-green-400" />
                   <span>{t('doctors.license')}: {doctor.license_number}</span>
                 </div>
               )}
               {doctor.email && (
-                <div className="flex items-center text-sm text-gray-500 dark:text-dark-muted">
+                <div className="flex items-center text-sm text-muted-fg dark:text-dark-muted">
                   <Mail className="w-4 h-4 mr-2" />
                   <span className="truncate">{doctor.email}</span>
                 </div>
               )}
               {doctor.phone && (
-                <div className="flex items-center text-sm text-gray-500 dark:text-dark-muted">
+                <div className="flex items-center text-sm text-muted-fg dark:text-dark-muted">
                   <Phone className="w-4 h-4 mr-2" />
                   <span>{doctor.phone}</span>
                 </div>
               )}
               {doctor.office_number && (
-                <div className="flex items-center text-sm text-gray-500 dark:text-dark-muted">
+                <div className="flex items-center text-sm text-muted-fg dark:text-dark-muted">
                   <Building className="w-4 h-4 mr-2" />
                   <span>{doctor.office_number}</span>
                 </div>
@@ -290,10 +290,10 @@ function DoctorList() {
       {doctors.length === 0 && (
         <div className="flex flex-col items-center justify-center py-20 bg-gray-50 dark:bg-dark-bg/30 rounded-3xl border-2 border-dashed border-gray-200 dark:border-dark-border">
           <div className="w-16 h-16 bg-white dark:bg-dark-surface rounded-full flex items-center justify-center shadow-xs mb-4">
-            <User className="w-8 h-8 text-gray-400" />
+            <User className="w-8 h-8 text-muted-fg" />
           </div>
           <h3 className="text-lg font-bold text-gray-900 dark:text-dark-text">{t('doctors.no_doctors_added')}</h3>
-          <p className="text-gray-500 mt-1 mb-6">{t('doctors.start_adding_subtitle')}</p>
+          <p className="text-muted-fg mt-1 mb-6">{t('doctors.start_adding_subtitle')}</p>
           <button 
             onClick={() => handleOpenModal()} 
             className="px-8 py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-all shadow-lg shadow-blue-200/50 dark:shadow-none active:scale-95"
@@ -356,7 +356,7 @@ function DoctorList() {
             <div>
               <label className="block text-sm font-semibold text-gray-700 dark:text-dark-muted mb-1">{t('doctors.license_number')}</label>
               <div className="relative">
-                <ShieldCheck className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
+                <ShieldCheck className="absolute left-3 top-3 w-4 h-4 text-muted-fg" />
                 <input
                   type="text"
                   className="w-full pl-10 pr-4 py-2.5 bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-dark-border rounded-xl focus:ring-2 focus:ring-blue-500 outline-hidden transition-shadow dark:text-dark-text"
@@ -369,7 +369,7 @@ function DoctorList() {
             <div>
               <label className="block text-sm font-semibold text-gray-700 dark:text-dark-muted mb-1">{t('doctors.primary_label', { email: t('doctors.email') })}</label>
               <div className="relative">
-                <Mail className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
+                <Mail className="absolute left-3 top-3 w-4 h-4 text-muted-fg" />
                 <input
                   type="email"
                   className="w-full pl-10 pr-4 py-2.5 bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-dark-border rounded-xl focus:ring-2 focus:ring-blue-500 outline-hidden transition-shadow dark:text-dark-text"
@@ -392,7 +392,7 @@ function DoctorList() {
             <div className="md:col-span-1">
               <label className="block text-sm font-semibold text-gray-700 dark:text-dark-muted mb-1">{t('doctors.office_number')}</label>
               <div className="relative">
-                <Hash className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
+                <Hash className="absolute left-3 top-3 w-4 h-4 text-muted-fg" />
                 <input
                   type="text"
                   className="w-full pl-10 pr-4 py-2.5 bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-dark-border rounded-xl focus:ring-2 focus:ring-blue-500 outline-hidden transition-shadow dark:text-dark-text"
@@ -474,7 +474,7 @@ function DoctorList() {
           </div>
 
           {formData.telecom.length === 0 && (
-            <p className="text-sm text-gray-500 italic px-4 py-3 bg-gray-50 dark:bg-dark-bg/30 rounded-xl text-center border border-dashed border-gray-200 dark:border-dark-border">{t('doctors.no_contact_methods')}</p>
+            <p className="text-sm text-muted-fg italic px-4 py-3 bg-gray-50 dark:bg-dark-bg/30 rounded-xl text-center border border-dashed border-gray-200 dark:border-dark-border">{t('doctors.no_contact_methods')}</p>
           )}
 
           <div className="space-y-3">
@@ -512,7 +512,7 @@ function DoctorList() {
                 <button
                   type="button"
                   onClick={() => handleRemoveTelecom(index)}
-                  className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
+                  className="p-2 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
                 >
                   <X className="w-4 h-4" />
                 </button>

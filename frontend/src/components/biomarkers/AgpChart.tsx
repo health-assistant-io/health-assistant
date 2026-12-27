@@ -304,7 +304,7 @@ export const AgpChart: React.FC<AgpChartProps> = ({ bins, thresholds, unit }) =>
         </text>
       </svg>
 
-      <ul className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-3 text-[10px] font-bold text-gray-500 dark:text-dark-muted">
+      <ul className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-3 text-[10px] font-bold text-muted-fg dark:text-dark-muted">
         <li className="flex items-center gap-1.5">
           <span
             className="inline-block w-4 h-2.5 rounded-xs"
@@ -364,7 +364,7 @@ export const AgpChart: React.FC<AgpChartProps> = ({ bins, thresholds, unit }) =>
                 {t('biomarkers.cgm.agp_table_caption')}
               </caption>
               <thead>
-                <tr className="text-gray-500 dark:text-dark-muted border-b border-gray-100 dark:border-dark-border">
+                <tr className="text-muted-fg dark:text-dark-muted border-b border-gray-100 dark:border-dark-border">
                   <th scope="col" className="py-1.5 pr-3">
                     {t('biomarkers.cgm.agp_table_time')}
                   </th>

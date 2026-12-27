@@ -61,7 +61,7 @@ const CatalogManagement: React.FC = () => {
             </div>
             <h3 className="text-lg font-bold text-gray-900 dark:text-dark-text">{t('catalogs.import_from_url')}</h3>
           </div>
-          <p className="text-sm text-gray-500 dark:text-dark-muted mb-4">
+          <p className="text-sm text-muted-fg dark:text-dark-muted mb-4">
             Synchronize the system clinical ontology (LOINC biomarkers, units) from an external JSON catalog.
           </p>
           
@@ -102,7 +102,7 @@ const CatalogManagement: React.FC = () => {
             </div>
             <h3 className="text-lg font-bold text-gray-900 dark:text-dark-text">Upload JSON File</h3>
           </div>
-          <p className="text-sm text-gray-500 dark:text-dark-muted mb-4">{t('catalogs.upload_ontology_hint')}</p>
+          <p className="text-sm text-muted-fg dark:text-dark-muted mb-4">{t('catalogs.upload_ontology_hint')}</p>
           
           <div
             className={`border-2 border-dashed rounded-2xl p-8 text-center mt-6 hover:bg-gray-50 dark:hover:bg-dark-bg/50 transition-colors relative focus-within:ring-2 focus-within:ring-[var(--as-focus-ring)] focus-within:ring-offset-2 ${
@@ -128,7 +128,7 @@ const CatalogManagement: React.FC = () => {
                aria-label={t('catalogs.drop_file')}
                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
              />
-             <Upload className="w-8 h-8 text-gray-400 mx-auto mb-3" aria-hidden="true" />
+             <Upload className="w-8 h-8 text-muted-fg mx-auto mb-3" aria-hidden="true" />
              <p className="text-sm font-bold text-gray-700 dark:text-dark-text">{t('catalogs.drop_file')}</p>
              <p className="text-xs text-[var(--as-muted-fg)] uppercase tracking-widest mt-1">{t('catalogs.json_only')}</p>
           </div>

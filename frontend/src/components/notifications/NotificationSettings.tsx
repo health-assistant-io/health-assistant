@@ -271,7 +271,7 @@ export function NotificationSettings() {
             </p>
             <p
               id={masterStatusId}
-              className="text-sm text-gray-500 dark:text-dark-muted"
+              className="text-sm text-muted-fg dark:text-dark-muted"
             >
               {notificationsEnabled
                 ? t('admin.active', { defaultValue: 'Enabled' })
@@ -288,7 +288,7 @@ export function NotificationSettings() {
             disabled={busy}
             className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
               notificationsEnabled
-                ? 'bg-green-600 text-white hover:bg-green-700'
+                ? 'bg-green-700 text-white hover:bg-green-700'
                 : 'bg-gray-200 dark:bg-dark-border text-gray-600 dark:text-dark-muted hover:bg-gray-300'
             }`}
           >
@@ -341,7 +341,7 @@ export function NotificationSettings() {
         </div>
 
         {error && (
-          <p className="text-xs text-red-600 bg-red-50 dark:bg-red-900/20 rounded-lg px-3 py-2 flex items-start gap-2">
+          <p className="text-xs text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded-lg px-3 py-2 flex items-start gap-2">
             <ShieldAlert className="w-3.5 h-3.5 mt-0.5 shrink-0" />
             <span>{error}</span>
           </p>
@@ -353,7 +353,7 @@ export function NotificationSettings() {
         )}
 
         {!isPushReady && (
-          <p className="text-xs text-gray-400 dark:text-dark-muted leading-relaxed">
+          <p className="text-xs text-muted-fg dark:text-dark-muted leading-relaxed">
             {t('settings.push_setup_hint', {
               defaultValue:
                 'Push delivery requires: (1) browser permission granted, (2) a service worker registration, (3) a VAPID subscription registered with the backend. Enable each in turn above.',
@@ -365,21 +365,21 @@ export function NotificationSettings() {
       {/* Unified kind preferences (sources + channels + per-integration types) */}
       <div className="bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border p-6">
         <div className="flex items-center gap-2 mb-1">
-          <SlidersHorizontal className="w-4 h-4 text-gray-400" />
+          <SlidersHorizontal className="w-4 h-4 text-muted-fg" />
           <h3 className="text-sm font-bold text-gray-900 dark:text-dark-text">
             {t('settings.notifications_per_source', {
               defaultValue: 'Notification preferences',
             })}
           </h3>
         </div>
-        <p className="text-xs text-gray-500 dark:text-dark-muted mb-5">
+        <p className="text-xs text-muted-fg dark:text-dark-muted mb-5">
           {t('settings.notifications_per_source_desc', {
             defaultValue:
               'Choose which notifications you receive. Muting a kind here or directly from a notification has the same effect.',
           })}
         </p>
 
-        <p className="text-[10px] text-gray-400 uppercase font-bold tracking-wider mb-2">
+        <p className="text-[10px] text-muted-fg uppercase font-bold tracking-wider mb-2">
           {t('notifications.sources_label', { defaultValue: 'Sources' })}
         </p>
         <div className="space-y-2 mb-6">
@@ -397,7 +397,7 @@ export function NotificationSettings() {
           )}
         </div>
 
-        <p className="text-[10px] text-gray-400 uppercase font-bold tracking-wider mb-2 mt-6 pt-4 border-t border-gray-100 dark:border-dark-border">
+        <p className="text-[10px] text-muted-fg uppercase font-bold tracking-wider mb-2 mt-6 pt-4 border-t border-gray-100 dark:border-dark-border">
           {t('notifications.channels_label', { defaultValue: 'Channels' })}
         </p>
         <div className="space-y-2">
@@ -417,10 +417,10 @@ export function NotificationSettings() {
 
         {integrationGroups.length > 0 && (
           <div className="border-t border-gray-100 dark:border-dark-border pt-5 mt-6">
-            <p className="text-[10px] text-gray-400 uppercase font-bold tracking-wider mb-1">
+            <p className="text-[10px] text-muted-fg uppercase font-bold tracking-wider mb-1">
               {t('notifications.per_integration_label', { defaultValue: 'Per integration' })}
             </p>
-            <p className="text-xs text-gray-500 dark:text-dark-muted mb-4">
+            <p className="text-xs text-muted-fg dark:text-dark-muted mb-4">
               {t('notifications.per_integration_desc', {
                 defaultValue: 'Each integration instance can be muted independently.',
               })}
@@ -568,13 +568,13 @@ function StatusCard({
 }) {
   const toneCls =
     tone === 'ok'
-      ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20'
+      ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20'
       : tone === 'warn'
-        ? 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20'
-        : 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20';
+        ? 'text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20'
+        : 'text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-900/20';
   return (
     <div className="bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-xl p-3">
-      <div className="flex items-center text-gray-400 mb-1">
+      <div className="flex items-center text-muted-fg mb-1">
         <span className={`p-1 rounded-md mr-1.5 ${toneCls}`}>{icon}</span>
         <span className="text-[10px] font-bold uppercase tracking-wider">{label}</span>
       </div>

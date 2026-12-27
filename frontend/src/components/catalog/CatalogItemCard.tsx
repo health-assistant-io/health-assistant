@@ -221,12 +221,12 @@ export const CatalogItemCard: React.FC<CatalogItemCardProps> = ({
       <div
         className={`flex items-center gap-3 rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50/60 dark:bg-amber-900/10 px-4 py-3 ${className}`}
       >
-        <AlertCircle className="w-5 h-5 text-amber-500 shrink-0" />
+        <AlertCircle className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0" />
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-gray-700 dark:text-gray-200 truncate">
             {fallbackLabel}
           </p>
-          <p className="text-[11px] text-amber-600 dark:text-amber-400">
+          <p className="text-[11px] text-amber-700 dark:text-amber-400">
             {t('catalogs.card_unavailable', 'Catalog entry unavailable')}
           </p>
         </div>
@@ -234,7 +234,7 @@ export const CatalogItemCard: React.FC<CatalogItemCardProps> = ({
           <button
             type="button"
             onClick={onRemove}
-            className="p-1 rounded-full text-gray-400 hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-900/30"
+            className="p-1 rounded-full text-muted-fg hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-900/30"
             title={t('common.remove', 'Remove')}
           >
             <X className="w-3.5 h-3.5" />
@@ -279,7 +279,7 @@ export const CatalogItemCard: React.FC<CatalogItemCardProps> = ({
         {/* Body */}
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-blue-500 capitalize">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-blue-600 capitalize">
               {selection.type}
             </span>
             <ScopeBadge
@@ -292,7 +292,7 @@ export const CatalogItemCard: React.FC<CatalogItemCardProps> = ({
             {name}
           </p>
           {classConcept && (
-            <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">
+            <p className="text-xs text-muted-fg truncate mt-0.5">
               {classConcept}
             </p>
           )}
@@ -301,7 +301,7 @@ export const CatalogItemCard: React.FC<CatalogItemCardProps> = ({
             <dl className="mt-2 space-y-1.5">
               {bodyFields.map(({ descriptor, node }) => (
                 <div key={descriptor.key} className="flex flex-col gap-0.5">
-                  <dt className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+                  <dt className="text-[10px] font-bold uppercase tracking-wider text-muted-fg">
                     {t(descriptor.labelKey, descriptor.labelFallback)}
                   </dt>
                   <dd className="text-xs text-gray-700 dark:text-gray-200 wrap-break-word">
@@ -320,7 +320,7 @@ export const CatalogItemCard: React.FC<CatalogItemCardProps> = ({
             <button
               type="button"
               onClick={() => setDetailOpen(true)}
-              className="p-1.5 text-gray-400 hover:text-blue-500"
+              className="p-1.5 text-muted-fg hover:text-blue-500"
               title={t('catalogs.open_in_domain', 'Open in catalog')}
               aria-label={t('catalogs.open_in_domain', 'Open in catalog')}
             >
@@ -331,7 +331,7 @@ export const CatalogItemCard: React.FC<CatalogItemCardProps> = ({
             <button
               type="button"
               onClick={onRemove}
-              className="p-1 rounded-full text-gray-400 hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-900/30"
+              className="p-1 rounded-full text-muted-fg hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-900/30"
               title={t('common.remove', 'Remove')}
             >
               <X className="w-3.5 h-3.5" />

@@ -74,8 +74,8 @@ export const ChatAttachmentPicker: React.FC<Props> = ({
         aria-label={t('ai_chat.attachments.add')}
         className={
           variant === 'pill'
-            ? 'flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-gray-500 dark:text-dark-muted hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-dark-bg transition-all disabled:opacity-40 disabled:cursor-not-allowed'
-            : 'p-2 rounded-xl text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-dark-bg transition-all disabled:opacity-40 disabled:cursor-not-allowed'
+            ? 'flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-muted-fg dark:text-dark-muted hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-dark-bg transition-all disabled:opacity-40 disabled:cursor-not-allowed'
+            : 'p-2 rounded-xl text-muted-fg hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-dark-bg transition-all disabled:opacity-40 disabled:cursor-not-allowed'
         }
       >
         <Paperclip className="w-4 h-4 md:w-[18px] md:h-[18px]" />
@@ -212,7 +212,7 @@ const AttachmentThumb: React.FC<{
       className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-110"
     />
   ) : (
-    <div className="w-full h-full flex items-center justify-center text-gray-400 dark:text-dark-muted">
+    <div className="w-full h-full flex items-center justify-center text-muted-fg dark:text-dark-muted">
       {isEncoding ? (
         <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
       ) : (

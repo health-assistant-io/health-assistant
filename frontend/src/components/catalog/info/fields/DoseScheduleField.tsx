@@ -17,7 +17,7 @@ interface DoseScheduleFieldProps {
 
 export const DoseScheduleField: React.FC<DoseScheduleFieldProps> = ({ value }) => {
   if (!value || typeof value !== 'object') {
-    return <span className="text-gray-400">—</span>;
+    return <span className="text-muted-fg">—</span>;
   }
   const schedule = value as DoseSchedule;
   const doses = schedule.doses;
@@ -26,7 +26,7 @@ export const DoseScheduleField: React.FC<DoseScheduleFieldProps> = ({ value }) =
   const hasIntervals = intervals.length > 0;
 
   if (!hasDoses && !hasIntervals) {
-    return <span className="text-gray-400">—</span>;
+    return <span className="text-muted-fg">—</span>;
   }
 
   return (
@@ -34,14 +34,14 @@ export const DoseScheduleField: React.FC<DoseScheduleFieldProps> = ({ value }) =
       {hasDoses && (
         <span className="text-sm">
           <span className="font-semibold">{doses}</span>{' '}
-          <span className="text-gray-500 dark:text-gray-400">
+          <span className="text-muted-fg">
             {doses === 1 ? 'dose' : 'doses'}
           </span>
         </span>
       )}
       {hasIntervals && (
         <div>
-          <span className="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">
+          <span className="block text-[10px] uppercase tracking-wider text-muted-fg mb-1">
             Intervals
           </span>
           <ChipList items={intervals} variant="info" />

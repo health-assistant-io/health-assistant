@@ -225,13 +225,13 @@ function OrganizationList() {
           >
             <div className="flex justify-between items-start mb-4">
               <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-900/30 rounded-full flex items-center justify-center">
-                <Building className="w-6 h-6 text-indigo-500" />
+                <Building className="w-6 h-6 text-indigo-600" />
               </div>
               <div className="flex items-center space-x-1" onClick={(e) => e.stopPropagation()}>
-                <button onClick={() => handleOpenModal(org)} className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-xl transition-all active:scale-95" title={t('common.edit')}>
+                <button onClick={() => handleOpenModal(org)} className="p-2 text-muted-fg hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-xl transition-all active:scale-95" title={t('common.edit')}>
                   <Edit2 className="w-4 h-4" />
                 </button>
-                <button onClick={() => handleDelete(org.id, org.name)} className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all active:scale-95" title={t('common.delete')}>
+                <button onClick={() => handleDelete(org.id, org.name)} className="p-2 text-muted-fg hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all active:scale-95" title={t('common.delete')}>
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
@@ -244,7 +244,7 @@ function OrganizationList() {
             
             <div className="space-y-3 pt-4 border-t border-gray-50 dark:border-dark-border">
               {org.address?.[0] && (
-                <div className="flex items-start text-sm text-gray-500 dark:text-dark-muted">
+                <div className="flex items-start text-sm text-muted-fg dark:text-dark-muted">
                   <MapPin className="w-4 h-4 mr-2 mt-0.5 shrink-0" />
                   <span className="truncate">
                     {org.address[0].line?.[0]}, {org.address[0].city}
@@ -252,13 +252,13 @@ function OrganizationList() {
                 </div>
               )}
               {org.telecom?.find(t => t.system === 'email') && (
-                <div className="flex items-center text-sm text-gray-500 dark:text-dark-muted">
+                <div className="flex items-center text-sm text-muted-fg dark:text-dark-muted">
                   <Mail className="w-4 h-4 mr-2 shrink-0" />
                   <span className="truncate">{org.telecom.find(t => t.system === 'email')?.value}</span>
                 </div>
               )}
               {org.telecom?.find(t => t.system === 'phone') && (
-                <div className="flex items-center text-sm text-gray-500 dark:text-dark-muted">
+                <div className="flex items-center text-sm text-muted-fg dark:text-dark-muted">
                   <Phone className="w-4 h-4 mr-2 shrink-0" />
                   <span>{org.telecom.find(t => t.system === 'phone')?.value}</span>
                 </div>
@@ -278,10 +278,10 @@ function OrganizationList() {
       {organizations.length === 0 && (
         <div className="flex flex-col items-center justify-center py-20 bg-gray-50 dark:bg-dark-bg/30 rounded-3xl border-2 border-dashed border-gray-200 dark:border-dark-border">
           <div className="w-16 h-16 bg-white dark:bg-dark-surface rounded-full flex items-center justify-center shadow-xs mb-4">
-            <Building2 className="w-8 h-8 text-gray-400" />
+            <Building2 className="w-8 h-8 text-muted-fg" />
           </div>
           <h3 className="text-lg font-bold text-gray-900 dark:text-dark-text">{t('organizations.no_organizations_added')}</h3>
-          <p className="text-gray-500 mt-1 mb-6">{t('organizations.start_adding_subtitle')}</p>
+          <p className="text-muted-fg mt-1 mb-6">{t('organizations.start_adding_subtitle')}</p>
           <button 
             onClick={() => handleOpenModal()} 
             className="px-8 py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-all shadow-lg shadow-blue-200/50 dark:shadow-none active:scale-95"
@@ -412,7 +412,7 @@ function OrganizationList() {
                 </div>
                 <div className="truncate">
                   <p className="text-sm font-bold truncate">{formatDoctorName(doctor.name, t('doctors.dr'))}</p>
-                  <p className="text-[10px] text-gray-500 truncate">{doctor.specialty}</p>
+                  <p className="text-[10px] text-muted-fg truncate">{doctor.specialty}</p>
                 </div>
               </div>
             ))}

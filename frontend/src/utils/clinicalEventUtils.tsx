@@ -26,24 +26,24 @@ export const getEventStatusBadge = (status: ClinicalEventStatus, t: TFunction, c
   if (compact) {
     switch (status) {
       case ClinicalEventStatus.ACTIVE:
-        return <span className="text-green-600 dark:text-green-400 text-[10px] font-black uppercase tracking-widest flex items-center"><CheckCircle2 className="w-3 h-3 mr-1" /> {t('events.status.active')}</span>;
+        return <span className="text-green-700 dark:text-green-400 text-[10px] font-black uppercase tracking-widest flex items-center"><CheckCircle2 className="w-3 h-3 mr-1" /> {t('events.status.active')}</span>;
       case ClinicalEventStatus.RESOLVED:
-        return <span className="text-gray-500 dark:text-dark-muted text-[10px] font-black uppercase tracking-widest flex items-center"><History className="w-3 h-3 mr-1" /> {t('events.status.resolved')}</span>;
+        return <span className="text-muted-fg dark:text-dark-muted text-[10px] font-black uppercase tracking-widest flex items-center"><History className="w-3 h-3 mr-1" /> {t('events.status.resolved')}</span>;
       case ClinicalEventStatus.ON_HOLD:
-        return <span className="text-yellow-600 dark:text-yellow-400 text-[10px] font-black uppercase tracking-widest flex items-center"><Clock className="w-3 h-3 mr-1" /> {t('events.status.on_hold')}</span>;
+        return <span className="text-yellow-700 dark:text-yellow-400 text-[10px] font-black uppercase tracking-widest flex items-center"><Clock className="w-3 h-3 mr-1" /> {t('events.status.on_hold')}</span>;
       default:
-        return <span className="text-gray-400 text-[10px] font-black uppercase tracking-widest">{t('events.status.unknown')}</span>;
+        return <span className="text-muted-fg text-[10px] font-black uppercase tracking-widest">{t('events.status.unknown')}</span>;
     }
   }
 
   switch (status) {
     case ClinicalEventStatus.ACTIVE:
-      return <span className="px-3 py-1 bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400 border border-green-100 dark:border-green-800 rounded-full text-xs font-bold uppercase tracking-tight flex items-center space-x-1"><CheckCircle2 className="w-3.5 h-3.5 mr-1" /> {t('events.status.active')}</span>;
+      return <span className="px-3 py-1 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-100 dark:border-green-800 rounded-full text-xs font-bold uppercase tracking-tight flex items-center space-x-1"><CheckCircle2 className="w-3.5 h-3.5 mr-1" /> {t('events.status.active')}</span>;
     case ClinicalEventStatus.RESOLVED:
-      return <span className="px-3 py-1 bg-gray-50 dark:bg-dark-bg text-gray-500 dark:text-dark-muted border border-gray-200 dark:border-dark-border rounded-full text-xs font-bold uppercase tracking-tight flex items-center space-x-1"><History className="w-3.5 h-3.5 mr-1" /> {t('events.status.resolved')}</span>;
+      return <span className="px-3 py-1 bg-gray-50 dark:bg-dark-bg text-muted-fg dark:text-dark-muted border border-gray-200 dark:border-dark-border rounded-full text-xs font-bold uppercase tracking-tight flex items-center space-x-1"><History className="w-3.5 h-3.5 mr-1" /> {t('events.status.resolved')}</span>;
     case ClinicalEventStatus.ON_HOLD:
-      return <span className="px-3 py-1 bg-yellow-50 dark:bg-yellow-900/20 text-yellow-600 dark:text-yellow-400 border border-yellow-100 dark:border-yellow-800 rounded-full text-xs font-bold uppercase tracking-tight flex items-center space-x-1"><Clock className="w-3.5 h-3.5 mr-1" /> {t('events.status.on_hold')}</span>;
+      return <span className="px-3 py-1 bg-yellow-50 dark:bg-yellow-900/20 text-yellow-700 dark:text-yellow-400 border border-yellow-100 dark:border-yellow-800 rounded-full text-xs font-bold uppercase tracking-tight flex items-center space-x-1"><Clock className="w-3.5 h-3.5 mr-1" /> {t('events.status.on_hold')}</span>;
     default:
-      return <span className="px-3 py-1 bg-gray-50 dark:bg-dark-bg text-gray-400 rounded-full text-xs font-bold uppercase tracking-tight">{t('events.status.unknown')}</span>;
+      return <span className="px-3 py-1 bg-gray-50 dark:bg-dark-bg text-muted-fg rounded-full text-xs font-bold uppercase tracking-tight">{t('events.status.unknown')}</span>;
   }
 };

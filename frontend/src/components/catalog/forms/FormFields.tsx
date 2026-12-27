@@ -10,11 +10,11 @@ export const Field: React.FC<{
   children: React.ReactNode;
 }> = ({ label, hint, children }) => (
   <div>
-    <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">
+    <label className="block text-xs font-medium text-gray-600 dark:text-muted-fg mb-1">
       {label}
     </label>
     {children}
-    {hint && <p className="mt-1 text-[11px] text-gray-400">{hint}</p>}
+    {hint && <p className="mt-1 text-[11px] text-muted-fg">{hint}</p>}
   </div>
 );
 

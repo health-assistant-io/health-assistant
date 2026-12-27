@@ -59,7 +59,7 @@ export const AuthenticatedTextViewer: React.FC<AuthenticatedTextViewerProps> = (
   if (error || !content) {
     // Basic error view
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/95">
+      <div className="fixed inset-0 z-modal flex items-center justify-center bg-black/95">
         <div className="text-center text-white">
           <p className="mb-4">{t('documents.load_failed')}</p>
           <button onClick={onClose} className="px-4 py-2 bg-gray-800 rounded-lg">Close</button>

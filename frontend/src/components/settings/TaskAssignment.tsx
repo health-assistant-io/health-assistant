@@ -436,7 +436,7 @@ export const TaskAssignment: React.FC<TaskAssignmentProps> = ({
     if (!providerScope || !isInheritedProviderScope(providerScope, apiScope)) return null;
     return (
       <p
-        className="text-xs italic text-gray-500 dark:text-gray-400"
+        className="text-xs italic text-muted-fg"
         data-testid={`task-inherited-${taskId}`}
       >
         {t('settings.ai.inherited_from', { scope: t(aiScopeLabelKey(providerScope)) })}
@@ -452,7 +452,7 @@ export const TaskAssignment: React.FC<TaskAssignmentProps> = ({
     if (scope === 'global' && scopePolicy === 'system_only') {
       return (
         <p
-          className="text-xs italic text-gray-500 dark:text-gray-400"
+          className="text-xs italic text-muted-fg"
           data-testid={`task-system-only-${task.id}`}
         >
           {t('settings.ai.system_only_hint')}
@@ -465,7 +465,7 @@ export const TaskAssignment: React.FC<TaskAssignmentProps> = ({
       return (
         <div className="space-y-1">
           {assigned ? (
-            <label className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+            <label className="flex items-center gap-2 text-xs text-muted-fg">
               <input
                 type="checkbox"
                 checked={assigned.phi_allowed ?? false}
@@ -479,7 +479,7 @@ export const TaskAssignment: React.FC<TaskAssignmentProps> = ({
           {!assigned ? (
             <div className="space-y-1">
               {renderInheritedMeta(task.id)}
-              <p className="text-xs italic text-gray-400 dark:text-gray-500">
+              <p className="text-xs italic text-muted-fg">
                 {t('settings.ai.decision_defaults_empty_hint')}
                 {suggestedDecisionDefault
                   ? ' ' +
@@ -516,7 +516,7 @@ export const TaskAssignment: React.FC<TaskAssignmentProps> = ({
     const inheritedMeta = renderInheritedMeta(task.id);
     if (inheritedMeta) return inheritedMeta;
     return (
-      <p className="text-xs italic text-gray-500 dark:text-gray-500">
+      <p className="text-xs italic text-muted-fg">
         {t('settings.ai.not_assigned_hint', {
           scope:
             scope === 'user'
@@ -529,7 +529,7 @@ export const TaskAssignment: React.FC<TaskAssignmentProps> = ({
 
   return (
     <div className="max-w-3xl space-y-4">
-      <p className="text-sm text-gray-500 dark:text-dark-muted">{t('settings.ai.tasks_hint')}</p>
+      <p className="text-sm text-muted-fg dark:text-dark-muted">{t('settings.ai.tasks_hint')}</p>
       {!configSummary?.tasks?.default?.model ? (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-900/50 dark:bg-amber-900/20">
           <span className="text-sm text-amber-700 dark:text-amber-400">
@@ -579,13 +579,13 @@ export const TaskAssignment: React.FC<TaskAssignmentProps> = ({
           <span className="text-sm font-semibold text-gray-900 dark:text-dark-text">
             {t('settings.ai.advanced_title')}
           </span>
-          <span className="flex items-center gap-2 text-xs text-gray-500 dark:text-dark-muted">
+          <span className="flex items-center gap-2 text-xs text-muted-fg dark:text-dark-muted">
             {t('settings.ai.advanced_count', { count: overrideCount })}
             <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
           </span>
         </summary>
         <div className="space-y-3 border-t border-gray-200 p-3 dark:border-dark-border">
-          <p className="text-xs text-gray-500 dark:text-dark-muted">
+          <p className="text-xs text-muted-fg dark:text-dark-muted">
             {t('settings.ai.advanced_hint')}
           </p>
           <TaskAssignmentPicker
@@ -606,10 +606,10 @@ export const TaskAssignment: React.FC<TaskAssignmentProps> = ({
               (§13.5) is the section description. */}
           <div className="flex flex-col gap-2">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-dark-muted">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-fg dark:text-dark-muted">
                 {t('settings.ai.section_decision_kinds')}
               </p>
-              <p className="mt-0.5 text-xs text-gray-500 dark:text-dark-muted">
+              <p className="mt-0.5 text-xs text-muted-fg dark:text-dark-muted">
                 {t('settings.ai.decision_privacy')}
               </p>
             </div>
@@ -631,12 +631,12 @@ export const TaskAssignment: React.FC<TaskAssignmentProps> = ({
                     <div className="space-y-1">
                       {!kindModel ? renderInheritedMeta(task.value) : null}
                       {!kindModel && defaultsToLabel ? (
-                        <p className="text-xs text-gray-500 dark:text-gray-400">{defaultsToLabel}</p>
+                        <p className="text-xs text-muted-fg">{defaultsToLabel}</p>
                       ) : null}
                       {kindAssigned ? (
                         // D17 PHI scope guard: the explicit opt-in lives on
                         // the decision assignment itself.
-                        <label className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                        <label className="flex items-center gap-2 text-xs text-muted-fg">
                           <input
                             type="checkbox"
                             checked={kindAssigned.phi_allowed ?? false}
@@ -649,7 +649,7 @@ export const TaskAssignment: React.FC<TaskAssignmentProps> = ({
                       ) : null}
                       {!kindModel && suggestedDecisionDefault && !decisionDefaultId ? (
                         <p
-                          className="text-xs italic text-gray-400 dark:text-gray-500"
+                          className="text-xs italic text-muted-fg"
                           data-testid="decision-suggestion"
                         >
                           {t('settings.ai.suggested_default', { model: suggestedDecisionDefault })}

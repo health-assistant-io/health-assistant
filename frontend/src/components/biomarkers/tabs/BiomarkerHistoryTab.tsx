@@ -90,17 +90,17 @@ export const BiomarkerHistoryTab: React.FC<BiomarkerHistoryTabProps> = ({
         <table className="min-w-full divide-y divide-gray-100 dark:divide-dark-border">
           <thead className="bg-gray-50/50 dark:bg-dark-bg/50">
             <tr>
-              <th className="px-8 py-4 text-left text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest">{t('dashboard.config.date_range')}</th>
-              <th className="px-8 py-4 text-left text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest">
+              <th className="px-8 py-4 text-left text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('dashboard.config.date_range')}</th>
+              <th className="px-8 py-4 text-left text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest">
                 {isState
                   ? t('biomarkers.state_value', 'State')
                   : t('biomarkers.latest_result')}
               </th>
               {showUnitColumn && (
-                <th className="px-8 py-4 text-left text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest">{t('biomarkers.standard_unit')}</th>
+                <th className="px-8 py-4 text-left text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('biomarkers.standard_unit')}</th>
               )}
-              <th className="px-8 py-4 text-left text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest">{t('common.source') || 'Source'}</th>
-              <th className="px-8 py-4 text-right text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest">{t('common.actions') || 'Actions'}</th>
+              <th className="px-8 py-4 text-left text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('common.source') || 'Source'}</th>
+              <th className="px-8 py-4 text-right text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('common.actions') || 'Actions'}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-50 dark:divide-dark-border">
@@ -119,16 +119,16 @@ export const BiomarkerHistoryTab: React.FC<BiomarkerHistoryTabProps> = ({
                   {renderValueCell(trendRow)}
                 </td>
                 {showUnitColumn && (
-                  <td className="px-8 py-5 whitespace-nowrap text-xs text-gray-500 dark:text-dark-muted font-bold">
+                  <td className="px-8 py-5 whitespace-nowrap text-xs text-muted-fg dark:text-dark-muted font-bold">
                     {formatUnit(trendRow.unit)}
                   </td>
                 )}
-                <td className="px-8 py-5 whitespace-nowrap text-xs text-gray-500 dark:text-dark-text font-medium">
+                <td className="px-8 py-5 whitespace-nowrap text-xs text-muted-fg dark:text-dark-text font-medium">
                   <div className="flex items-center gap-2">
                     <span className={`px-2 py-0.5 rounded-full text-[10px] uppercase font-bold tracking-widest ${
                       trendRow.source_type === 'integration' ? 'bg-purple-50 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400' :
                       trendRow.source_type === 'examination' ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400' :
-                      trendRow.source_type === 'document' ? 'bg-orange-50 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400' :
+                      trendRow.source_type === 'document' ? 'bg-orange-50 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400' :
                       'bg-gray-100 text-gray-600 dark:bg-dark-bg dark:text-dark-muted'
                     }`}>
                       {trendRow.source_type && !['manual', 'unknown'].includes(trendRow.source_type)
@@ -164,7 +164,7 @@ export const BiomarkerHistoryTab: React.FC<BiomarkerHistoryTabProps> = ({
                       <button
                         type="button"
                         onClick={() => onEditRecord(trendRow)}
-                        className="inline-flex items-center justify-center p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-xl transition-colors"
+                        className="inline-flex items-center justify-center p-2 text-muted-fg hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-xl transition-colors"
                         title={t('common.edit', { defaultValue: 'Edit' })}
                       >
                         <Pencil className="w-4 h-4" />
@@ -174,7 +174,7 @@ export const BiomarkerHistoryTab: React.FC<BiomarkerHistoryTabProps> = ({
                       <button
                         type="button"
                         onClick={() => onDeleteRecord(trendRow)}
-                        className="inline-flex items-center justify-center p-2 text-gray-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-xl transition-colors"
+                        className="inline-flex items-center justify-center p-2 text-muted-fg hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-xl transition-colors"
                         title={t('common.delete', { defaultValue: 'Delete' })}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -189,9 +189,9 @@ export const BiomarkerHistoryTab: React.FC<BiomarkerHistoryTabProps> = ({
                 <td colSpan={showUnitColumn ? 5 : 4} className="px-8 py-16 text-center">
                   <div className="flex flex-col items-center space-y-4">
                     <div className="w-14 h-14 rounded-full bg-gray-50 dark:bg-dark-bg flex items-center justify-center">
-                      <Activity className="w-6 h-6 text-gray-300 dark:text-dark-muted" />
+                      <Activity className="w-6 h-6 text-muted-fg dark:text-dark-muted" />
                     </div>
-                    <p className="text-xs font-black uppercase tracking-widest text-gray-400 dark:text-dark-muted">
+                    <p className="text-xs font-black uppercase tracking-widest text-muted-fg dark:text-dark-muted">
                       {t('biomarkers.no_results')}
                     </p>
                   </div>

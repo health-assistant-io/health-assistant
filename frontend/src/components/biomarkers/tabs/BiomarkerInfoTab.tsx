@@ -33,14 +33,14 @@ export const BiomarkerInfoTab: React.FC<BiomarkerInfoTabProps> = ({ biomarker })
           )}
         </div>
       ) : (
-        <div className="flex flex-col items-center justify-center py-12 text-center opacity-60 border-2 border-dashed border-gray-100 dark:border-dark-border rounded-3xl">
-          <div className="w-16 h-16 bg-gray-50 dark:bg-dark-bg rounded-full flex items-center justify-center mb-4 text-gray-300">
+        <div className="flex flex-col items-center justify-center py-12 text-center border-2 border-dashed border-gray-100 dark:border-dark-border rounded-3xl">
+          <div className="w-16 h-16 bg-gray-50 dark:bg-dark-bg rounded-full flex items-center justify-center mb-4 text-muted-fg">
             <Layers className="w-8 h-8" />
           </div>
-          <p className="text-gray-400 font-bold uppercase tracking-widest text-xs">
+          <p className="text-muted-fg font-bold uppercase tracking-widest text-xs">
             {t('biomarkers.no_clinical_info')}
           </p>
-          <p className="mt-2 max-w-md text-xs text-gray-500 dark:text-dark-muted">
+          <p className="mt-2 max-w-md text-xs text-muted-fg dark:text-dark-muted">
             {t('biomarkers.add_clinical_description_hint', {
               defaultValue: 'Add clinical significance and interpretation notes in the template catalog.',
             })}

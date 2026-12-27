@@ -51,7 +51,8 @@ export const getEventNavigationPath = (event: CalendarEvent): string | undefined
  * Standardizes CalendarEvent data into SummaryModal props
  */
 export const getEventSummaryProps = (event: CalendarEvent, t: TFunction) => {
-  const { type, originalData, subtitle, title, date, time } = event;
+  const { type, originalData, subtitle: eventSubtitle, title, date, time } = event;
+  let subtitle = eventSubtitle;
 
   const fields = [];
   let description = undefined;
@@ -63,7 +64,7 @@ export const getEventSummaryProps = (event: CalendarEvent, t: TFunction) => {
       fields.push(
         { label: t('medications.dosage'), value: originalData?.dosage || subtitle, icon: Pill },
         { label: t('medications.route'), value: originalData?.route || 'Oral', icon: Activity },
-        { label: t('medications.status'), value: originalData?.status || 'Active', color: 'text-green-500' }
+        { label: t('medications.status'), value: originalData?.status || 'Active', color: 'text-green-700 dark:text-green-400' }
       );
       description = originalData?.reason;
       tags = [originalData?.category].filter(Boolean);
@@ -71,7 +72,7 @@ export const getEventSummaryProps = (event: CalendarEvent, t: TFunction) => {
 
     case 'allergy':
       fields.push(
-        { label: t('allergies.modal.criticality'), value: originalData?.criticality, color: originalData?.criticality === 'high' ? 'text-red-500' : 'text-blue-500' },
+        { label: t('allergies.modal.criticality'), value: originalData?.criticality, color: originalData?.criticality === 'high' ? 'text-red-700 dark:text-red-400' : 'text-blue-600' },
         { label: t('allergies.modal.clinical_status'), value: originalData?.clinical_status }
       );
       if (originalData?.criticality === 'high') {
@@ -83,6 +84,9 @@ export const getEventSummaryProps = (event: CalendarEvent, t: TFunction) => {
       break;
 
     case 'examination':
+      // Header subtitle is a short type label; the full notes live in the
+      // description section (never echo a truncated notes snippet with “…”).
+      subtitle = t('calendar.event_types.examination');
       fields.push(
         { label: t('examinations.doctor'), value: originalData?.doctor_name, icon: User },
         { label: t('organizations.address'), value: originalData?.location_name, icon: MapPin }
@@ -91,6 +95,7 @@ export const getEventSummaryProps = (event: CalendarEvent, t: TFunction) => {
       break;
 
     case 'clinical-event':
+      subtitle = originalData?.type_details?.name || t('calendar.event_types.clinical-event');
       fields.push(
         { label: t('common.category'), value: originalData?.type_details?.category?.name || 'General', icon: Activity },
         { label: t('documents_explorer.status'), value: originalData?.status || 'Active' }

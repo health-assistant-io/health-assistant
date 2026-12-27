@@ -91,10 +91,10 @@ const IntegrationDiagnostics: React.FC<Props> = ({
             id="integration-diagnostics-heading"
             className="flex items-center text-lg font-bold text-gray-900 dark:text-dark-text"
           >
-            <Activity className="mr-2 h-5 w-5 text-blue-500" aria-hidden="true" />
+            <Activity className="mr-2 h-5 w-5 text-blue-600" aria-hidden="true" />
             {t('integrationCatalog.diagnostics.title', 'Diagnostics')}
           </h3>
-          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+          <p className="mt-1 text-xs text-muted-fg">
             {t(
               'integrationCatalog.diagnostics.subtitle',
               'Derived from existing sync logs and sync state.',
@@ -130,7 +130,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
         <div
           role="status"
           aria-live="polite"
-          className="py-6 text-center text-sm text-gray-500 dark:text-gray-400"
+          className="py-6 text-center text-sm text-muted-fg"
         >
           {t('integrationCatalog.diagnostics.loading', 'Loading diagnostics…')}
         </div>
@@ -149,14 +149,14 @@ const IntegrationDiagnostics: React.FC<Props> = ({
           </Button>
         </div>
       ) : !data ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400">
+        <p className="text-sm text-muted-fg">
           {t('integrationCatalog.diagnostics.empty', 'No diagnostics recorded yet.')}
         </p>
       ) : (
         <div className="space-y-5">
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="diagnostics-summary">
             <div className="rounded-xl border border-gray-100 bg-gray-50 p-3 dark:border-dark-border dark:bg-dark-bg">
-              <dt className="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-fg">
                 {t('integrationCatalog.diagnostics.status', 'Status')}
               </dt>
               <dd className="mt-1 text-sm font-semibold text-gray-900 dark:text-dark-text" data-testid="diagnostics-status">
@@ -164,7 +164,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
               </dd>
             </div>
             <div className="rounded-xl border border-gray-100 bg-gray-50 p-3 dark:border-dark-border dark:bg-dark-bg">
-              <dt className="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-fg">
                 {t('integrationCatalog.diagnostics.requestCount', 'Recorded sync runs')}
               </dt>
               <dd className="mt-1 text-sm font-semibold text-gray-900 dark:text-dark-text" data-testid="diagnostics-request-count">
@@ -172,7 +172,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
               </dd>
             </div>
             <div className="rounded-xl border border-gray-100 bg-gray-50 p-3 dark:border-dark-border dark:bg-dark-bg">
-              <dt className="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-fg">
                 {t('integrationCatalog.diagnostics.lastAttempt', 'Last attempt')}
               </dt>
               <dd className="mt-1 text-sm font-semibold text-gray-900 dark:text-dark-text" data-testid="diagnostics-last-attempt">
@@ -180,7 +180,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
               </dd>
             </div>
             <div className="rounded-xl border border-gray-100 bg-gray-50 p-3 dark:border-dark-border dark:bg-dark-bg">
-              <dt className="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-fg">
                 {t('integrationCatalog.diagnostics.errorClass', 'Error class')}
               </dt>
               <dd className="mt-1 text-sm font-semibold text-gray-900 dark:text-dark-text" data-testid="diagnostics-error-class">
@@ -199,7 +199,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
             {lastRun ? (
               <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-4">
                 <div>
-                  <dt className="text-gray-500 dark:text-gray-400">
+                  <dt className="text-muted-fg">
                     {t('integrationCatalog.diagnostics.runStatus', 'Run status')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text" data-testid="diagnostics-run-status">
@@ -207,7 +207,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-gray-500 dark:text-gray-400">
+                  <dt className="text-muted-fg">
                     {t('integrationCatalog.diagnostics.runStarted', 'Started')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text">
@@ -215,7 +215,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-gray-500 dark:text-gray-400">
+                  <dt className="text-muted-fg">
                     {t('integrationCatalog.diagnostics.runCompleted', 'Completed')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text">
@@ -223,7 +223,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-gray-500 dark:text-gray-400">
+                  <dt className="text-muted-fg">
                     {t('integrationCatalog.diagnostics.recordsSynced', 'Records synced')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text" data-testid="diagnostics-records-synced">
@@ -231,7 +231,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-gray-500 dark:text-gray-400">
+                  <dt className="text-muted-fg">
                     {t('integrationCatalog.diagnostics.errorClass', 'Error class')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text">
@@ -240,7 +240,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                 </div>
               </dl>
             ) : (
-              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              <p className="mt-1 text-xs text-muted-fg">
                 {t('integrationCatalog.diagnostics.neverRun', 'No sync runs recorded yet.')}
               </p>
             )}
@@ -255,13 +255,13 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                 {t('integrationCatalog.diagnostics.backoffTitle', 'Backoff')}
               </h4>
               {!backoff ? (
-                <p className="mt-2 text-xs text-gray-500 dark:text-gray-400" data-testid="diagnostics-backoff-missing">
+                <p className="mt-2 text-xs text-muted-fg" data-testid="diagnostics-backoff-missing">
                   {t('integrationCatalog.diagnostics.notReported', 'Not reported')}
                 </p>
               ) : (
               <dl className="mt-2 space-y-1 text-xs">
                 <div className="flex justify-between gap-2">
-                  <dt className="text-gray-500 dark:text-gray-400">
+                  <dt className="text-muted-fg">
                     {t('integrationCatalog.diagnostics.backoffState', 'Retry state')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text">
@@ -273,7 +273,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-gray-500 dark:text-gray-400">
+                  <dt className="text-muted-fg">
                     {t('integrationCatalog.diagnostics.nextRetryAt', 'Next retry')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text">
@@ -281,7 +281,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-gray-500 dark:text-gray-400">
+                  <dt className="text-muted-fg">
                     {t('integrationCatalog.diagnostics.consecutiveFailures', 'Consecutive failures')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text">
@@ -300,13 +300,13 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                 {t('integrationCatalog.diagnostics.rateLimitTitle', 'Rate limit')}
               </h4>
               {!rateLimit ? (
-                <p className="mt-2 text-xs text-gray-500 dark:text-gray-400" data-testid="diagnostics-rate-limit-missing">
+                <p className="mt-2 text-xs text-muted-fg" data-testid="diagnostics-rate-limit-missing">
                   {t('integrationCatalog.diagnostics.notReported', 'Not reported')}
                 </p>
               ) : (
               <dl className="mt-2 space-y-1 text-xs">
                 <div className="flex justify-between gap-2">
-                  <dt className="text-gray-500 dark:text-gray-400">
+                  <dt className="text-muted-fg">
                     {t('integrationCatalog.diagnostics.rateLimitState', 'Limit state')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text">
@@ -318,7 +318,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-gray-500 dark:text-gray-400">
+                  <dt className="text-muted-fg">
                     {t('integrationCatalog.diagnostics.nextRetryAt', 'Next retry')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text">
@@ -326,7 +326,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-gray-500 dark:text-gray-400">
+                  <dt className="text-muted-fg">
                     {t('integrationCatalog.diagnostics.retryAfterSeconds', 'Retry after (seconds)')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text">
@@ -345,13 +345,13 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                 {t('integrationCatalog.diagnostics.circuitTitle', 'Circuit breaker')}
               </h4>
               {!circuit ? (
-                <p className="mt-2 text-xs text-gray-500 dark:text-gray-400" data-testid="diagnostics-circuit-missing">
+                <p className="mt-2 text-xs text-muted-fg" data-testid="diagnostics-circuit-missing">
                   {t('integrationCatalog.diagnostics.notReported', 'Not reported')}
                 </p>
               ) : (
               <dl className="mt-2 space-y-1 text-xs">
                 <div className="flex justify-between gap-2">
-                  <dt className="text-gray-500 dark:text-gray-400">
+                  <dt className="text-muted-fg">
                     {t('integrationCatalog.diagnostics.circuitState', 'State')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text" data-testid="diagnostics-circuit-state">
@@ -359,7 +359,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-gray-500 dark:text-gray-400">
+                  <dt className="text-muted-fg">
                     {t('integrationCatalog.diagnostics.consecutiveFailures', 'Consecutive failures')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text">
@@ -369,7 +369,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-gray-500 dark:text-gray-400">
+                  <dt className="text-muted-fg">
                     {t('integrationCatalog.diagnostics.circuitCooldown', 'Open cooldown (seconds)')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text">
@@ -377,7 +377,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-gray-500 dark:text-gray-400">
+                  <dt className="text-muted-fg">
                     {t('integrationCatalog.diagnostics.circuitOpenUntil', 'Open until')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text">
@@ -385,7 +385,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-gray-500 dark:text-gray-400">
+                  <dt className="text-muted-fg">
                     {t('integrationCatalog.diagnostics.circuitRetryAfter', 'Retry after (seconds)')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text">
@@ -393,7 +393,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-gray-500 dark:text-gray-400">
+                  <dt className="text-muted-fg">
                     {t('integrationCatalog.diagnostics.circuitProbeInterval', 'Manual probe interval (seconds)')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text">
@@ -401,7 +401,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-gray-500 dark:text-gray-400">
+                  <dt className="text-muted-fg">
                     {t('integrationCatalog.diagnostics.circuitLastError', 'Last error class')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text">
@@ -409,7 +409,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-gray-500 dark:text-gray-400">
+                  <dt className="text-muted-fg">
                     {t('integrationCatalog.diagnostics.circuitLastSuccessAt', 'Last success at')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text">
@@ -429,7 +429,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
               {t('integrationCatalog.diagnostics.streamsTitle', 'Streams')}
             </h4>
             {streams.length === 0 ? (
-              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              <p className="mt-1 text-xs text-muted-fg">
                 {t('integrationCatalog.diagnostics.streamsEmpty', 'No stream state recorded yet.')}
               </p>
             ) : (
@@ -450,25 +450,25 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                     </div>
                     <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4">
                       <div>
-                        <dt className="text-gray-500 dark:text-gray-400">
+                        <dt className="text-muted-fg">
                           {t('integrationCatalog.diagnostics.streamLastSuccess', 'Last success')}
                         </dt>
                         <dd>{formatDateValue(stream.last_success_at)}</dd>
                       </div>
                       <div>
-                        <dt className="text-gray-500 dark:text-gray-400">
+                        <dt className="text-muted-fg">
                           {t('integrationCatalog.diagnostics.streamLastError', 'Last error')}
                         </dt>
                         <dd>{errorClassLabel(stream.last_error_class, t) || '—'}</dd>
                       </div>
                       <div>
-                        <dt className="text-gray-500 dark:text-gray-400">
+                        <dt className="text-muted-fg">
                           {t('integrationCatalog.diagnostics.streamFailures', 'Failures')}
                         </dt>
                         <dd data-testid="diagnostics-stream-failures">{numOrDash(stream.consecutive_failures)}</dd>
                       </div>
                       <div>
-                        <dt className="text-gray-500 dark:text-gray-400">
+                        <dt className="text-muted-fg">
                           {t('integrationCatalog.diagnostics.streamNextRetry', 'Next retry')}
                         </dt>
                         <dd>{formatDateValue(stream.next_retry_at)}</dd>

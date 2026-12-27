@@ -74,7 +74,7 @@ export const MedicationSummary: React.FC<Props> = ({ patientId }) => {
     <div className="bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border overflow-hidden w-full h-full">
       <SummaryCardHeader
         icon={Pill}
-        iconClassName="text-blue-500"
+        iconClassName="text-blue-600"
         title={t('common.medications')}
         info={{
           title: t('common.medications'),
@@ -93,7 +93,7 @@ export const MedicationSummary: React.FC<Props> = ({ patientId }) => {
         {medications.length === 0 ? (
           <div className="text-center py-8">
             <Pill className="w-12 h-12 text-gray-200 mx-auto mb-3" />
-            <p className="text-gray-400 text-sm italic">{t('medications.no_patients_prescribed')}</p>
+            <p className="text-muted-fg text-sm italic">{t('medications.no_patients_prescribed')}</p>
           </div>
         ) : (
           <>
@@ -103,7 +103,7 @@ export const MedicationSummary: React.FC<Props> = ({ patientId }) => {
                 <button
                   type="button"
                   onClick={() => setViewMode('compact')}
-                  className={`p-1.5 rounded-md transition-all ${viewMode === 'compact' ? 'bg-white dark:bg-dark-surface shadow-xs text-blue-600' : 'text-gray-400 dark:text-dark-muted hover:text-gray-600'}`}
+                  className={`p-1.5 rounded-md transition-all ${viewMode === 'compact' ? 'bg-white dark:bg-dark-surface shadow-xs text-blue-600 dark:text-blue-400' : 'text-muted-fg dark:text-dark-muted hover:text-gray-600'}`}
                   title={t('allergies.compact_view')}
                   aria-label={t('allergies.compact_view')}
                   aria-pressed={viewMode === 'compact'}
@@ -113,7 +113,7 @@ export const MedicationSummary: React.FC<Props> = ({ patientId }) => {
                 <button
                   type="button"
                   onClick={() => setViewMode('timeline')}
-                  className={`p-1.5 rounded-md transition-all ${viewMode === 'timeline' ? 'bg-white dark:bg-dark-surface shadow-xs text-blue-600' : 'text-gray-400 dark:text-dark-muted hover:text-gray-600'}`}
+                  className={`p-1.5 rounded-md transition-all ${viewMode === 'timeline' ? 'bg-white dark:bg-dark-surface shadow-xs text-blue-600 dark:text-blue-400' : 'text-muted-fg dark:text-dark-muted hover:text-gray-600'}`}
                   title={t('allergies.timeline_view')}
                   aria-label={t('allergies.timeline_view')}
                   aria-pressed={viewMode === 'timeline'}
@@ -123,7 +123,7 @@ export const MedicationSummary: React.FC<Props> = ({ patientId }) => {
                 <button
                   type="button"
                   onClick={() => setViewMode('calendar')}
-                  className={`p-1.5 rounded-md transition-all ${viewMode === 'calendar' ? 'bg-white dark:bg-dark-surface shadow-xs text-blue-600' : 'text-gray-400 dark:text-dark-muted hover:text-gray-600'}`}
+                  className={`p-1.5 rounded-md transition-all ${viewMode === 'calendar' ? 'bg-white dark:bg-dark-surface shadow-xs text-blue-600 dark:text-blue-400' : 'text-muted-fg dark:text-dark-muted hover:text-gray-600'}`}
                   title={t('dashboard.cards.unified_schedule')}
                   aria-label={t('dashboard.cards.unified_schedule')}
                   aria-pressed={viewMode === 'calendar'}
@@ -137,7 +137,7 @@ export const MedicationSummary: React.FC<Props> = ({ patientId }) => {
               <div className="space-y-4">
                 {activeMeds.length > 0 && (
                   <div className="space-y-3">
-                     <h3 className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-[0.2em] px-1">{t('medications.active_prescriptions')}</h3>
+                     <h3 className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-[0.2em] px-1">{t('medications.active_prescriptions')}</h3>
                      <div className="grid grid-cols-1 gap-4">
                        {activeMeds.map(med => (
                         <MedicationCard 
@@ -154,8 +154,8 @@ export const MedicationSummary: React.FC<Props> = ({ patientId }) => {
 
               {pastMeds.length > 0 && (
                 <div className={`${activeMeds.length > 0 ? 'pt-8 mt-8 border-t' : ''} border-gray-100 dark:border-dark-border space-y-3`}>
-                   <h3 className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-[0.2em] px-1">{t('medications.medication_history')}</h3>
-                   <div className="grid grid-cols-1 gap-4 opacity-75 grayscale-[0.5] hover:grayscale-0 transition-all">
+                   <h3 className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-[0.2em] px-1">{t('medications.medication_history')}</h3>
+                   <div className="grid grid-cols-1 gap-4 hover:grayscale-0 transition-all">
                       {pastMeds.map(med => (
                         <MedicationCard 
                           key={med.id} 
@@ -211,12 +211,12 @@ const MedicationTimeline: React.FC<{
           <div className={`absolute left-[-0.15rem] top-1.5 w-3.5 h-3.5 rounded-full border-2 bg-white dark:bg-dark-surface transition-colors z-10 ${med.status?.toLowerCase() === 'active' ? 'border-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]' : 'border-gray-300 dark:border-dark-border'}`} />
           
           <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-2">
-            <span className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest">
+            <span className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest">
               {med.start_date ? new Date(med.start_date).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : t('patients.unknown')} 
               {med.end_date && ` — ${new Date(med.end_date).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}`}
               {med.status?.toLowerCase() === 'active' && !med.end_date && ` — ${t('common.today')}`}
             </span>
-            <span className={`text-[10px] font-bold uppercase tracking-tighter px-2 py-0.5 rounded-sm ${med.status?.toLowerCase() === 'active' ? 'text-blue-600 bg-blue-50 dark:bg-blue-900/20' : 'text-gray-400 bg-gray-50 dark:bg-dark-bg'}`}>
+            <span className={`text-[10px] font-bold uppercase tracking-tighter px-2 py-0.5 rounded-sm ${med.status?.toLowerCase() === 'active' ? 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20' : 'text-muted-fg bg-gray-50 dark:bg-dark-bg'}`}>
                 {med.status}
             </span>
           </div>
@@ -228,17 +228,17 @@ const MedicationTimeline: React.FC<{
             <div className="flex justify-between items-start">
               <div>
                 <h4 className="font-bold text-gray-900 dark:text-dark-text text-lg">{med.code.text}</h4>
-                <p className="text-sm text-gray-500 dark:text-dark-muted font-medium mt-1">{med.dosage} • {med.frequency?.display || t('medications.no_dosage')}</p>
+                <p className="text-sm text-muted-fg dark:text-dark-muted font-medium mt-1">{med.dosage} • {med.frequency?.display || t('medications.no_dosage')}</p>
               </div>
               {med.reason && (
                 <div className="text-right">
-                    <p className="text-[10px] text-gray-400 dark:text-dark-muted font-bold uppercase tracking-widest">{t('biomarkers.clinical_significance')}</p>
+                    <p className="text-[10px] text-muted-fg dark:text-dark-muted font-bold uppercase tracking-widest">{t('biomarkers.clinical_significance')}</p>
                     <p className="text-xs font-bold text-gray-700 dark:text-dark-text mt-1">{med.reason}</p>
                 </div>
               )}
             </div>
             {med.note && (
-                <p className="mt-3 text-sm text-gray-500 dark:text-dark-muted italic border-l-2 border-gray-200 dark:border-dark-border pl-3">
+                <p className="mt-3 text-sm text-muted-fg dark:text-dark-muted italic border-l-2 border-gray-200 dark:border-dark-border pl-3">
                     {med.note}
                 </p>
             )}

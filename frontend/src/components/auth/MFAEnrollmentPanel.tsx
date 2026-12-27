@@ -19,7 +19,7 @@ export function MFAEnrollmentPanel({ enrollment }: { enrollment: MFAEnrollment }
           <QRCodeSVG value={enrollment.uri} size={148} level="M" />
         </div>
         <div className="space-y-2 min-w-0 flex-1">
-          <p className="text-xs font-black uppercase tracking-widest text-gray-400">
+          <p className="text-xs font-black uppercase tracking-widest text-muted-fg">
             {t('mfa.secret_label', 'Setup key (manual entry)')}
           </p>
           <div className="flex items-center gap-2 min-w-0">
@@ -40,7 +40,7 @@ export function MFAEnrollmentPanel({ enrollment }: { enrollment: MFAEnrollment }
       <div className="p-4 rounded-2xl border border-amber-200 dark:border-amber-900/40 bg-amber-50/60 dark:bg-amber-900/10 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center space-x-2">
-            <KeyRound className="w-4 h-4 text-amber-600" />
+            <KeyRound className="w-4 h-4 text-amber-700 dark:text-amber-400" />
             <p className="text-sm font-bold text-amber-800 dark:text-amber-300">
               {t('mfa.recovery_title', 'Recovery codes')}
             </p>

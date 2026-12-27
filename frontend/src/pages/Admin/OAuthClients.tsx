@@ -221,7 +221,7 @@ const OAuthClients: React.FC = () => {
         {loading ? (
           <LoadingState variant="section" message={t('admin.oauth_loading_clients')} />
         ) : clients.length === 0 ? (
-          <div className="p-10 text-center text-gray-500 dark:text-dark-muted">
+          <div className="p-10 text-center text-muted-fg dark:text-dark-muted">
             <KeyRound className="w-10 h-10 mx-auto mb-3 opacity-40" />
             {t('admin.oauth_empty')}
           </div>
@@ -239,7 +239,7 @@ const OAuthClients: React.FC = () => {
                         className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                           c.is_active
                             ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
-                            : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400'
+                            : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-muted-fg'
                         }`}
                       >
                         {c.is_active ? t('admin.oauth_active') : t('admin.oauth_disabled')}
@@ -250,7 +250,7 @@ const OAuthClients: React.FC = () => {
                     </div>
                     <div className="mt-3 flex flex-wrap gap-1.5">
                       {c.scopes.length === 0 ? (
-                        <span className="text-xs text-gray-400 dark:text-dark-muted">{t('admin.oauth_no_scopes')}</span>
+                        <span className="text-xs text-muted-fg dark:text-dark-muted">{t('admin.oauth_no_scopes')}</span>
                       ) : (
                         c.scopes.map((s) => (
                           <span
@@ -263,7 +263,7 @@ const OAuthClients: React.FC = () => {
                       )}
                     </div>
                     {c.bound_patient_id && (
-                      <p className="mt-2 text-xs text-gray-500 dark:text-dark-muted">
+                      <p className="mt-2 text-xs text-muted-fg dark:text-dark-muted">
                         {t('admin.oauth_bound_patient')} <code>{c.bound_patient_id}</code>
                       </p>
                     )}
@@ -379,7 +379,7 @@ const OAuthClients: React.FC = () => {
         }
       >
         <div>
-          <p className="text-xs text-gray-500 dark:text-dark-muted mb-1">client_id</p>
+          <p className="text-xs text-muted-fg dark:text-dark-muted mb-1">client_id</p>
           <div className="flex items-center gap-2">
             <code className="flex-1 px-3 py-2 rounded-lg bg-gray-100 dark:bg-dark-bg text-sm font-mono break-all">
               {revealed?.clientId}
@@ -403,8 +403,8 @@ const IconAction: React.FC<{
     onClick={onClick}
     className={`p-2 rounded-lg transition-colors ${
       danger
-        ? 'text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20'
-        : 'text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20'
+        ? 'text-muted-fg hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20'
+        : 'text-muted-fg hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20'
     }`}
   >
     {icon}
@@ -415,7 +415,7 @@ const Field: React.FC<{ label: string; hint?: string; children: React.ReactNode 
   <div>
     <label className="block text-sm font-medium text-gray-700 dark:text-dark-text mb-1">{label}</label>
     {children}
-    {hint && <p className="mt-1 text-xs text-gray-500 dark:text-dark-muted">{hint}</p>}
+    {hint && <p className="mt-1 text-xs text-muted-fg dark:text-dark-muted">{hint}</p>}
   </div>
 );
 

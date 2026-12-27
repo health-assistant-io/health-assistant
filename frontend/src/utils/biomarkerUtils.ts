@@ -114,9 +114,9 @@ export const getStatusColorClass = (status: string): string => {
  */
 export const getStatusTextColor = (status: string): string => {
   const s = status.toLowerCase().trim();
-  if (s.includes('high') || s === 'h' || s === 'abnormal') return 'text-red-600 dark:text-red-400';
+  if (s.includes('high') || s === 'h' || s === 'abnormal') return 'text-red-700 dark:text-red-400';
   if (s.includes('low') || s === 'l') return 'text-blue-600 dark:text-blue-400';
-  if (s.includes('warning')) return 'text-yellow-600 dark:text-yellow-400';
+  if (s.includes('warning')) return 'text-yellow-700 dark:text-yellow-400';
   return 'text-gray-900 dark:text-dark-text';
 };
 

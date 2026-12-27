@@ -82,7 +82,7 @@ function OrganizationDetail() {
   if (error || !organization) {
     return (
       <div className="flex flex-col items-center justify-center py-20">
-        <Building2 className="w-16 h-16 text-gray-300 mb-4" />
+        <Building2 className="w-16 h-16 text-muted-fg mb-4" />
         <h2 className="text-2xl font-bold text-gray-900 dark:text-dark-text">{error || 'Facility not found'}</h2>
         <button 
           onClick={() => navigate('/organizations')}
@@ -126,7 +126,7 @@ function OrganizationDetail() {
               onClick={handleDelete}
               aria-label={t('organizations.delete_organization_title')}
               title={t('organizations.delete_organization_title')}
-              className="p-2.5 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-colors border border-transparent hover:border-red-100 dark:hover:border-red-900/40 active:scale-95"
+              className="p-2.5 text-muted-fg hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-colors border border-transparent hover:border-red-100 dark:hover:border-red-900/40 active:scale-95"
             >
               <Trash2 className="w-5 h-5" aria-hidden="true" />
             </button>
@@ -139,7 +139,7 @@ function OrganizationDetail() {
         <div className="lg:col-span-1 space-y-8">
           <div className="bg-white dark:bg-dark-surface rounded-3xl shadow-xs border border-gray-100 dark:border-dark-border overflow-hidden">
             <div className="p-8">
-              <div className="w-20 h-20 bg-indigo-50 dark:bg-indigo-900/30 rounded-2xl flex items-center justify-center text-indigo-600 mb-6 border border-indigo-100 dark:border-indigo-800 shadow-inner mx-auto">
+              <div className="w-20 h-20 bg-indigo-50 dark:bg-indigo-900/30 rounded-2xl flex items-center justify-center text-indigo-600 dark:text-indigo-400 mb-6 border border-indigo-100 dark:border-indigo-800 shadow-inner mx-auto">
                 <Building className="w-10 h-10" />
               </div>
               
@@ -154,10 +154,10 @@ function OrganizationDetail() {
                 {address && (
                   <div className="flex items-start space-x-3">
                     <div className="p-2 bg-gray-50 dark:bg-dark-bg rounded-lg shrink-0">
-                      <MapPin className="w-5 h-5 text-gray-400" />
+                      <MapPin className="w-5 h-5 text-muted-fg" />
                     </div>
                     <div>
-                      <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">{t('organizations.address')}</p>
+                      <p className="text-[10px] font-black uppercase tracking-widest text-muted-fg">{t('organizations.address')}</p>
                       <p className="font-bold text-gray-700 dark:text-dark-text text-sm">
                         {address.line?.[0]}<br />
                         {address.city}, {address.state} {address.postalCode}<br />
@@ -170,10 +170,10 @@ function OrganizationDetail() {
                 {email && (
                   <div className="flex items-center space-x-3">
                     <div className="p-2 bg-gray-50 dark:bg-dark-bg rounded-lg shrink-0">
-                      <Mail className="w-5 h-5 text-gray-400" />
+                      <Mail className="w-5 h-5 text-muted-fg" />
                     </div>
                     <div>
-                      <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">{t('organizations.email')}</p>
+                      <p className="text-[10px] font-black uppercase tracking-widest text-muted-fg">{t('organizations.email')}</p>
                       <p className="font-bold text-gray-700 dark:text-dark-text text-sm truncate max-w-[180px]">{email}</p>
                     </div>
                   </div>
@@ -182,10 +182,10 @@ function OrganizationDetail() {
                 {phone && (
                   <div className="flex items-center space-x-3">
                     <div className="p-2 bg-gray-50 dark:bg-dark-bg rounded-lg shrink-0">
-                      <Phone className="w-5 h-5 text-gray-400" />
+                      <Phone className="w-5 h-5 text-muted-fg" />
                     </div>
                     <div>
-                      <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">{t('organizations.phone')}</p>
+                      <p className="text-[10px] font-black uppercase tracking-widest text-muted-fg">{t('organizations.phone')}</p>
                       <p className="font-bold text-gray-700 dark:text-dark-text text-sm">{phone}</p>
                     </div>
                   </div>
@@ -198,17 +198,17 @@ function OrganizationDetail() {
           <div className="bg-white dark:bg-dark-surface rounded-3xl shadow-xs border border-gray-100 dark:border-dark-border overflow-hidden p-6">
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center space-x-2">
-                <Users className="w-5 h-5 text-blue-500" />
+                <Users className="w-5 h-5 text-blue-600" />
                 <h3 className="font-bold">{t('organizations.doctors_in_facility')}</h3>
               </div>
-              <span className="bg-blue-50 dark:bg-blue-900/30 text-blue-600 px-2 py-1 rounded-lg text-xs font-bold">
+              <span className="bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 px-2 py-1 rounded-lg text-xs font-bold">
                 {organization.doctors?.length || 0}
               </span>
             </div>
             
             <div className="space-y-4">
               {!organization.doctors || organization.doctors.length === 0 ? (
-                <p className="text-sm text-gray-500 text-center py-4">{t('organizations.no_doctors_linked')}</p>
+                <p className="text-sm text-muted-fg text-center py-4">{t('organizations.no_doctors_linked')}</p>
               ) : (
                 organization.doctors.map(doctor => (
                   <div 
@@ -216,14 +216,14 @@ function OrganizationDetail() {
                     onClick={() => navigate(`/doctors/${doctor.id}`)}
                     className="flex items-center space-x-3 p-2 hover:bg-gray-50 dark:hover:bg-dark-bg rounded-xl transition-colors cursor-pointer group"
                   >
-                    <div className="w-10 h-10 bg-blue-50 dark:bg-blue-900/20 rounded-full flex items-center justify-center text-blue-600 shrink-0">
+                    <div className="w-10 h-10 bg-blue-50 dark:bg-blue-900/20 rounded-full flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
                       <Users className="w-5 h-5" />
                     </div>
                     <div className="flex-1 truncate">
                       <p className="text-sm font-bold group-hover:text-blue-600 transition-colors">{formatDoctorName(doctor.name, t('doctors.dr'))}</p>
-                      <p className="text-[10px] text-gray-500 uppercase font-black tracking-widest">{doctor.specialty}</p>
+                      <p className="text-[10px] text-muted-fg uppercase font-black tracking-widest">{doctor.specialty}</p>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-blue-500 transition-colors" />
+                    <ChevronRight className="w-4 h-4 text-muted-fg group-hover:text-blue-500 transition-colors" />
                   </div>
                 ))
               )}
@@ -242,7 +242,7 @@ function OrganizationDetail() {
                 </div>
                 <h2 className="text-xl font-bold text-brand-navy dark:text-dark-text tracking-tight">{t('organizations.clinical_visits')}</h2>
               </div>
-              <span className="px-4 py-1.5 bg-gray-100 dark:bg-dark-bg text-gray-500 dark:text-dark-muted text-xs font-black uppercase tracking-widest rounded-full">
+              <span className="px-4 py-1.5 bg-gray-100 dark:bg-dark-bg text-muted-fg dark:text-dark-muted text-xs font-black uppercase tracking-widest rounded-full">
                 {examinations.length} Visits
               </span>
             </div>
@@ -251,20 +251,20 @@ function OrganizationDetail() {
               {examinations.length === 0 ? (
                 <div className="p-12 text-center">
                   <div className="w-16 h-16 bg-gray-50 dark:bg-dark-bg rounded-full flex items-center justify-center mx-auto mb-4 border border-gray-100 dark:border-dark-border">
-                    <FileText className="w-8 h-8 text-gray-300" />
+                    <FileText className="w-8 h-8 text-muted-fg" />
                   </div>
                   <h3 className="text-lg font-bold text-gray-900 dark:text-dark-text">{t('organizations.no_visits')}</h3>
-                  <p className="text-gray-500 mt-1 max-w-xs mx-auto">No clinical examinations have been recorded at this facility yet.</p>
+                  <p className="text-muted-fg mt-1 max-w-xs mx-auto">No clinical examinations have been recorded at this facility yet.</p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full">
                     <thead>
                       <tr className="bg-gray-50/50 dark:bg-dark-bg/30">
-                        <th className="px-8 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Date</th>
-                        <th className="px-8 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Patient</th>
-                        <th className="px-8 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Category</th>
-                        <th className="px-8 py-4 text-right text-[10px] font-black text-gray-400 uppercase tracking-widest">Actions</th>
+                        <th className="px-8 py-4 text-left text-[10px] font-black text-muted-fg uppercase tracking-widest">Date</th>
+                        <th className="px-8 py-4 text-left text-[10px] font-black text-muted-fg uppercase tracking-widest">Patient</th>
+                        <th className="px-8 py-4 text-left text-[10px] font-black text-muted-fg uppercase tracking-widest">Category</th>
+                        <th className="px-8 py-4 text-right text-[10px] font-black text-muted-fg uppercase tracking-widest">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-50 dark:divide-dark-border">
@@ -272,7 +272,7 @@ function OrganizationDetail() {
                         <tr key={exam.id} className="hover:bg-gray-50/50 dark:hover:bg-dark-bg/50 transition-colors group">
                           <td className="px-8 py-5">
                             <div className="flex items-center space-x-3">
-                              <Calendar className="w-4 h-4 text-gray-400" />
+                              <Calendar className="w-4 h-4 text-muted-fg" />
                               <span className="text-sm font-bold text-gray-900 dark:text-dark-text">
                                 {new Date(exam.examination_date).toLocaleDateString(uiLocale())}
                               </span>
@@ -316,7 +316,7 @@ function OrganizationDetail() {
                 </div>
                 <h2 className="text-xl font-bold text-brand-navy dark:text-dark-text tracking-tight">{t('organizations.departments')}</h2>
               </div>
-              <span className="px-4 py-1.5 bg-gray-100 dark:bg-dark-bg text-gray-500 dark:text-dark-muted text-xs font-black uppercase tracking-widest rounded-full">
+              <span className="px-4 py-1.5 bg-gray-100 dark:bg-dark-bg text-muted-fg dark:text-dark-muted text-xs font-black uppercase tracking-widest rounded-full">
                 {organization.departments?.length || 0} Units
               </span>
             </div>
@@ -324,7 +324,7 @@ function OrganizationDetail() {
             <div className="p-8">
               {!organization.departments || organization.departments.length === 0 ? (
                 <div className="text-center py-8">
-                  <p className="text-sm text-gray-500 italic">{t('organizations.no_departments')}</p>
+                  <p className="text-sm text-muted-fg italic">{t('organizations.no_departments')}</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -335,7 +335,7 @@ function OrganizationDetail() {
                       className="p-4 border border-gray-100 dark:border-dark-border rounded-2xl hover:border-blue-200 dark:hover:border-blue-900 hover:shadow-md transition-all cursor-pointer group"
                     >
                       <h4 className="font-bold text-gray-900 dark:text-dark-text group-hover:text-blue-600 transition-colors">{dept.name}</h4>
-                      <p className="text-xs text-gray-500 mt-1 uppercase tracking-widest font-black">
+                      <p className="text-xs text-muted-fg mt-1 uppercase tracking-widest font-black">
                         {dept.type?.[0]?.coding?.[0]?.display || 'Department'}
                       </p>
                     </div>

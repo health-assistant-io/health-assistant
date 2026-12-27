@@ -21,7 +21,7 @@ const KvRenderer: React.FC<{ block: KvBlock }> = ({ block }) => (
           key={idx}
           className="flex items-center justify-between px-4 py-2.5 bg-gray-50/50 dark:bg-dark-bg/30"
         >
-          <dt className="text-xs font-bold text-gray-500 dark:text-dark-muted uppercase tracking-wide mr-4 shrink-0">
+          <dt className="text-xs font-bold text-muted-fg dark:text-dark-muted uppercase tracking-wide mr-4 shrink-0">
             {k}
           </dt>
           <dd className="text-sm text-gray-900 dark:text-dark-text font-mono break-all text-right">
@@ -34,17 +34,17 @@ const KvRenderer: React.FC<{ block: KvBlock }> = ({ block }) => (
 );
 
 const renderValue = (v: any): React.ReactNode => {
-  if (v === null || v === undefined) return <span className="text-gray-400 italic">—</span>;
-  if (v === true) return <span className="text-emerald-600 font-bold">true</span>;
-  if (v === false) return <span className="text-red-500 font-bold">false</span>;
+  if (v === null || v === undefined) return <span className="text-muted-fg italic">—</span>;
+  if (v === true) return <span className="text-emerald-700 dark:text-emerald-400 font-bold">true</span>;
+  if (v === false) return <span className="text-red-700 dark:text-red-400 font-bold">false</span>;
   if (typeof v === 'number') return String(v);
   if (typeof v === 'string') {
     // Status heuristic: colorize common status words.
     const lower = v.toLowerCase();
     if (['connected', 'active', 'ok', 'success', 'ready'].includes(lower))
-      return <span className="text-emerald-600 font-bold">{v}</span>;
+      return <span className="text-emerald-700 dark:text-emerald-400 font-bold">{v}</span>;
     if (['error', 'failed', 'disconnected', 'offline', 'expired'].includes(lower))
-      return <span className="text-red-500 font-bold">{v}</span>;
+      return <span className="text-red-700 dark:text-red-400 font-bold">{v}</span>;
     return v;
   }
   return JSON.stringify(v);
@@ -53,7 +53,7 @@ const renderValue = (v: any): React.ReactNode => {
 const ListRenderer: React.FC<{ block: ListBlock }> = ({ block }) => {
   const items = block.items || [];
   if (items.length === 0) {
-    return <p className="text-sm text-gray-400 italic py-2">(empty)</p>;
+    return <p className="text-sm text-muted-fg italic py-2">(empty)</p>;
   }
   return (
     <div className="flex flex-wrap gap-2">
@@ -72,7 +72,7 @@ const ListRenderer: React.FC<{ block: ListBlock }> = ({ block }) => {
 const TableRenderer: React.FC<{ block: TableBlock }> = ({ block }) => {
   const { columns = [], rows = [] } = block;
   if (rows.length === 0) {
-    return <p className="text-sm text-gray-400 italic py-2">(no rows)</p>;
+    return <p className="text-sm text-muted-fg italic py-2">(no rows)</p>;
   }
   return (
     <div className="max-h-80 overflow-auto rounded-xl border border-gray-100 dark:border-dark-border custom-scrollbar">
@@ -82,7 +82,7 @@ const TableRenderer: React.FC<{ block: TableBlock }> = ({ block }) => {
             {columns.map((col, i) => (
               <th
                 key={i}
-                className="px-4 py-2 text-left text-xs font-bold text-gray-500 dark:text-dark-muted uppercase tracking-wider"
+                className="px-4 py-2 text-left text-xs font-bold text-muted-fg dark:text-dark-muted uppercase tracking-wider"
               >
                 {col}
               </th>
@@ -102,7 +102,7 @@ const TableRenderer: React.FC<{ block: TableBlock }> = ({ block }) => {
                   } align-top`}
                 >
                   {cell === null || cell === undefined ? (
-                    <span className="text-gray-400 italic">—</span>
+                    <span className="text-muted-fg italic">—</span>
                   ) : (
                     String(cell)
                   )}
@@ -145,7 +145,7 @@ const CodeRenderer: React.FC<{ block: CodeBlock }> = ({ block }) => {
       </pre>
       <button
         onClick={handleCopy}
-        className="absolute top-2 right-2 p-1.5 rounded-lg bg-gray-800/80 text-gray-300 hover:bg-gray-700 hover:text-white opacity-0 group-hover:opacity-100 transition-opacity"
+        className="absolute top-2 right-2 p-1.5 rounded-lg bg-gray-800/80 text-gray-100 hover:bg-gray-700 hover:text-white opacity-0 group-hover:opacity-100 transition-opacity"
         title="Copy"
       >
         <Copy className="w-3.5 h-3.5" />

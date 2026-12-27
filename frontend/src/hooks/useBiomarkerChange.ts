@@ -36,7 +36,7 @@ export function useBiomarkerChange(
       percent: Math.abs(percent).toFixed(1),
       isUp: diff > 0,
       isNeutral: diff === 0,
-      color: diff > 0 ? 'text-emerald-500' : diff < 0 ? 'text-red-500' : 'text-gray-400',
+      color: diff > 0 ? 'text-emerald-700 dark:text-emerald-400' : diff < 0 ? 'text-red-700 dark:text-red-400' : 'text-muted-fg',
     };
   }, [data]);
 }

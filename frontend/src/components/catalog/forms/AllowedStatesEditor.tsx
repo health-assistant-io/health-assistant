@@ -71,7 +71,7 @@ export const AllowedStatesEditor: React.FC<Props> = ({ values, states, onChange 
   return (
     <div className="space-y-2">
       {values.length === 0 && (
-        <p className="text-xs text-amber-600 dark:text-amber-400">
+        <p className="text-xs text-amber-700 dark:text-amber-400">
           {t('biomarker_catalog.allowed_state_empty', 'No states selected — pick at least one.')}
         </p>
       )}
@@ -87,7 +87,7 @@ export const AllowedStatesEditor: React.FC<Props> = ({ values, states, onChange 
               <div className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
                 {state?.display ?? row.state_slug}
               </div>
-              <div className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
+              <div className="text-[11px] text-muted-fg truncate">
                 <code className="font-mono">{state?.code ?? '—'}</code>
                 {state?.category && (
                   <>
@@ -102,14 +102,14 @@ export const AllowedStatesEditor: React.FC<Props> = ({ values, states, onChange 
                 type="checkbox"
                 checked={!!row.is_normal}
                 onChange={(e) => updateRow(row.state_slug, { is_normal: e.target.checked })}
-                className="w-3.5 h-3.5 text-emerald-600 rounded-sm border-gray-300 focus:ring-emerald-500"
+                className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 rounded-sm border-gray-300 focus:ring-emerald-500"
               />
               {t('biomarker_catalog.allowed_state_normal', 'Normal')}
             </label>
             <button
               type="button"
               onClick={() => removeRow(row.state_slug)}
-              className="p-1 text-gray-400 hover:text-red-500 transition-colors"
+              className="p-1 text-muted-fg hover:text-red-500 transition-colors"
               aria-label={t('biomarker_catalog.allowed_state_remove', 'Remove')}
             >
               <Trash2 className="w-3.5 h-3.5" />

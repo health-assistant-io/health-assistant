@@ -104,8 +104,8 @@ export const HealthSummaryCard = React.forwardRef((props: any, ref: any) => {
   }
 
   const toneClasses: Record<string, string> = {
-    red: 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20',
-    green: 'text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20',
+    red: 'text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-900/20',
+    green: 'text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-900/20',
     blue: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20',
     gray: 'text-gray-600 dark:text-dark-muted bg-gray-50 dark:bg-dark-bg',
   };
@@ -129,7 +129,7 @@ export const HealthSummaryCard = React.forwardRef((props: any, ref: any) => {
       {isEditMode && onRemove && (
         <button
           onClick={(e) => { e.stopPropagation(); onRemove(id); }}
-          className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity z-60 hover:bg-red-600 active:scale-95"
+          className="absolute -top-2 -right-2 bg-red-600 text-white rounded-full p-1 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity z-60 hover:bg-red-600 active:scale-95"
         >
           <X className="w-3 h-3" />
         </button>
@@ -139,7 +139,7 @@ export const HealthSummaryCard = React.forwardRef((props: any, ref: any) => {
         <DashboardCardTitle
           to="/biomarkers"
           title={t('dashboard.cards.health_summary', { defaultValue: 'Health Summary' })}
-          titleClassName="text-xs font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest"
+          titleClassName="text-xs font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest"
         />
       </div>
 
@@ -150,7 +150,7 @@ export const HealthSummaryCard = React.forwardRef((props: any, ref: any) => {
           onClick={() => abnormalCount > 0 && setShowAbnormal(!showAbnormal)}
           className={`text-left rounded-xl p-3 flex flex-col justify-between transition-all ${toneClasses[abnormalCount > 0 ? 'red' : 'green']} ${abnormalCount > 0 ? 'cursor-pointer hover:scale-[1.02]' : 'cursor-default'}`}
         >
-          <div className="flex items-center space-x-1.5 opacity-80">
+          <div className="flex items-center space-x-1.5">
             <HeartPulse className="w-4 h-4" />
             <span className="text-[9px] font-black uppercase tracking-tight">{t('dashboard.summary.abnormal', { defaultValue: 'Abnormal' })}</span>
             {abnormalCount > 0 && (
@@ -159,7 +159,7 @@ export const HealthSummaryCard = React.forwardRef((props: any, ref: any) => {
           </div>
           <div className="mt-1">
             <span className="text-xl font-black tracking-tight">{abnormalCount}</span>
-            <span className="ml-1 text-[9px] font-bold opacity-60">
+            <span className="ml-1 text-[9px] font-bold">
               {t('dashboard.summary.of_tracked', { defaultValue: 'of {{count}}', count: totalTracked })}
             </span>
           </div>
@@ -167,14 +167,14 @@ export const HealthSummaryCard = React.forwardRef((props: any, ref: any) => {
 
         {/* Trend direction */}
         <div className={`rounded-xl p-3 flex flex-col justify-between ${toneClasses[trendTone]}`}>
-          <div className="flex items-center space-x-1.5 opacity-80">
+          <div className="flex items-center space-x-1.5">
             {trendIcon}
             <span className="text-[9px] font-black uppercase tracking-tight">{t('dashboard.summary.trend', { defaultValue: 'Trend' })}</span>
           </div>
           <div className="mt-1">
             <span className="text-sm font-black tracking-tight leading-tight block">{trendLabel}</span>
             {totalTracked > 0 && (
-              <span className="text-[9px] font-bold opacity-60">
+              <span className="text-[9px] font-bold">
                 {t('dashboard.summary.of_biomarkers', { defaultValue: 'of {{count}} biomarkers', count: totalTracked })}
               </span>
             )}
@@ -184,7 +184,7 @@ export const HealthSummaryCard = React.forwardRef((props: any, ref: any) => {
         {/* Last exam */}
         {examDays !== null && (
           <div className={`rounded-xl p-3 flex flex-col justify-between ${toneClasses['gray']}`}>
-            <div className="flex items-center space-x-1.5 opacity-80">
+            <div className="flex items-center space-x-1.5">
               <CalendarClock className="w-4 h-4" />
               <span className="text-[9px] font-black uppercase tracking-tight">{t('dashboard.summary.last_exam', { defaultValue: 'Last Exam' })}</span>
             </div>
@@ -192,7 +192,7 @@ export const HealthSummaryCard = React.forwardRef((props: any, ref: any) => {
               <span className="text-xl font-black tracking-tight">
                 {examDays === 0 ? t('dashboard.summary.today', { defaultValue: 'Today' }) : `${examDays}d`}
               </span>
-              {examDays > 0 && <span className="ml-1 text-[9px] font-bold opacity-60">{t('dashboard.summary.ago', { defaultValue: 'ago' })}</span>}
+              {examDays > 0 && <span className="ml-1 text-[9px] font-bold">{t('dashboard.summary.ago', { defaultValue: 'ago' })}</span>}
             </div>
           </div>
         )}
@@ -201,7 +201,7 @@ export const HealthSummaryCard = React.forwardRef((props: any, ref: any) => {
       {/* Floating abnormal biomarker dropdown */}
       {showAbnormal && abnormalItems.length > 0 && (
         <div className="absolute left-4 right-4 top-full z-80 bg-white dark:bg-dark-surface rounded-xl border border-gray-100 dark:border-dark-border shadow-2xl p-2 space-y-1 max-h-[280px] overflow-y-auto custom-scrollbar animate-in fade-in slide-in-from-top-2 duration-200 nodrag">
-            <p className="text-[9px] font-black uppercase tracking-widest text-gray-400 px-2 pb-1">
+            <p className="text-[9px] font-black uppercase tracking-widest text-muted-fg px-2 pb-1">
               {t('dashboard.summary.abnormal', { defaultValue: 'Abnormal' })} ({abnormalItems.length})
             </p>
             {abnormalItems.map((item, i) => (

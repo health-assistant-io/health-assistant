@@ -29,7 +29,7 @@ function DemoBanner() {
           <FlaskConical className="w-4 h-4 shrink-0" />
           <span className="text-xs sm:text-sm font-semibold truncate text-center">
             {t('common.demo_banner', 'Demo mode')}
-            <span className="hidden sm:inline opacity-80 font-normal">
+            <span className="hidden sm:inline font-normal">
               {' '}{t('common.demo_banner_hint', '— data is synthetic and reset periodically. Do not store real health information.')}
             </span>
           </span>

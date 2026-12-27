@@ -129,21 +129,21 @@ export const AnatomyStructureForm: React.FC<Props> = ({ isOpen, onClose, onSaved
         />
 
         {error && (
-          <p className="text-xs text-red-500 bg-red-50 dark:bg-red-900/20 px-3 py-2 rounded-lg">{error}</p>
+          <p className="text-xs text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-900/20 px-3 py-2 rounded-lg">{error}</p>
         )}
 
         <div className="flex justify-end gap-2 pt-2">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm font-bold text-gray-500 hover:text-gray-700 dark:hover:text-dark-text transition-colors"
+            className="px-4 py-2 text-sm font-bold text-muted-fg hover:text-gray-700 dark:hover:text-dark-text transition-colors"
           >
             {t('anatomy.cancel')}
           </button>
           <button
             type="submit"
             disabled={isSaving}
-            className="px-4 py-2 text-sm font-bold bg-blue-500 text-white rounded-xl hover:bg-blue-600 transition-colors disabled:opacity-50"
+            className="px-4 py-2 text-sm font-bold bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-50"
           >
             {t('anatomy.save')}
           </button>

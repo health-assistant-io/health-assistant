@@ -11,9 +11,9 @@ const BADGE: Record<RecordFormTone, string> = {
 };
 
 const ICON: Record<RecordFormTone, string> = {
-  rose: 'text-rose-600 dark:text-rose-400',
+  rose: 'text-rose-700 dark:text-rose-400',
   blue: 'text-blue-600 dark:text-blue-400',
-  emerald: 'text-emerald-600 dark:text-emerald-400',
+  emerald: 'text-emerald-700 dark:text-emerald-400',
   slate: 'text-slate-600 dark:text-slate-300',
 };
 

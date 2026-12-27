@@ -124,7 +124,7 @@ function TenantPolicyCard({ tenantId, canWrite }: { tenantId: string; canWrite: 
           {t('access.policy_title', 'Record-sharing policy')}
         </h3>
         {!canWrite && (
-          <span className="px-2.5 py-1 rounded-full bg-gray-100 dark:bg-dark-bg text-[10px] font-black uppercase tracking-widest text-gray-400">
+          <span className="px-2.5 py-1 rounded-full bg-gray-100 dark:bg-dark-bg text-[10px] font-black uppercase tracking-widest text-muted-fg">
             {t('access.read_only_badge', 'Read-only')}
           </span>
         )}
@@ -132,10 +132,10 @@ function TenantPolicyCard({ tenantId, canWrite }: { tenantId: string; canWrite: 
 
       <div className="p-8 space-y-8">
         <div>
-          <h4 className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1">
+          <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-fg mb-1">
             {t('access.manager_scope_label', 'Manager reach')}
           </h4>
-          <p className="text-xs text-gray-500 dark:text-dark-muted mb-3">
+          <p className="text-xs text-muted-fg dark:text-dark-muted mb-3">
             {t('access.manager_scope_help', 'Whether managers see every record in the tenant or only their own plus care-team grants.')}
           </p>
           <div className="flex gap-2">
@@ -163,10 +163,10 @@ function TenantPolicyCard({ tenantId, canWrite }: { tenantId: string; canWrite: 
         </div>
 
         <div>
-          <h4 className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1">
+          <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-fg mb-1">
             {t('access.allow_share_label', 'Patient-initiated sharing')}
           </h4>
-          <p className="text-xs text-gray-500 dark:text-dark-muted mb-3">
+          <p className="text-xs text-muted-fg dark:text-dark-muted mb-3">
             {t('access.allow_share_help', 'Allow patients to invite staff to their record (the invitee must accept).')}
           </p>
           <label className="inline-flex items-center gap-3 cursor-pointer">
@@ -274,7 +274,7 @@ function GrantInspector() {
         <h3 className="text-lg font-bold text-brand-navy dark:text-dark-text tracking-tight">
           {t('access.inspector_title', 'Grant ledger by patient')}
         </h3>
-        <p className="text-xs text-gray-500 dark:text-dark-muted mt-0.5">
+        <p className="text-xs text-muted-fg dark:text-dark-muted mt-0.5">
           {t('access.inspector_help', 'Pick a record to see who can reach it.')}
         </p>
       </div>
@@ -282,7 +282,7 @@ function GrantInspector() {
       <div className="p-8 space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1.5">
+            <label className="block text-[10px] font-black uppercase tracking-widest text-muted-fg mb-1.5">
               {t('access.inspector_patient', 'Patient')}
             </label>
             <input
@@ -294,7 +294,7 @@ function GrantInspector() {
             {patientFilter.trim() && (
               <div className="mt-2 max-h-48 overflow-y-auto rounded-xl border border-gray-100 dark:border-dark-border divide-y divide-gray-50 dark:divide-dark-border">
                 {filteredPatients.length === 0 && (
-                  <p className="p-3 text-xs text-gray-400">{t('access.inspector_no_patients', 'No matching records.')}</p>
+                  <p className="p-3 text-xs text-muted-fg">{t('access.inspector_no_patients', 'No matching records.')}</p>
                 )}
                 {filteredPatients.slice(0, 20).map((patient) => (
                   <button
@@ -307,7 +307,7 @@ function GrantInspector() {
                     }`}
                   >
                     {patientLabel(patient)}
-                    <span className="text-xs text-gray-400">{patientDob(patient)}</span>
+                    <span className="text-xs text-muted-fg">{patientDob(patient)}</span>
                   </button>
                 ))}
               </div>
@@ -317,7 +317,7 @@ function GrantInspector() {
             <div>
               <label
                 htmlFor="access-status-filter"
-                className="block text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1.5"
+                className="block text-[10px] font-black uppercase tracking-widest text-muted-fg mb-1.5"
               >
                 {t('access.filter_status', 'Status')}
               </label>
@@ -341,7 +341,7 @@ function GrantInspector() {
             <div>
               <label
                 htmlFor="access-grantee-filter"
-                className="block text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1.5"
+                className="block text-[10px] font-black uppercase tracking-widest text-muted-fg mb-1.5"
               >
                 {t('access.filter_grantee', 'Grantee')}
               </label>
@@ -360,19 +360,19 @@ function GrantInspector() {
 
         {grants !== null && (
           <div className="rounded-2xl border border-gray-100 dark:border-dark-border overflow-hidden">
-            <div className="px-4 py-3 bg-gray-50/70 dark:bg-dark-bg/50 text-xs font-black uppercase tracking-widest text-gray-400">
+            <div className="px-4 py-3 bg-gray-50/70 dark:bg-dark-bg/50 text-xs font-black uppercase tracking-widest text-muted-fg">
               {selectedPatient ? patientLabel(selectedPatient) : selectedPatientId} · {visibleGrants.length}
             </div>
             {visibleGrants.length === 0 ? (
               <div className="p-8 text-center">
-                <Stethoscope className="w-8 h-8 text-gray-300 dark:text-dark-border mx-auto mb-2" />
-                <p className="text-sm text-gray-400">{t('access.inspector_empty', 'No grants match these filters.')}</p>
+                <Stethoscope className="w-8 h-8 text-muted-fg dark:text-dark-border mx-auto mb-2" />
+                <p className="text-sm text-muted-fg">{t('access.inspector_empty', 'No grants match these filters.')}</p>
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="text-left text-[10px] font-black uppercase tracking-widest text-gray-400 border-b border-gray-100 dark:border-dark-border">
+                    <tr className="text-left text-[10px] font-black uppercase tracking-widest text-muted-fg border-b border-gray-100 dark:border-dark-border">
                       <th className="px-4 py-2.5">{t('access.col_grantee', 'Grantee')}</th>
                       <th className="px-4 py-2.5">{t('access.col_permission', 'Permission')}</th>
                       <th className="px-4 py-2.5">{t('access.col_source', 'Source')}</th>
@@ -387,9 +387,9 @@ function GrantInspector() {
                           {grant.grantee_label || '—'}
                         </td>
                         <td className="px-4 py-2.5">{t(`access.permission_${grant.permission}`, grant.permission)}</td>
-                        <td className="px-4 py-2.5 text-gray-500">{t(`access.source_${grant.source}`, grant.source)}</td>
+                        <td className="px-4 py-2.5 text-muted-fg">{t(`access.source_${grant.source}`, grant.source)}</td>
                         <td className="px-4 py-2.5">{t(`access.status_${grant.status}`, grant.status)}</td>
-                        <td className="px-4 py-2.5 text-gray-500">
+                        <td className="px-4 py-2.5 text-muted-fg">
                           {grant.expires_at
                             ? new Date(grant.expires_at).toLocaleDateString(undefined, { dateStyle: 'medium' })
                             : '—'}

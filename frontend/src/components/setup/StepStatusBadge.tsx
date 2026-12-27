@@ -27,7 +27,7 @@ export const StepStatusBadge: React.FC<StepStatusBadgeProps> = ({
   if (completed) {
     return (
       <span
-        className={`inline-flex items-center justify-center rounded-full bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400 ${
+        className={`inline-flex items-center justify-center rounded-full bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 ${
           compact ? 'w-5 h-5' : 'w-6 h-6'
         }`}
         aria-label={t('setup.completed')}
@@ -39,7 +39,7 @@ export const StepStatusBadge: React.FC<StepStatusBadgeProps> = ({
   if (optional) {
     return (
       <span
-        className={`inline-flex items-center justify-center rounded-full border border-gray-200 text-gray-300 dark:border-dark-border dark:text-dark-muted/60 ${
+        className={`inline-flex items-center justify-center rounded-full border border-gray-200 text-muted-fg dark:border-dark-border dark:text-dark-muted/60 ${
           compact ? 'w-5 h-5' : 'w-6 h-6'
         }`}
         aria-label={t('setup.optional')}
@@ -51,7 +51,7 @@ export const StepStatusBadge: React.FC<StepStatusBadgeProps> = ({
   }
   return (
     <span
-      className={`inline-flex items-center justify-center rounded-full border-2 border-blue-200 bg-blue-50 text-blue-500 dark:border-blue-900/50 dark:bg-blue-900/20 dark:text-blue-300 ${
+      className={`inline-flex items-center justify-center rounded-full border-2 border-blue-200 bg-blue-50 text-blue-600 dark:border-blue-900/50 dark:bg-blue-900/20 dark:text-blue-300 ${
         compact ? 'w-5 h-5' : 'w-6 h-6'
       }`}
       aria-label={t('setup.to_do')}

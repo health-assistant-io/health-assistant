@@ -84,7 +84,7 @@ const SystemIntegrations = () => {
           'system_integrations.subtitle',
           'Manage global availability of third-party integrations',
         )}
-        icon={<LinkIcon className="w-8 h-8 text-blue-500" />}
+        icon={<LinkIcon className="w-8 h-8 text-blue-600" />}
       />
 
       {loading ? (
@@ -140,13 +140,13 @@ const SystemIntegrations = () => {
                 </div>
               )}
             >
-              <div className="text-xs text-gray-500 dark:text-dark-muted space-y-1">
+              <div className="text-xs text-muted-fg dark:text-dark-muted space-y-1">
                 <p>
                   {t('system_integrations.domain', 'Integration domain')}:{' '}
                   <code className="font-mono">{row.domain}</code>
                 </p>
                 {!row.on_filesystem && (
-                  <p className="text-amber-600 dark:text-amber-400">
+                  <p className="text-amber-700 dark:text-amber-400">
                     {t('system_integrations.stale', 'Unknown (not on filesystem)')}
                   </p>
                 )}

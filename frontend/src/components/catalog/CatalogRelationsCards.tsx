@@ -52,7 +52,7 @@ export const CatalogRelationsCards: React.FC<CatalogRelationsCardsProps> = ({
 
   if (relationTypes.length === 0) {
     return (
-      <p className="text-sm text-gray-500 dark:text-gray-400 py-8 text-center">
+      <p className="text-sm text-muted-fg py-8 text-center">
         {t('catalogs.no_relations', 'No relations found.')}
       </p>
     );
@@ -65,9 +65,9 @@ export const CatalogRelationsCards: React.FC<CatalogRelationsCardsProps> = ({
     <div className="space-y-5">
       {relationTypes.map((relation) => (
         <div key={relation}>
-          <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">
+          <p className="text-xs font-bold uppercase tracking-wider text-muted-fg mb-2">
             {relation.replace(/_/g, ' ')}{' '}
-            <span className="text-gray-400 font-normal">
+            <span className="text-muted-fg font-normal">
               ({grouped[relation].length})
             </span>
           </p>
@@ -86,12 +86,12 @@ export const CatalogRelationsCards: React.FC<CatalogRelationsCardsProps> = ({
                     <p className="text-sm font-medium truncate">
                       {labelOf(e.dst.id)}
                     </p>
-                    <p className="text-[11px] text-gray-400 capitalize">
+                    <p className="text-[11px] text-muted-fg capitalize">
                       {dstType}
                       {dst?.kind ? ` · ${dst.kind.replace(/_/g, ' ')}` : ''}
                     </p>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-gray-300 group-hover:text-blue-500 shrink-0" />
+                  <ArrowRight className="w-4 h-4 text-muted-fg group-hover:text-blue-500 shrink-0" />
                 </button>
               );
             })}

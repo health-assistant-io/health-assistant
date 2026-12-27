@@ -64,13 +64,13 @@ export function NotificationDetailModal({ item, dateLocale, onClose, onMarkRead 
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 flex-wrap mb-1">
                 <SourceBadge source={n.source} />
-                <span className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">{n.category}</span>
+                <span className="text-[10px] text-muted-fg uppercase font-bold tracking-wider">{n.category}</span>
                 <SeverityDot severity={n.severity} />
-                <span className="text-[10px] text-gray-400 uppercase">{n.severity}</span>
+                <span className="text-[10px] text-muted-fg uppercase">{n.severity}</span>
               </div>
               <h3 className="text-base font-bold text-gray-900 dark:text-dark-text wrap-break-word">{n.title}</h3>
               {n.created_at && (
-                <p className="text-xs text-gray-400 mt-1 flex items-center gap-1">
+                <p className="text-xs text-muted-fg mt-1 flex items-center gap-1">
                   <Clock className="w-3 h-3" />
                   {format(new Date(n.created_at), 'PPpp', { locale: dateLocale })}
                 </p>
@@ -82,7 +82,7 @@ export function NotificationDetailModal({ item, dateLocale, onClose, onMarkRead 
             onClick={onClose}
             aria-label={t('common.close')}
             title={t('common.close')}
-            className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:bg-dark-border rounded-lg shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+            className="p-1.5 text-muted-fg hover:text-gray-700 hover:bg-gray-100 dark:hover:bg-dark-border rounded-lg shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -92,7 +92,7 @@ export function NotificationDetailModal({ item, dateLocale, onClose, onMarkRead 
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
           {n.body && (
             <div>
-              <p className="text-[10px] text-gray-400 uppercase font-bold tracking-wider mb-1.5 flex items-center gap-1">
+              <p className="text-[10px] text-muted-fg uppercase font-bold tracking-wider mb-1.5 flex items-center gap-1">
                 <FileText className="w-3 h-3" /> Message
               </p>
               <p className="text-sm text-gray-700 dark:text-dark-muted whitespace-pre-wrap leading-relaxed">{n.body}</p>
@@ -133,7 +133,7 @@ export function NotificationDetailModal({ item, dateLocale, onClose, onMarkRead 
           {/* HITL / source_ref / payload details */}
           {(n.source_ref || n.payload) && (
             <details className="border border-gray-100 dark:border-dark-border rounded-xl">
-              <summary className="cursor-pointer px-3 py-2 text-xs font-bold text-gray-500 dark:text-dark-muted select-none">
+              <summary className="cursor-pointer px-3 py-2 text-xs font-bold text-muted-fg dark:text-dark-muted select-none">
                 Raw metadata (source_ref + payload)
               </summary>
               <div className="px-3 pb-3 space-y-2">
@@ -157,7 +157,7 @@ export function NotificationDetailModal({ item, dateLocale, onClose, onMarkRead 
               {displayBlocks.map((block, idx) => (
                 <div key={idx}>
                   {block.title && (
-                    <p className="text-[10px] text-gray-400 uppercase font-bold tracking-wider mb-1.5">
+                    <p className="text-[10px] text-muted-fg uppercase font-bold tracking-wider mb-1.5">
                       {block.title}
                     </p>
                   )}
@@ -169,7 +169,7 @@ export function NotificationDetailModal({ item, dateLocale, onClose, onMarkRead 
 
           {/* Action button result / error */}
           {actionError && (
-            <p className="text-xs text-red-600 bg-red-50 dark:bg-red-900/20 rounded-lg px-3 py-2">
+            <p className="text-xs text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded-lg px-3 py-2">
               {actionError}
             </p>
           )}
@@ -183,7 +183,7 @@ export function NotificationDetailModal({ item, dateLocale, onClose, onMarkRead 
               {actionResult.results?.map((block, idx) => (
                 <div key={idx}>
                   {block.title && (
-                    <p className="text-[10px] text-gray-500 dark:text-dark-muted uppercase font-bold tracking-wider mb-1">
+                    <p className="text-[10px] text-muted-fg dark:text-dark-muted uppercase font-bold tracking-wider mb-1">
                       {block.title}
                     </p>
                   )}
@@ -222,7 +222,7 @@ export function NotificationDetailModal({ item, dateLocale, onClose, onMarkRead 
 
         {/* Footer */}
         <div className="flex items-center justify-between gap-2 p-4 border-t border-gray-100 dark:border-dark-border bg-gray-50/50 dark:bg-dark-bg/40 rounded-b-2xl">
-          <span className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">
+          <span className="text-[10px] text-muted-fg uppercase font-bold tracking-wider">
             recipient {item.recipient_id.slice(0, 8)}…
           </span>
           <div className="flex gap-2">
@@ -253,7 +253,7 @@ export function NotificationDetailModal({ item, dateLocale, onClose, onMarkRead 
 function MetaRow({ icon, label, value }: { icon: React.ReactNode; label: string; value: React.ReactNode }) {
   return (
     <div>
-      <p className="text-gray-400 uppercase font-bold tracking-wider text-[10px] mb-0.5 flex items-center gap-1">
+      <p className="text-muted-fg uppercase font-bold tracking-wider text-[10px] mb-0.5 flex items-center gap-1">
         {icon} {label}
       </p>
       <div className="text-gray-900 dark:text-dark-text font-semibold capitalize">{value}</div>

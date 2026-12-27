@@ -64,7 +64,7 @@ export const BiomarkerTrendTab: React.FC<BiomarkerTrendTabProps> = ({
                 <button
                   key={range.id}
                   onClick={() => setDateRange(range.id)}
-                  className={`px-3 py-1.5 text-[10px] font-black rounded-lg transition-all ${dateRange === range.id ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-xs' : 'text-gray-500 hover:text-gray-700'}`}
+                  className={`px-3 py-1.5 text-[10px] font-black rounded-lg transition-all ${dateRange === range.id ? 'bg-white dark:bg-dark-surface text-blue-600 dark:text-blue-400 shadow-xs' : 'text-muted-fg hover:text-gray-700'}`}
                 >
                   {range.shortLabel}
                 </button>
@@ -103,7 +103,7 @@ export const BiomarkerTrendTab: React.FC<BiomarkerTrendTabProps> = ({
               <button
                 key={type.id}
                 onClick={() => setChartType(type.id as 'line' | 'area' | 'bar')}
-                className={`p-1.5 rounded-lg transition-all ${chartType === type.id ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-xs' : 'text-gray-500 hover:text-gray-700'}`}
+                className={`p-1.5 rounded-lg transition-all ${chartType === type.id ? 'bg-white dark:bg-dark-surface text-blue-600 dark:text-blue-400 shadow-xs' : 'text-muted-fg hover:text-gray-700'}`}
                 title={type.id.charAt(0).toUpperCase() + type.id.slice(1)}
               >
                 <type.icon className="w-3.5 h-3.5" />
@@ -114,7 +114,7 @@ export const BiomarkerTrendTab: React.FC<BiomarkerTrendTabProps> = ({
           {!isState && (
             <button
               onClick={() => setShowGrid(!showGrid)}
-              className={`p-2 rounded-xl transition-all border ${showGrid ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-100 text-blue-600' : 'bg-white dark:bg-dark-surface border-gray-100 text-gray-400'}`}
+              className={`p-2 rounded-xl transition-all border ${showGrid ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-100 text-blue-600 dark:text-blue-400' : 'bg-white dark:bg-dark-surface border-gray-100 text-muted-fg'}`}
               title="Toggle Grid"
             >
               <Layers className="w-4 h-4" />
@@ -124,7 +124,7 @@ export const BiomarkerTrendTab: React.FC<BiomarkerTrendTabProps> = ({
           {!isState && (biomarker.reference_range_min != null || biomarker.reference_range_max != null) && (
             <button
               onClick={() => setShowReferenceRanges(!showReferenceRanges)}
-              className={`p-2 rounded-xl transition-all border ${showReferenceRanges ? 'bg-emerald-50 dark:bg-emerald-900/20 border-emerald-100 text-emerald-600' : 'bg-white dark:bg-dark-surface border-gray-100 text-gray-400'}`}
+              className={`p-2 rounded-xl transition-all border ${showReferenceRanges ? 'bg-emerald-50 dark:bg-emerald-900/20 border-emerald-100 text-emerald-700 dark:text-emerald-400' : 'bg-white dark:bg-dark-surface border-gray-100 text-muted-fg'}`}
               title="Toggle Reference Range Area"
             >
               <Box className="w-4 h-4" />
@@ -134,7 +134,7 @@ export const BiomarkerTrendTab: React.FC<BiomarkerTrendTabProps> = ({
           {biomarker.is_telemetry && (
             <button
               onClick={() => setShowSpikes(!showSpikes)}
-              className={`p-2 rounded-xl transition-all border ${showSpikes ? 'bg-rose-50 dark:bg-rose-900/20 border-rose-100 text-rose-600' : 'bg-white dark:bg-dark-surface border-gray-100 text-gray-400'}`}
+              className={`p-2 rounded-xl transition-all border ${showSpikes ? 'bg-rose-50 dark:bg-rose-900/20 border-rose-100 text-rose-700 dark:text-rose-400' : 'bg-white dark:bg-dark-surface border-gray-100 text-muted-fg'}`}
               title="Toggle Min/Max Spikes"
             >
               <Activity className="w-4 h-4" />
@@ -181,9 +181,9 @@ export const BiomarkerTrendTab: React.FC<BiomarkerTrendTabProps> = ({
             />
           )
         ) : (
-          <div className="h-full flex flex-col items-center justify-center text-center opacity-40">
-            <Calendar className="w-12 h-12 mb-4 text-gray-300" />
-            <p className="font-bold text-gray-500 uppercase tracking-widest text-sm">{t('biomarkers.no_historical_data')}</p>
+          <div className="h-full flex flex-col items-center justify-center text-center">
+            <Calendar className="w-12 h-12 mb-4 text-muted-fg" />
+            <p className="font-bold text-muted-fg uppercase tracking-widest text-sm">{t('biomarkers.no_historical_data')}</p>
           </div>
         )}
       </div>

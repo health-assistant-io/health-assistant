@@ -70,8 +70,8 @@ export const ExaminationDetail: React.FC<InstanceDetailProps> = ({ id }) => {
   if (error || !exam) {
     return (
       <div className="flex flex-col items-center justify-center py-10 text-center">
-        <AlertTriangle className="w-8 h-8 text-amber-400 mb-2" />
-        <p className="text-sm text-gray-500 dark:text-dark-muted">
+        <AlertTriangle className="w-8 h-8 text-amber-700 dark:text-amber-400 mb-2" />
+        <p className="text-sm text-muted-fg dark:text-dark-muted">
           {t('instances.card_unavailable', 'Record unavailable')}
         </p>
       </div>

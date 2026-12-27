@@ -179,12 +179,12 @@ export function ApiTokensCard() {
     >
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center space-x-3">
-          <KeySquare className="w-4 h-4 text-gray-400" />
+          <KeySquare className="w-4 h-4 text-muted-fg" />
           <div>
             <p className="text-sm font-medium text-gray-900 dark:text-dark-text">
               {t('settings.api_tokens_title', 'API tokens')}
             </p>
-            <p className="text-sm text-gray-500 dark:text-dark-muted">
+            <p className="text-sm text-muted-fg dark:text-dark-muted">
               {t('settings.api_tokens_desc', 'Scoped credentials for scripts and integrations. The secret is shown once.')}
             </p>
           </div>
@@ -200,14 +200,14 @@ export function ApiTokensCard() {
         </button>
       </div>
 
-      {loadError && <p className="text-sm text-red-600 dark:text-red-400">{loadError}</p>}
+      {loadError && <p className="text-sm text-red-700 dark:text-red-400">{loadError}</p>}
 
       {tokens === null ? (
-        <div className="flex items-center justify-center py-4 text-gray-400">
+        <div className="flex items-center justify-center py-4 text-muted-fg">
           <Loader2 className="w-4 h-4 animate-spin" />
         </div>
       ) : tokens.length === 0 ? (
-        <p className="text-sm text-gray-500 dark:text-dark-muted" data-testid="api-tokens-empty">
+        <p className="text-sm text-muted-fg dark:text-dark-muted" data-testid="api-tokens-empty">
           {t('settings.api_tokens_empty', 'No API tokens yet.')}
         </p>
       ) : (
@@ -225,13 +225,13 @@ export function ApiTokensCard() {
                       className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide ${
                         state === 'active'
                           ? 'bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400'
-                          : 'bg-gray-100 text-gray-500 dark:bg-dark-bg dark:text-dark-muted'
+                          : 'bg-gray-100 text-muted-fg dark:bg-dark-bg dark:text-dark-muted'
                       }`}
                     >
                       {t(`settings.api_tokens_state_${state}`, state)}
                     </span>
                   </div>
-                  <p className="text-xs text-gray-500 dark:text-dark-muted">
+                  <p className="text-xs text-muted-fg dark:text-dark-muted">
                     <code className="font-mono">{token.token_prefix}…</code> ·{' '}
                     {t('settings.api_tokens_permissions_count', {
                       count: token.permissions.length,
@@ -240,7 +240,7 @@ export function ApiTokensCard() {
                     {t('settings.api_tokens_patient_scope', 'Patients')}:{' '}
                     {t(`settings.api_tokens_scope_${token.patient_scope}`, token.patient_scope)}
                   </p>
-                  <p className="text-xs text-gray-500 dark:text-dark-muted">
+                  <p className="text-xs text-muted-fg dark:text-dark-muted">
                     {t('settings.api_tokens_last_used', 'Last used')}: {formatDate(token.last_used_at)} ·{' '}
                     {t('settings.api_tokens_expires', 'Expires')}: {formatDate(token.expires_at)}
                   </p>
@@ -259,7 +259,7 @@ export function ApiTokensCard() {
                     <button
                       type="button"
                       onClick={() => revoke(token)}
-                      className="p-1.5 text-gray-400 hover:text-red-600 rounded-lg"
+                      className="p-1.5 text-muted-fg hover:text-red-600 rounded-lg"
                       aria-label={t('settings.api_tokens_revoke', 'Revoke')}
                       data-testid={`api-token-revoke-${token.id}`}
                     >
@@ -330,7 +330,7 @@ export function ApiTokensCard() {
             </select>
             {patientScope === 'granted' && (
               <div className="mt-2">
-                <label htmlFor="api-token-patient-ids" className="block text-xs text-gray-500 dark:text-dark-muted mb-1">
+                <label htmlFor="api-token-patient-ids" className="block text-xs text-muted-fg dark:text-dark-muted mb-1">
                   {t('settings.api_tokens_patient_ids', 'Patient IDs (comma-separated)')}
                 </label>
                 <input
@@ -352,11 +352,11 @@ export function ApiTokensCard() {
             </p>
             <div className="max-h-56 overflow-y-auto rounded-xl border border-gray-200 dark:border-dark-border p-3 space-y-3">
               {grouped.length === 0 && (
-                <p className="text-xs text-gray-400">{t('settings.api_tokens_no_permissions', 'No permissions are assignable.')}</p>
+                <p className="text-xs text-muted-fg">{t('settings.api_tokens_no_permissions', 'No permissions are assignable.')}</p>
               )}
               {grouped.map(([scope, permissions]) => (
                 <div key={scope}>
-                  <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-muted-fg mb-1">
                     {t(`settings.api_tokens_perm_scope_${scope}`, scope)}
                   </p>
                   <div className="grid gap-1 sm:grid-cols-2">
@@ -383,7 +383,7 @@ export function ApiTokensCard() {
             </div>
           </div>
 
-          {formError && <p className="text-sm text-red-600 dark:text-red-400">{formError}</p>}
+          {formError && <p className="text-sm text-red-700 dark:text-red-400">{formError}</p>}
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"

@@ -105,7 +105,7 @@ const AskUserAnswersDetail: React.FC<{ task: TaskInfo }> = ({ task }) => {
         <div className="mt-2 space-y-2">
           {questions.map(q => (
             <div key={q.id} className="text-[11px] leading-relaxed">
-              <div className="font-semibold text-gray-500 dark:text-dark-muted">{q.prompt}</div>
+              <div className="font-semibold text-muted-fg dark:text-dark-muted">{q.prompt}</div>
               <div className="text-gray-800 dark:text-dark-text wrap-break-word">
                 {formatAskUserAnswer(q, answers[q.id])}
               </div>
@@ -237,7 +237,7 @@ const SingleChoiceQuestion: React.FC<{
           <div className="min-w-0">
             <div className="text-xs font-semibold text-gray-800 dark:text-dark-text">{opt.label}</div>
             {opt.detail && (
-              <div className="text-[10px] text-gray-500 dark:text-dark-muted">{opt.detail}</div>
+              <div className="text-[10px] text-muted-fg dark:text-dark-muted">{opt.detail}</div>
             )}
           </div>
         </label>
@@ -277,7 +277,7 @@ const MultiChoiceQuestion: React.FC<{
             <div className="min-w-0">
               <div className="text-xs font-semibold text-gray-800 dark:text-dark-text">{opt.label}</div>
               {opt.detail && (
-                <div className="text-[10px] text-gray-500 dark:text-dark-muted">{opt.detail}</div>
+                <div className="text-[10px] text-muted-fg dark:text-dark-muted">{opt.detail}</div>
               )}
             </div>
           </label>
@@ -667,11 +667,11 @@ export const AskUserHandler: React.FC<HitlHandlerProps> = ({
               >
                 {q.prompt}
                 {q.required && (
-                  <span className="ml-1 text-rose-500" aria-hidden>*</span>
+                  <span className="ml-1 text-rose-700 dark:text-rose-400" aria-hidden>*</span>
                 )}
               </label>
               {q.help_text && (
-                <p className="text-[10px] text-gray-500 dark:text-dark-muted">
+                <p className="text-[10px] text-muted-fg dark:text-dark-muted">
                   {q.help_text}
                 </p>
               )}
@@ -682,7 +682,7 @@ export const AskUserHandler: React.FC<HitlHandlerProps> = ({
                 patientId={patientId}
               />
               {fieldErr && (
-                <p className="text-[10px] text-rose-600 dark:text-rose-400 font-semibold">
+                <p className="text-[10px] text-rose-700 dark:text-rose-400 font-semibold">
                   {t(`ai_chat.hitl.ask_user.error.${fieldErr}`, {
                     defaultValue: 'This field needs attention.',
                   })}

@@ -28,7 +28,7 @@ describe('useBiomarkerChange', () => {
     expect(result.current!.isUp).toBe(true);
     expect(result.current!.isNeutral).toBe(false);
     expect(result.current!.percent).toBe('20.0');
-    expect(result.current!.color).toBe('text-emerald-500');
+    expect(result.current!.color).toBe('text-emerald-700 dark:text-emerald-400');
   });
 
   it('detects a downward trend', () => {
@@ -37,7 +37,7 @@ describe('useBiomarkerChange', () => {
     });
     expect(result.current!.isUp).toBe(false);
     expect(result.current!.percent).toBe('20.0');
-    expect(result.current!.color).toBe('text-red-500');
+    expect(result.current!.color).toBe('text-red-700 dark:text-red-400');
   });
 
   it('detects a neutral change (no difference)', () => {
@@ -45,7 +45,7 @@ describe('useBiomarkerChange', () => {
       initialProps: { data: [{ value: 50 }, { value: 50 }] },
     });
     expect(result.current!.isNeutral).toBe(true);
-    expect(result.current!.color).toBe('text-gray-400');
+    expect(result.current!.color).toBe('text-muted-fg');
   });
 
   it('returns absolute percentage (always positive)', () => {

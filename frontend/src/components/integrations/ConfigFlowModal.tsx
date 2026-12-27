@@ -25,6 +25,8 @@ interface Props {
   embedded?: boolean;
   /** Back navigation for the embedded install flow's cancel action. */
   onBack?: () => void;
+  /** Label for the embedded cancel/back action (defaults to Cancel). */
+  cancelLabel?: string;
   /** Typed 409 consent_required from config-flow routes back to permissions. */
   onConsentRequired?: (missingCapabilities: string[]) => void;
 }
@@ -100,6 +102,7 @@ const ConfigFlowModal: React.FC<Props> = ({
   initialData,
   embedded = false,
   onBack,
+  cancelLabel,
   onConsentRequired,
 }) => {
   const { t: rawT } = useTranslation();
@@ -229,7 +232,7 @@ const ConfigFlowModal: React.FC<Props> = ({
         <div key={key}>
           <label className="block text-sm font-medium text-gray-700 dark:text-dark-text mb-1">
             {prop.title || key}
-            {required && <span className="text-red-500 ml-1">*</span>}
+            {required && <span className="text-red-700 dark:text-red-400 ml-1">*</span>}
           </label>
           <div className="space-y-2 rounded-xl border border-gray-200 dark:border-dark-border p-3 bg-gray-50 dark:bg-dark-bg">
             {Object.entries(formData[key] || {}).map(([k, v]: [string, any], idx: number) => (
@@ -264,7 +267,7 @@ const ConfigFlowModal: React.FC<Props> = ({
                     delete obj[k];
                     return { ...prev, [key]: obj };
                   })}
-                  className="text-gray-400 hover:text-red-500 transition-colors"
+                  className="text-muted-fg hover:text-red-500 transition-colors"
                   title="Remove"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -279,7 +282,7 @@ const ConfigFlowModal: React.FC<Props> = ({
               <Plus className="w-3.5 h-3.5" /> Add row
             </button>
           </div>
-          {prop.description && <p className="text-xs text-gray-500 dark:text-dark-muted mt-1">{prop.description}</p>}
+          {prop.description && <p className="text-xs text-muted-fg dark:text-dark-muted mt-1">{prop.description}</p>}
         </div>
       );
     }
@@ -290,7 +293,7 @@ const ConfigFlowModal: React.FC<Props> = ({
         <div key={key}>
           <span className="block text-sm font-medium text-gray-700 dark:text-dark-text mb-1">
             {prop.title || key}
-            {required && <span className="text-red-500 ml-1">*</span>}
+            {required && <span className="text-red-700 dark:text-red-400 ml-1">*</span>}
           </span>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {options.map((opt: string) => {
@@ -320,16 +323,16 @@ const ConfigFlowModal: React.FC<Props> = ({
                   </div>
                   <div className="min-w-0">
                     <div className="text-sm font-medium text-gray-900 dark:text-dark-text">{opt}</div>
-                    {desc && <div className="text-xs text-gray-500 dark:text-dark-muted mt-0.5">{desc}</div>}
+                    {desc && <div className="text-xs text-muted-fg dark:text-dark-muted mt-0.5">{desc}</div>}
                   </div>
                 </button>
               );
             })}
           </div>
           {(formData[key] || []).length === 0 && (
-            <p className="text-xs text-amber-600 dark:text-amber-400 mt-2">{t('integrations.config_select_record_type')}</p>
+            <p className="text-xs text-amber-700 dark:text-amber-400 mt-2">{t('integrations.config_select_record_type')}</p>
           )}
-          {prop.description && <p className="text-xs text-gray-500 dark:text-dark-muted mt-1">{prop.description}</p>}
+          {prop.description && <p className="text-xs text-muted-fg dark:text-dark-muted mt-1">{prop.description}</p>}
         </div>
       );
     }
@@ -339,7 +342,7 @@ const ConfigFlowModal: React.FC<Props> = ({
         <div key={key}>
           <label htmlFor={key} className="block text-sm font-medium text-gray-700 dark:text-dark-text mb-1">
             {prop.title || key}
-            {required && <span className="text-red-500 ml-1">*</span>}
+            {required && <span className="text-red-700 dark:text-red-400 ml-1">*</span>}
           </label>
           <textarea
             id={key}
@@ -357,8 +360,8 @@ const ConfigFlowModal: React.FC<Props> = ({
             rows={10}
             className={`w-full rounded-xl border px-4 py-2 bg-gray-50 dark:bg-dark-bg text-gray-900 dark:text-dark-text font-mono text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors ${jsonErrors[key] ? 'border-red-500' : 'border-gray-200 dark:border-dark-border'}`}
           />
-          {jsonErrors[key] && <p className="text-xs text-red-500 font-medium">{jsonErrors[key]}</p>}
-          {prop.description && <p className="text-xs text-gray-500 dark:text-dark-muted mt-1">{prop.description}</p>}
+          {jsonErrors[key] && <p className="text-xs text-red-700 dark:text-red-400 font-medium">{jsonErrors[key]}</p>}
+          {prop.description && <p className="text-xs text-muted-fg dark:text-dark-muted mt-1">{prop.description}</p>}
         </div>
       );
     }
@@ -368,7 +371,7 @@ const ConfigFlowModal: React.FC<Props> = ({
       <div key={key}>
         <label htmlFor={key} className="block text-sm font-medium text-gray-700 dark:text-dark-text mb-1">
           {prop.title || key}
-          {required && <span className="text-red-500 ml-1">*</span>}
+          {required && <span className="text-red-700 dark:text-red-400 ml-1">*</span>}
         </label>
         <input
           id={key}
@@ -386,7 +389,7 @@ const ConfigFlowModal: React.FC<Props> = ({
           }))}
           className="w-full rounded-xl border border-gray-200 dark:border-dark-border px-4 py-2 bg-white dark:bg-dark-bg text-gray-900 dark:text-dark-text focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors"
         />
-        {prop.description && <p className="text-xs text-gray-500 dark:text-dark-muted mt-1">{prop.description}</p>}
+        {prop.description && <p className="text-xs text-muted-fg dark:text-dark-muted mt-1">{prop.description}</p>}
       </div>
     );
   };
@@ -437,17 +440,17 @@ const ConfigFlowModal: React.FC<Props> = ({
   };
 
   const body = loading ? (
-    <div className="py-8 text-center text-gray-500 dark:text-dark-muted" role="status">
+    <div className="py-8 text-center text-muted-fg dark:text-dark-muted" role="status">
       {t('integrations.config.loading', 'Loading configuration UI...')}
     </div>
   ) : error ? (
-    <div role="alert" className="py-4 text-red-600 bg-red-50 dark:bg-red-900/20 rounded-xl px-4">
+    <div role="alert" className="py-4 text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded-xl px-4">
       {error}
     </div>
   ) : (
     <div className="space-y-4">
       {schema?.description && (
-        <p className="text-sm text-gray-500 dark:text-dark-muted">{schema.description}</p>
+        <p className="text-sm text-muted-fg dark:text-dark-muted">{schema.description}</p>
       )}
       <IntegrationConfigForm
         fields={kitFields}
@@ -463,7 +466,7 @@ const ConfigFlowModal: React.FC<Props> = ({
           submitLabel: submitting
             ? t('integrations.config.saving', 'Saving...')
             : t('integrations.config.save', 'Save Configuration'),
-          cancelLabel: t('integrations.config.cancel', 'Cancel'),
+          cancelLabel: cancelLabel ?? t('integrations.config.cancel', 'Cancel'),
           secretSetLabel: t('integrations.config.secretSet', 'set — leave empty to keep'),
           secretHintLabel: t('integrations.config.secretNotSet', 'not set'),
         }}
@@ -477,7 +480,7 @@ const ConfigFlowModal: React.FC<Props> = ({
         </div>
       )}
       {Object.values(jsonErrors).some((err) => err !== '') && (
-        <p role="alert" className="text-xs text-red-500 font-medium">
+        <p role="alert" className="text-xs text-red-700 dark:text-red-400 font-medium">
           {t('integrations.config.invalidJson', 'Fix invalid JSON before saving.')}
         </p>
       )}

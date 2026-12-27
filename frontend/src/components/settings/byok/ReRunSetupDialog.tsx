@@ -188,7 +188,7 @@ export const ReRunSetupDialog: React.FC<{
       title={t('settings.ai.setup.automatically')}
     >
       <div className="space-y-3">
-        <p className="text-sm text-gray-500 dark:text-dark-muted">
+        <p className="text-sm text-muted-fg dark:text-dark-muted">
           {t('settings.ai.setup.review.key_note', { name: provider.name })}
         </p>
         <SetupReview

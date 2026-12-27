@@ -28,13 +28,13 @@ export const CardStyles = {
   header: "flex items-center justify-between mb-3",
   
   // Date text style
-  date: (isSelected: boolean) => `text-xs font-bold ${isSelected ? 'text-blue-600 dark:text-blue-400' : 'text-gray-500 dark:text-dark-muted'}`,
+  date: (isSelected: boolean) => `text-xs font-bold ${isSelected ? 'text-blue-600 dark:text-blue-400' : 'text-muted-fg dark:text-dark-muted'}`,
   
   // Title text style
   title: (isSelected: boolean) => `font-bold text-sm ${isSelected ? 'text-gray-900 dark:text-dark-text' : 'text-gray-700 dark:text-gray-200'}`,
   
   // Subtitle/Description text style
-  description: "text-[11px] text-gray-400 italic mt-1",
+  description: "text-[11px] text-muted-fg italic mt-1",
 
   // Full-width list surface (uses the card-system container tokens once, not
   // once per row). Rows are separated by a divider and span 100% of the list.

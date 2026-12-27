@@ -204,7 +204,7 @@ export const CatalogItemPicker: React.FC<CatalogItemPickerProps> = ({
       const sel = fromPickerSelection(selection);
       if (!relationPicker) {
         return (
-          <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-blue-500">
+          <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-blue-600">
             {sel.type}
           </span>
         );

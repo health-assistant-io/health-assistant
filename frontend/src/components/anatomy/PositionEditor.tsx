@@ -224,15 +224,15 @@ export const PositionEditor: React.FC<Props> = ({ isOpen, onClose }) => {
               onClick={() => setFigureSlug(slug)}
               className={`px-3 py-1.5 text-xs font-black uppercase rounded-lg transition-colors ${
                 figureSlug === slug
-                  ? 'bg-blue-500 text-white'
-                  : 'bg-gray-100 dark:bg-dark-bg text-gray-500 hover:bg-gray-200 dark:hover:bg-dark-border'
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-gray-100 dark:bg-dark-bg text-muted-fg hover:bg-gray-200 dark:hover:bg-dark-border'
               }`}
             >
               {f.label}
             </button>
           );
         })}
-        <span className="text-[10px] text-gray-400 ml-2">
+        <span className="text-[10px] text-muted-fg ml-2">
           {t('anatomy.editor_hint', { defaultValue: 'Drag dots on the body. Changes auto-save.' })}
         </span>
         <div className="flex items-center gap-1 ml-auto bg-gray-100 dark:bg-dark-bg rounded-lg px-1.5 py-1">
@@ -270,7 +270,7 @@ export const PositionEditor: React.FC<Props> = ({ isOpen, onClose }) => {
           >
             {isLoading && (
               <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
-                <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
+                <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
               </div>
             )}
             <div
@@ -331,20 +331,20 @@ export const PositionEditor: React.FC<Props> = ({ isOpen, onClose }) => {
                 <span className="font-bold text-gray-700 dark:text-dark-text truncate">
                   {structures.find((s) => s.slug === selectedSlug)?.name}
                 </span>
-                <span className="font-mono text-gray-400">
+                <span className="font-mono text-muted-fg">
                   nx={selectedMarker.nx.toFixed(2)} ny={selectedMarker.ny.toFixed(2)}
                 </span>
                 {selectedDirty ? (
-                  <span className="text-amber-500 font-bold">{t('anatomy.editor_unsaved', { defaultValue: 'Unsaved' })}</span>
+                  <span className="text-amber-700 dark:text-amber-400 font-bold">{t('anatomy.editor_unsaved', { defaultValue: 'Unsaved' })}</span>
                 ) : (
-                  <span className="text-green-500 flex items-center gap-1">
+                  <span className="text-green-700 dark:text-green-400 flex items-center gap-1">
                     <Check className="w-3 h-3" /> {t('common.saved', { defaultValue: 'Saved' })}
                   </span>
                 )}
-                {saving.has(selectedSlug ?? '') && <Loader2 className="w-3 h-3 animate-spin text-blue-500" />}
+                {saving.has(selectedSlug ?? '') && <Loader2 className="w-3 h-3 animate-spin text-blue-600" />}
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-black uppercase tracking-widest text-gray-400 shrink-0">
+                <span className="text-[10px] font-black uppercase tracking-widest text-muted-fg shrink-0">
                   {t('anatomy.editor_size', { defaultValue: 'Size' })}
                 </span>
                 <input
@@ -357,7 +357,7 @@ export const PositionEditor: React.FC<Props> = ({ isOpen, onClose }) => {
                   onPointerUp={() => selectedSlug && edits[selectedSlug] && saveMarker(selectedSlug)}
                   className="flex-1 accent-blue-500"
                 />
-                <span className="font-mono text-gray-400 w-8 text-right text-[10px]">
+                <span className="font-mono text-muted-fg w-8 text-right text-[10px]">
                   {Math.round((selectedMarker.nr ?? 0.02) * 100)}%
                 </span>
               </div>
@@ -368,7 +368,7 @@ export const PositionEditor: React.FC<Props> = ({ isOpen, onClose }) => {
         <div className="w-72 shrink-0 flex flex-col bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-2xl overflow-hidden">
           <div className="p-3 border-b border-gray-100 dark:border-dark-border">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-fg" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -406,7 +406,7 @@ export const PositionEditor: React.FC<Props> = ({ isOpen, onClose }) => {
                     className={`shrink-0 ml-2 text-[9px] font-black uppercase px-1.5 py-0.5 rounded ${
                       has
                         ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400'
-                        : 'bg-gray-100 dark:bg-dark-bg text-gray-400'
+                        : 'bg-gray-100 dark:bg-dark-bg text-muted-fg'
                     }`}
                   >
                     {has ? (

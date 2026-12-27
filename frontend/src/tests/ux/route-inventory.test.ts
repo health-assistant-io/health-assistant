@@ -26,8 +26,8 @@ describe('UX matrix route/tag inventory', () => {
 
   it('covers the viewport matrix contract', () => {
     expect(VIEWPORTS.map((v) => `${v.width}x${v.height}`)).toEqual([
-      '320x720', '390x844', '768x1024', '1366x768', '1920x1080', '2560x1440', '390x844', '1366x768',
+      '320x720', '390x844', '768x1024', '1366x768', '1920x1080', '2560x1440', '390x844', '1366x768', '768x1024', '1920x1080', '2560x1440',
     ]);
-    expect(VIEWPORTS.filter((v) => v.dark).map((v) => v.width)).toEqual([390, 1366]);
+    expect(new Set(VIEWPORTS.filter((v) => v.dark).map((v) => v.width))).toEqual(new Set([390, 768, 1366, 1920, 2560]));
   });
 });

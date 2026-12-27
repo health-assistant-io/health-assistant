@@ -54,7 +54,7 @@ export interface SummaryCardHeaderProps {
 
 const SummaryCardHeader: React.FC<SummaryCardHeaderProps> = ({
   icon: Icon,
-  iconClassName = 'text-blue-500',
+  iconClassName = 'text-blue-600',
   title,
   tags = [],
   info,
@@ -111,9 +111,9 @@ const SummaryCardHeader: React.FC<SummaryCardHeaderProps> = ({
 
   return (
     <div className="px-4 sm:px-6 py-4 border-b border-gray-50 dark:border-dark-border bg-white dark:bg-dark-surface">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         {/* Left: icon + title (wraps inline), tags wrapped below */}
-        <div className="flex items-start gap-2 min-w-0 flex-1">
+        <div className="flex items-start gap-2 min-w-[9rem] flex-1">
           <Icon className={`w-5 h-5 ${iconClassName} shrink-0 mt-0.5`} />
           <div className="min-w-0 flex-1">
             <h2 className="text-lg font-bold text-gray-900 dark:text-dark-text leading-tight">
@@ -126,7 +126,7 @@ const SummaryCardHeader: React.FC<SummaryCardHeaderProps> = ({
                 {titleTo && (
                   <ExternalLink
                     onClick={(e) => { e.stopPropagation(); e.preventDefault(); window.open(titleTo, '_blank', 'noopener,noreferrer'); }}
-                    className="w-4 h-4 text-gray-400 dark:text-dark-muted opacity-0 group-hover/title:opacity-100 hover:text-blue-500! transition-opacity shrink-0"
+                    className="w-4 h-4 text-muted-fg dark:text-dark-muted opacity-0 group-hover/title:opacity-100 hover:text-blue-500! transition-opacity shrink-0"
                   />
                 )}
               </span>
@@ -143,7 +143,7 @@ const SummaryCardHeader: React.FC<SummaryCardHeaderProps> = ({
 
         {/* Right: actions stacked vertically (open on top, add below) */}
         {hasActions && (
-          <div className="flex flex-col items-end gap-1.5 shrink-0">
+          <div className="ml-auto flex flex-col items-end gap-1.5 shrink-0">
             {onOpen && <OpenPageButton onClick={onOpen} label={openLabel || ''} />}
             {onAdd && (
               <button
@@ -166,7 +166,7 @@ const SummaryCardHeader: React.FC<SummaryCardHeaderProps> = ({
 // Use these on <span> elements passed to the `tags` prop for consistent styling.
 
 export const TAG_NEUTRAL =
-  'px-2 py-0.5 bg-gray-100 dark:bg-dark-bg text-gray-500 dark:text-dark-muted rounded-full text-[10px] font-bold uppercase shrink-0';
+  'px-2 py-0.5 bg-gray-100 dark:bg-dark-bg text-muted-fg dark:text-dark-muted rounded-full text-[10px] font-bold uppercase shrink-0';
 
 export const TAG_BLUE =
   'px-2 py-0.5 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-full text-[10px] font-bold uppercase shrink-0 border border-blue-100 dark:border-blue-900/30';
@@ -175,9 +175,9 @@ export const TAG_PURPLE =
   'px-2 py-0.5 bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 rounded-full text-[10px] font-bold uppercase shrink-0 border border-purple-100 dark:border-purple-900/30';
 
 export const TAG_EMERALD =
-  'px-2 py-0.5 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 rounded-full text-[10px] font-bold uppercase shrink-0 border border-emerald-100 dark:border-emerald-900/30';
+  'px-2 py-0.5 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 rounded-full text-[10px] font-bold uppercase shrink-0 border border-emerald-100 dark:border-emerald-900/30';
 
 export const TAG_RED =
-  'px-2 py-0.5 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-full text-[10px] font-bold uppercase shrink-0 border border-red-100 dark:border-red-900/30 animate-pulse';
+  'px-2 py-0.5 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 rounded-full text-[10px] font-bold uppercase shrink-0 border border-red-100 dark:border-red-900/30 animate-pulse';
 
 export default SummaryCardHeader;

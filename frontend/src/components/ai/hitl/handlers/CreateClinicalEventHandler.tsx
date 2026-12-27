@@ -52,7 +52,7 @@ export function renderClinicalEventSummary(task: TaskInfo): React.ReactNode {
             key={i}
             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-dark-border text-[10px] font-bold text-gray-600 dark:text-dark-text"
           >
-            <c.icon className="w-2.5 h-2.5 text-indigo-500 dark:text-indigo-400" />
+            <c.icon className="w-2.5 h-2.5 text-indigo-600 dark:text-indigo-400" />
             <span className="truncate max-w-[160px]">{c.label}</span>
           </span>
         ))

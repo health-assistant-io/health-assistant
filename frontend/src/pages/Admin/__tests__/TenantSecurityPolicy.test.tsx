@@ -83,9 +83,15 @@ describe('TenantSecurityPolicyCard (ADR 0054 phase 3 UI)', () => {
     expect(await screen.findByTestId('security-policy-card')).toBeInTheDocument();
     expect(screen.getByTestId('policy-mfa-ADMIN')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('policy-mfa-MANAGER')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('policy-mfa-state-ADMIN')).toHaveTextContent('admin.policy.state_on');
+    expect(screen.getByTestId('policy-mfa-state-ADMIN')).toHaveClass('text-white');
+    expect(screen.getByTestId('policy-mfa-state-MANAGER')).toHaveTextContent('admin.policy.state_off');
     expect(screen.getByTestId('policy-mfa-system-admin')).toHaveTextContent('SYSTEM_ADMIN');
     expect(screen.getByTestId('policy-ip-list')).toHaveTextContent('203.0.113.0/24');
     expect(screen.getByLabelText('admin.policy.idle_label')).toHaveValue(null);
+    expect(screen.getByLabelText('admin.policy.idle_label')).toHaveAttribute('placeholder', 'admin.policy.idle_placeholder');
+    expect(screen.getByLabelText('admin.policy.max_age_label')).toHaveAttribute('placeholder', 'admin.policy.max_age_placeholder');
+    expect(screen.getByLabelText('admin.policy.concurrent_label')).toHaveAttribute('placeholder', 'admin.policy.concurrent_placeholder');
     expect(screen.getByLabelText('admin.policy.max_age_label')).toHaveValue(720);
     expect(screen.getByTestId('policy-scope-tenant')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('policy-share-on')).toHaveAttribute('aria-pressed', 'true');

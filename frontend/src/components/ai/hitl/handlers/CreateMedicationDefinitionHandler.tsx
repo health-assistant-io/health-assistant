@@ -68,7 +68,7 @@ export function renderCreateMedicationSummary(task: TaskInfo): React.ReactNode {
               key={i}
               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-dark-border text-[10px] font-bold text-gray-600 dark:text-dark-text"
             >
-              <c.icon className="w-2.5 h-2.5 text-blue-500 dark:text-blue-400" />
+              <c.icon className="w-2.5 h-2.5 text-blue-600 dark:text-blue-400" />
               <span className="truncate max-w-[160px]">{c.label}</span>
             </span>
           ))
@@ -204,7 +204,7 @@ export const CreateMedicationDefinitionHandler: React.FC<HitlHandlerProps> = ({
           type="button"
           onClick={handleReject}
           disabled={submitting}
-          className="px-5 py-2.5 text-sm font-bold text-rose-600 hover:text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          className="px-5 py-2.5 text-sm font-bold text-rose-700 hover:text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {t('ai_chat.hitl.reject', 'Reject')}
         </button>
@@ -213,7 +213,7 @@ export const CreateMedicationDefinitionHandler: React.FC<HitlHandlerProps> = ({
             type="button"
             onClick={onCancel}
             disabled={submitting}
-            className="px-5 py-2.5 text-sm font-bold text-gray-500 hover:text-gray-700 dark:text-dark-muted transition-colors disabled:opacity-50"
+            className="px-5 py-2.5 text-sm font-bold text-muted-fg hover:text-gray-700 dark:text-dark-muted transition-colors disabled:opacity-50"
           >
             {t('common.cancel', 'Cancel')}
           </button>

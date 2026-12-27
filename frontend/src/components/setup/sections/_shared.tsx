@@ -24,13 +24,13 @@ export const SectionHeader: React.FC<{ title: string; description?: string; opti
       <div className="flex items-center gap-2">
         <h3 className="text-lg font-bold text-brand-navy dark:text-dark-text">{title}</h3>
         {optional && (
-          <span className="text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 dark:bg-dark-border dark:text-dark-muted">
+          <span className="text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-gray-100 text-muted-fg dark:bg-dark-border dark:text-dark-muted">
             {t('setup.optional')}
           </span>
         )}
       </div>
       {description && (
-        <p className="mt-1 text-sm text-gray-500 dark:text-dark-muted">{description}</p>
+        <p className="mt-1 text-sm text-muted-fg dark:text-dark-muted">{description}</p>
       )}
     </div>
   );
@@ -44,11 +44,11 @@ export const SetupField: React.FC<{
   children: React.ReactNode;
 }> = ({ label, hint, htmlFor, children }) => (
   <div>
-    <label htmlFor={htmlFor} className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">
+    <label htmlFor={htmlFor} className="block text-xs font-semibold text-gray-600 dark:text-muted-fg mb-1.5">
       {label}
     </label>
     {children}
-    {hint && <p className="mt-1 text-[11px] text-gray-400 dark:text-dark-muted/70">{hint}</p>}
+    {hint && <p className="mt-1 text-[11px] text-muted-fg dark:text-dark-muted/70">{hint}</p>}
   </div>
 );
 
@@ -86,7 +86,7 @@ export const SaveBar: React.FC<{
         {actionLabel}
       </button>
       {saved && !saving && (
-        <span className="inline-flex items-center gap-1 text-sm text-green-600 dark:text-green-400">
+        <span className="inline-flex items-center gap-1 text-sm text-green-700 dark:text-green-400">
           <CheckCircle2 className="w-4 h-4" /> {t('common.saved')}
         </span>
       )}

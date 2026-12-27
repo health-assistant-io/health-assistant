@@ -98,7 +98,7 @@ export const TrendsCard = React.forwardRef((props: any, ref: any) => {
         <div className="absolute -top-3 -right-3 flex items-center space-x-2 z-70 opacity-0 group-hover:opacity-100 transition-all">
           <button 
             onClick={(e) => { e.stopPropagation(); setShowConfig(!showConfig); }}
-            className={`bg-white dark:bg-dark-surface rounded-full p-2 shadow-xl border-4 border-white dark:border-dark-surface transition-all hover:scale-110 active:scale-95 ${showConfig ? 'text-blue-600' : 'text-gray-400'}`}
+            className={`bg-white dark:bg-dark-surface rounded-full p-2 shadow-xl border-4 border-white dark:border-dark-surface transition-all hover:scale-110 active:scale-95 ${showConfig ? 'text-blue-600 dark:text-blue-400' : 'text-muted-fg'}`}
             title={t('common.settings')}
           >
             <Settings className="w-4 h-4" />
@@ -106,7 +106,7 @@ export const TrendsCard = React.forwardRef((props: any, ref: any) => {
           {onRemove && (
             <button 
               onClick={(e) => { e.stopPropagation(); onRemove(id); }}
-              className="bg-red-500 text-white rounded-full p-2 shadow-xl hover:bg-red-600 active:scale-95 border-4 border-white dark:border-dark-surface"
+              className="bg-red-600 text-white rounded-full p-2 shadow-xl hover:bg-red-600 active:scale-95 border-4 border-white dark:border-dark-surface"
               title={t('common.delete')}
             >
               <X className="w-4 h-4" />
@@ -120,10 +120,10 @@ export const TrendsCard = React.forwardRef((props: any, ref: any) => {
           to={!isEditMode && biomarkerId ? `/biomarkers/details/${biomarkerId}` : undefined}
           title={selectedBiomarker ? t('dashboard.cards.trend_graph_with_name', { name: displayBiomarkerName }) : t('dashboard.cards.trend_graph')}
           titleClassName="text-lg font-bold text-gray-900 dark:text-dark-text"
-          icon={<TrendingUp className="w-5 h-5 text-blue-500" />}
+          icon={<TrendingUp className="w-5 h-5 text-blue-600" />}
           subtitle={
             <div className="flex items-center space-x-2">
-              <p className="text-xs text-gray-400 dark:text-dark-muted font-medium uppercase tracking-wider">
+              <p className="text-xs text-muted-fg dark:text-dark-muted font-medium uppercase tracking-wider">
                 {latestPoint ? formatUnit(latestPoint.unit) : 'Longitudinal tracking'}
               </p>
               {showReferenceLines && latestPoint?.reference_range_text && (
@@ -151,7 +151,7 @@ export const TrendsCard = React.forwardRef((props: any, ref: any) => {
                       e.stopPropagation(); 
                       setSelectedInfo({ info, name: displayBiomarkerName }); 
                     }}
-                    className="p-1.5 text-blue-400 hover:text-blue-600 transition-colors relative z-30"
+                    className="p-1.5 text-blue-600 hover:text-blue-600 transition-colors relative z-30"
                   >
                     <Info className="w-3.5 h-3.5" />
                   </button>
@@ -172,11 +172,11 @@ export const TrendsCard = React.forwardRef((props: any, ref: any) => {
       {(showLatestValue || isEditMode) && latestPoint && (
         <div className="mb-4">
           <div className="flex items-baseline space-x-1">
-            <span className={`text-3xl font-black tracking-tight ${interpretation.toLowerCase().includes('high') ? 'text-red-600' : (interpretation.toLowerCase().includes('low') ? 'text-blue-600' : 'text-gray-900 dark:text-dark-text')}`}>
+            <span className={`text-3xl font-black tracking-tight ${interpretation.toLowerCase().includes('high') ? 'text-red-700 dark:text-red-400' : (interpretation.toLowerCase().includes('low') ? 'text-blue-600' : 'text-gray-900 dark:text-dark-text')}`}>
               {formatBiomarkerValue(latestPoint.value, precisionProfile)}
             </span>
             {typeof latestPoint.value === 'number' && isFinite(latestPoint.value) && (
-              <span className="text-xs font-bold text-gray-400 dark:text-dark-muted uppercase">{formatUnit(latestPoint.unit)}</span>
+              <span className="text-xs font-bold text-muted-fg dark:text-dark-muted uppercase">{formatUnit(latestPoint.unit)}</span>
             )}
           </div>
         </div>
@@ -186,7 +186,7 @@ export const TrendsCard = React.forwardRef((props: any, ref: any) => {
         <div className="mb-6 p-6 bg-gray-50 dark:bg-dark-bg rounded-4xl border border-gray-100 dark:border-dark-border space-y-6 animate-in slide-in-from-top-4 duration-300 nodrag relative shadow-inner" onMouseDown={e => e.stopPropagation()}>
           <div className="grid grid-cols-2 gap-6">
             <div className="space-y-4">
-              <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('dashboard.config.chart_options')}</p>
+              <p className="text-[10px] font-black text-muted-fg uppercase tracking-widest">{t('dashboard.config.chart_options')}</p>
               <div className="flex flex-wrap gap-2">
                 <button 
                   onClick={() => onUpdateConfig(id, { ...config, chartType: 'line' })}
@@ -224,14 +224,14 @@ export const TrendsCard = React.forwardRef((props: any, ref: any) => {
                 </button>
                 <button 
                   onClick={() => onUpdateConfig(id, { ...config, showZoom: !showZoom })}
-                  className={`flex items-center space-x-2 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider border transition-all ${showZoom ? 'bg-emerald-600 text-white border-emerald-600 shadow-md' : 'bg-white dark:bg-dark-surface text-gray-600 border-gray-100'}`}
+                  className={`flex items-center space-x-2 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider border transition-all ${showZoom ? 'bg-emerald-700 text-white border-emerald-600 shadow-md' : 'bg-white dark:bg-dark-surface text-gray-600 border-gray-100'}`}
                 >
                   <Search className="w-3.5 h-3.5" />
                   <span>{t('dashboard.config.brush')}</span>
                 </button>
                 <button 
                   onClick={() => onUpdateConfig(id, { ...config, interactiveZoom: !interactiveZoom })}
-                  className={`flex items-center space-x-2 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider border transition-all ${interactiveZoom ? 'bg-amber-500 text-white border-amber-500 shadow-md' : 'bg-white dark:bg-dark-surface text-gray-600 border-gray-100'}`}
+                  className={`flex items-center space-x-2 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider border transition-all ${interactiveZoom ? 'bg-amber-700 text-white border-amber-500 shadow-md' : 'bg-white dark:bg-dark-surface text-gray-600 border-gray-100'}`}
                 >
                   <ZoomIn className="w-3.5 h-3.5" />
                   <span>{t('dashboard.config.zoom')}</span>
@@ -240,7 +240,7 @@ export const TrendsCard = React.forwardRef((props: any, ref: any) => {
             </div>
 
             <div className="space-y-4">
-              <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('dashboard.config.date_range')}</p>
+              <p className="text-[10px] font-black text-muted-fg uppercase tracking-widest">{t('dashboard.config.date_range')}</p>
               <div className="flex bg-white dark:bg-dark-surface p-1 rounded-xl border border-gray-100 dark:border-dark-border">
                 {[
                   { id: '30d', label: '30D' },
@@ -251,7 +251,7 @@ export const TrendsCard = React.forwardRef((props: any, ref: any) => {
                   <button 
                     key={range.id}
                     onClick={() => onUpdateConfig(id, { ...config, dateRange: range.id })}
-                    className={`flex-1 py-2 text-[10px] font-black rounded-lg transition-all ${dateRange === range.id ? 'bg-blue-600 text-white shadow-md' : 'text-gray-400 hover:text-gray-600'}`}
+                    className={`flex-1 py-2 text-[10px] font-black rounded-lg transition-all ${dateRange === range.id ? 'bg-blue-600 text-white shadow-md' : 'text-muted-fg hover:text-gray-600'}`}
                   >
                     {range.label}
                   </button>
@@ -276,7 +276,7 @@ export const TrendsCard = React.forwardRef((props: any, ref: any) => {
             — categorical values need a different visualization (step/swimlane
             timeline) which is roadmap. */}
         {(!filteredTrendsData || filteredTrendsData.length === 0 || filteredTrendsData.every((d: any) => typeof d.value !== 'number')) ? (
-          <div className="flex items-center justify-center h-full text-sm text-gray-400 dark:text-dark-muted">
+          <div className="flex items-center justify-center h-full text-sm text-muted-fg dark:text-dark-muted">
             {t('biomarkers.no_numeric_data', 'No numeric trend data available.')}
           </div>
         ) : (

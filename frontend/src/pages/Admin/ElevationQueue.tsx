@@ -45,7 +45,7 @@ function statusTone(status: ElevationStatus): string {
     case 'denied':
       return 'bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-400';
     default:
-      return 'bg-gray-100 text-gray-500 dark:bg-dark-bg dark:text-dark-muted';
+      return 'bg-gray-100 text-muted-fg dark:bg-dark-bg dark:text-dark-muted';
   }
 }
 
@@ -201,16 +201,16 @@ export function ElevationQueue({ scope }: ElevationQueueProps) {
       </div>
 
       {loadError && (
-        <p className="text-sm text-red-600 dark:text-red-400" data-testid="elevation-load-error">{loadError}</p>
+        <p className="text-sm text-red-700 dark:text-red-400" data-testid="elevation-load-error">{loadError}</p>
       )}
 
       {rows === null ? (
-        <div className="flex items-center justify-center py-10 text-gray-400">
+        <div className="flex items-center justify-center py-10 text-muted-fg">
           <Loader2 className="w-5 h-5 animate-spin" />
         </div>
       ) : rows.length === 0 ? (
         <div
-          className="bg-white dark:bg-dark-surface rounded-3xl border border-gray-100 dark:border-dark-border p-10 text-center text-sm text-gray-500 dark:text-dark-muted"
+          className="bg-white dark:bg-dark-surface rounded-3xl border border-gray-100 dark:border-dark-border p-10 text-center text-sm text-muted-fg dark:text-dark-muted"
           data-testid="elevation-empty"
         >
           {t('elevations.empty', 'No elevations match this filter.')}
@@ -238,7 +238,7 @@ export function ElevationQueue({ scope }: ElevationQueueProps) {
                           : t('elevations.scope_tenant', 'Tenant')}
                       </span>
                       {own && (
-                        <span className="text-[10px] font-black uppercase tracking-wide text-gray-400">
+                        <span className="text-[10px] font-black uppercase tracking-wide text-muted-fg">
                           {t('elevations.own', 'Your request')}
                         </span>
                       )}
@@ -246,7 +246,7 @@ export function ElevationQueue({ scope }: ElevationQueueProps) {
                     <p className="text-sm text-gray-900 dark:text-dark-text">
                       {row.reason}
                     </p>
-                    <p className="text-xs text-gray-500 dark:text-dark-muted">
+                    <p className="text-xs text-muted-fg dark:text-dark-muted">
                       {t('elevations.requested_at', 'Requested')}: {formatDate(row.requested_at)} ·{' '}
                       {t('elevations.expires_at', 'Expires')}: {formatDate(row.expires_at)} ·{' '}
                       {t('elevations.duration', 'Duration')}: {row.duration_minutes} min
@@ -267,7 +267,7 @@ export function ElevationQueue({ scope }: ElevationQueueProps) {
                           type="button"
                           onClick={() => decide(row, 'approve')}
                           disabled={deciding}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-green-600 text-white hover:bg-green-700 disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-green-700 text-white hover:bg-green-700 disabled:opacity-50"
                           data-testid={`elevation-approve-${row.id}`}
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
@@ -277,7 +277,7 @@ export function ElevationQueue({ scope }: ElevationQueueProps) {
                           type="button"
                           onClick={() => decide(row, 'deny')}
                           disabled={deciding}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900/40 dark:text-red-400 dark:hover:bg-red-900/20 disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-red-200 text-red-700 hover:bg-red-50 dark:border-red-900/40 dark:text-red-400 dark:hover:bg-red-900/20 disabled:opacity-50"
                           data-testid={`elevation-deny-${row.id}`}
                         >
                           <XCircle className="w-3.5 h-3.5" />
@@ -313,7 +313,7 @@ export function ElevationQueue({ scope }: ElevationQueueProps) {
         className="max-w-xl"
       >
         <form onSubmit={submitRequest} className="p-6 space-y-4" data-testid="elevation-request-form">
-          <p className="text-sm text-gray-500 dark:text-dark-muted">
+          <p className="text-sm text-muted-fg dark:text-dark-muted">
             {t('elevations.request_hint', 'An elevation widens only permissions you already hold, for a bounded window. A second person must approve it.')}
           </p>
           <div>
@@ -322,7 +322,7 @@ export function ElevationQueue({ scope }: ElevationQueueProps) {
             </p>
             <div className="max-h-52 overflow-y-auto rounded-xl border border-gray-200 dark:border-dark-border p-3 space-y-1.5">
               {heldPermissions.length === 0 && (
-                <p className="text-xs text-gray-400">{t('elevations.no_permissions', 'No permissions are available.')}</p>
+                <p className="text-xs text-muted-fg">{t('elevations.no_permissions', 'No permissions are available.')}</p>
               )}
               {heldPermissions.map((permission) => (
                 <label key={permission} className="flex items-center gap-2 text-xs text-gray-700 dark:text-dark-muted">
@@ -372,7 +372,7 @@ export function ElevationQueue({ scope }: ElevationQueueProps) {
               placeholder={t('elevations.reason_placeholder', 'Why is emergency access needed?')}
             />
           </div>
-          {requestError && <p className="text-sm text-red-600 dark:text-red-400">{requestError}</p>}
+          {requestError && <p className="text-sm text-red-700 dark:text-red-400">{requestError}</p>}
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"

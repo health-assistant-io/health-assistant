@@ -87,7 +87,7 @@ const ClinicalEventSummary: React.FC<Props> = ({ patientId }) => {
       <div className="bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border overflow-hidden w-full h-full flex flex-col">
         <SummaryCardHeader
           icon={Activity}
-          iconClassName="text-purple-500"
+          iconClassName="text-purple-600"
           title={t('events.title')}
           info={{
             title: t('events.title'),
@@ -99,8 +99,8 @@ const ClinicalEventSummary: React.FC<Props> = ({ patientId }) => {
           titleTo="/events"
         />
         <div className="p-6 flex flex-col items-center justify-center text-center">
-          <AlertTriangle className="w-8 h-8 text-amber-400 mb-2" />
-          <p className="text-sm text-gray-500 dark:text-dark-muted mb-3">{t('common.error')}</p>
+          <AlertTriangle className="w-8 h-8 text-amber-700 dark:text-amber-400 mb-2" />
+          <p className="text-sm text-muted-fg dark:text-dark-muted mb-3">{t('common.error')}</p>
           <button
             onClick={fetchEvents}
             className="flex items-center space-x-1.5 px-3 py-1.5 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-all text-xs font-bold"
@@ -124,7 +124,7 @@ const ClinicalEventSummary: React.FC<Props> = ({ patientId }) => {
     <div className="bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border overflow-hidden w-full h-full flex flex-col">
       <SummaryCardHeader
         icon={Activity}
-        iconClassName="text-purple-500"
+        iconClassName="text-purple-600"
         title={t('events.title')}
         info={{
           title: t('events.title'),
@@ -141,7 +141,7 @@ const ClinicalEventSummary: React.FC<Props> = ({ patientId }) => {
         {recent.length === 0 ? (
           <div className="flex flex-col items-center justify-center text-center py-6 flex-1">
             <Activity className="w-10 h-10 text-gray-200 dark:text-dark-border mb-2" />
-            <p className="text-sm text-gray-400 dark:text-dark-muted italic mb-3">
+            <p className="text-sm text-muted-fg dark:text-dark-muted italic mb-3">
               {t('events.no_events')}
             </p>
             <button
@@ -200,7 +200,7 @@ const EventRow: React.FC<{ event: ClinicalEvent; t: any; onClick: () => void }> 
       onClick={onClick}
       className="w-full text-left flex items-center gap-3 p-3 rounded-xl border border-gray-100 dark:border-dark-border bg-gray-50/50 dark:bg-dark-bg/30 hover:border-blue-200 dark:hover:border-blue-900 hover:shadow-xs transition-all group"
     >
-      <div className={`shrink-0 flex flex-col items-center justify-center w-10 h-10 rounded-lg ${isActive ? 'bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400' : 'bg-gray-100 dark:bg-dark-bg text-gray-400'}`}>
+      <div className={`shrink-0 flex flex-col items-center justify-center w-10 h-10 rounded-lg ${isActive ? 'bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400' : 'bg-gray-100 dark:bg-dark-bg text-muted-fg'}`}>
         {isActive ? <Activity className="w-4 h-4" /> : <Clock className="w-4 h-4" />}
       </div>
 
@@ -210,12 +210,12 @@ const EventRow: React.FC<{ event: ClinicalEvent; t: any; onClick: () => void }> 
         </p>
         <div className="flex items-center gap-2 mt-0.5 flex-wrap">
           {typeName && (
-            <span className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-wider truncate">
+            <span className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-wider truncate">
               {typeName}
             </span>
           )}
           {onsetLabel && (
-            <span className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-wider">
+            <span className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-wider">
               {resolvedLabel ? `${onsetLabel} — ${resolvedLabel}` : `${t('patients.since')} ${onsetLabel}`}
             </span>
           )}
@@ -226,7 +226,7 @@ const EventRow: React.FC<{ event: ClinicalEvent; t: any; onClick: () => void }> 
         <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider border ${statusBadge}`}>
           {event.status}
         </span>
-        <ChevronRight className="w-3 h-3 text-gray-300 group-hover:text-blue-500 group-hover:translate-x-0.5 transition-all" />
+        <ChevronRight className="w-3 h-3 text-muted-fg group-hover:text-blue-500 group-hover:translate-x-0.5 transition-all" />
       </div>
     </button>
   );

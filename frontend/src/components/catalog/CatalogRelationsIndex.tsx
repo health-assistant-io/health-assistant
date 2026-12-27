@@ -52,11 +52,11 @@ export const CatalogRelationsIndex: React.FC<CatalogRelationsIndexProps> = ({
   if (totalRelated === 0) {
     return (
       <div className="rounded-xl border border-dashed border-gray-300 dark:border-gray-600 p-10 text-center">
-        <GitBranch className="w-8 h-8 text-gray-300 dark:text-gray-600 mx-auto mb-2" />
-        <p className="text-sm text-gray-500 dark:text-gray-400">
+        <GitBranch className="w-8 h-8 text-muted-fg mx-auto mb-2" />
+        <p className="text-sm text-muted-fg">
           {t('catalogs.relations_index_empty', 'No outgoing relations in this catalog yet.')}
         </p>
-        <p className="text-xs text-gray-400 mt-1">
+        <p className="text-xs text-muted-fg mt-1">
           {t('catalogs.relations_index_hint', 'Select an item to view and edit its relations.')}
         </p>
       </div>
@@ -65,7 +65,7 @@ export const CatalogRelationsIndex: React.FC<CatalogRelationsIndexProps> = ({
 
   return (
     <div className="space-y-5">
-      <p className="text-xs text-gray-400">
+      <p className="text-xs text-muted-fg">
         {t('catalogs.relations_index_help', {
           defaultValue: '{{count}} items with outgoing relations, grouped by type.',
           count: totalRelated,
@@ -73,9 +73,9 @@ export const CatalogRelationsIndex: React.FC<CatalogRelationsIndexProps> = ({
       </p>
       {relationTypes.map((relation) => (
         <div key={relation}>
-          <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">
+          <p className="text-xs font-bold uppercase tracking-wider text-muted-fg mb-2">
             {relation.replace(/_/g, ' ')}{' '}
-            <span className="text-gray-400 font-normal">
+            <span className="text-muted-fg font-normal">
               ({grouped[relation].length})
             </span>
           </p>
@@ -97,11 +97,11 @@ export const CatalogRelationsIndex: React.FC<CatalogRelationsIndexProps> = ({
                       currentUserId={currentUserId}
                     />
                   </div>
-                  <p className="text-[11px] text-gray-400 mt-0.5">
+                  <p className="text-[11px] text-muted-fg mt-0.5">
                     {count} {t('catalogs.relation_count_suffix', 'edge(s)')}
                   </p>
                 </div>
-                <ArrowRight className="w-4 h-4 text-gray-300 group-hover:text-blue-500 shrink-0" />
+                <ArrowRight className="w-4 h-4 text-muted-fg group-hover:text-blue-500 shrink-0" />
               </button>
             ))}
           </div>

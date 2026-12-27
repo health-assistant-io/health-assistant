@@ -109,7 +109,7 @@ const ExaminationSummary: React.FC<Props> = ({ patientId, initialExaminations })
       <div className="bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border overflow-hidden w-full h-full flex flex-col">
         <SummaryCardHeader
           icon={FileText}
-          iconClassName="text-blue-500"
+          iconClassName="text-blue-600"
           title={t('patients.examination_history')}
           info={{
             title: t('patients.examination_history'),
@@ -121,8 +121,8 @@ const ExaminationSummary: React.FC<Props> = ({ patientId, initialExaminations })
           titleTo="/examinations"
         />
         <div className="p-6 flex flex-col items-center justify-center text-center">
-          <AlertTriangle className="w-8 h-8 text-amber-400 mb-2" />
-          <p className="text-sm text-gray-500 dark:text-dark-muted mb-3">{t('common.error')}</p>
+          <AlertTriangle className="w-8 h-8 text-amber-700 dark:text-amber-400 mb-2" />
+          <p className="text-sm text-muted-fg dark:text-dark-muted mb-3">{t('common.error')}</p>
           <button
             onClick={fetchExams}
             className="flex items-center space-x-1.5 px-3 py-1.5 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-all text-xs font-bold"
@@ -147,7 +147,7 @@ const ExaminationSummary: React.FC<Props> = ({ patientId, initialExaminations })
     <div className="bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border overflow-hidden w-full h-full flex flex-col">
       <SummaryCardHeader
         icon={FileText}
-        iconClassName="text-blue-500"
+        iconClassName="text-blue-600"
         title={t('patients.examination_history')}
         info={{
           title: t('patients.examination_history'),
@@ -164,7 +164,7 @@ const ExaminationSummary: React.FC<Props> = ({ patientId, initialExaminations })
         {recent.length === 0 ? (
           <div className="flex flex-col items-center justify-center text-center py-6 flex-1">
             <FileText className="w-10 h-10 text-gray-200 dark:text-dark-border mb-2" />
-            <p className="text-sm text-gray-400 dark:text-dark-muted italic mb-3">
+            <p className="text-sm text-muted-fg dark:text-dark-muted italic mb-3">
               {t('patients.no_exams_recorded')}
             </p>
             <button
@@ -217,14 +217,14 @@ const ExaminationRow: React.FC<{ exam: any; t: any; onClick: () => void }> = ({ 
           <span className="px-2 py-0.5 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 text-[9px] font-black uppercase tracking-widest rounded-full border border-blue-100 dark:border-blue-800/50">
             {exam.category || t('examinations.category_general')}
           </span>
-          <span className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-wider">
+          <span className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-wider">
             {dateLabel}
           </span>
         </div>
-        <p className="text-xs text-gray-500 dark:text-dark-muted truncate">
+        <p className="text-xs text-muted-fg dark:text-dark-muted truncate">
           {clinician ? (
             <span className="inline-flex items-center">
-              <Stethoscope className="w-3 h-3 mr-1 text-gray-400" />
+              <Stethoscope className="w-3 h-3 mr-1 text-muted-fg" />
               {clinician}
             </span>
           ) : (
@@ -237,7 +237,7 @@ const ExaminationRow: React.FC<{ exam: any; t: any; onClick: () => void }> = ({ 
         <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider border ${statusClasses[status] || statusClasses.pending}`}>
           {status}
         </span>
-        <ChevronRight className="w-3 h-3 text-gray-300 group-hover:text-blue-500 group-hover:translate-x-0.5 transition-all" />
+        <ChevronRight className="w-3 h-3 text-muted-fg group-hover:text-blue-500 group-hover:translate-x-0.5 transition-all" />
       </div>
     </button>
   );

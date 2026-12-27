@@ -42,8 +42,8 @@ export const InstancePreview: React.FC<InstancePreviewProps> = ({
   if (!row) {
     return (
       <div className="flex flex-col items-center justify-center h-full text-center px-6">
-        <Inbox className="w-8 h-8 text-gray-300 dark:text-gray-600 mb-2" />
-        <p className="text-sm font-medium text-gray-500 dark:text-dark-muted">
+        <Inbox className="w-8 h-8 text-muted-fg mb-2" />
+        <p className="text-sm font-medium text-muted-fg dark:text-dark-muted">
           {emptyHint ?? t('instances.preview_empty', 'Select a record to preview')}
         </p>
       </div>
@@ -70,7 +70,7 @@ export const InstancePreview: React.FC<InstancePreviewProps> = ({
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-blue-500">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-blue-600">
                 {t(`instances.type_${row.type}`, row.type)}
               </span>
               {row.status && (
@@ -90,7 +90,7 @@ export const InstancePreview: React.FC<InstancePreviewProps> = ({
               {row.label}
             </h3>
             {(relDate || row.subtitle) && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-gray-400">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-muted-fg">
                 {relDate && (
                   <span className="inline-flex items-center gap-1">
                     <Calendar className="w-3 h-3" /> {relDate}
@@ -103,7 +103,7 @@ export const InstancePreview: React.FC<InstancePreviewProps> = ({
           {detailRoute && (
             <a
               href={detailRoute}
-              className="p-1.5 text-gray-400 hover:text-blue-500 shrink-0"
+              className="p-1.5 text-muted-fg hover:text-blue-500 shrink-0"
               title={t('instances.open_in_domain', 'Open in domain view')}
             >
               <ExternalLink className="w-4 h-4" />
@@ -115,7 +115,7 @@ export const InstancePreview: React.FC<InstancePreviewProps> = ({
             {row.badges.map((b, i) => (
               <span
                 key={i}
-                className="text-[10px] font-bold uppercase tracking-wide rounded-sm px-1.5 py-0.5 bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400"
+                className="text-[10px] font-bold uppercase tracking-wide rounded-sm px-1.5 py-0.5 bg-gray-100 dark:bg-gray-700 text-muted-fg"
                 style={
                   b.color
                     ? { backgroundColor: `${b.color}1a`, color: b.color }

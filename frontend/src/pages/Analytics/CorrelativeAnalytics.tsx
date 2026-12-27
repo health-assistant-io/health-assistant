@@ -8,6 +8,7 @@ import { NoPatientState } from '../../components/ui/NoPatientState';
 import { getStatusColorClass, isAbnormal } from '../../utils/biomarkerUtils';
 import { filterBiomarkers } from '../../utils/searchUtils';
 import { useLocalStorage } from '../../hooks/useUtils';
+import { LoadingState } from '../../components/ui/LoadingState';
 import { 
   Activity,
   Calendar, 
@@ -249,7 +250,7 @@ const CorrelativeAnalytics: React.FC = () => {
   }
 
   return (
-    <div className="max-w-[1600px] mx-auto pb-20 px-4 sm:px-6">
+    <div className="w-full max-w-[1600px] mx-auto pb-20 px-4 sm:px-6">
       <PageHeader
         title={t('analytics.title')}
         subtitle={t('analytics.subtitle')}
@@ -262,13 +263,13 @@ const CorrelativeAnalytics: React.FC = () => {
       
       <div className="flex flex-col lg:flex-row gap-8 mt-6">
         {/* SIDE PANEL */}
-        <aside className="w-full lg:w-96 flex flex-col gap-6 shrink-0">
+        <aside className="w-full min-w-0 lg:w-96 flex flex-col gap-6 shrink-0">
           
           {/* Active Selections */}
           <div className="bg-white dark:bg-dark-surface rounded-[2.5rem] border border-gray-100 dark:border-dark-border p-6 shadow-xs">
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-2">
-                <FlaskConical className="w-4 h-4 text-blue-500" />
+                <FlaskConical className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                 <h3 className="text-sm font-black text-gray-900 dark:text-dark-text uppercase tracking-widest">
                   {t('common.workspace')}
                 </h3>
@@ -278,7 +279,7 @@ const CorrelativeAnalytics: React.FC = () => {
                   <button 
                     type="button"
                     onClick={clearWorkspace}
-                    className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all"
+                    className="p-1.5 text-muted-fg hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all"
                     title={t('analytics.clear_all')}
                     aria-label={t('analytics.clear_all')}
                   >
@@ -295,7 +296,7 @@ const CorrelativeAnalytics: React.FC = () => {
               {selectedBiomarkers.length === 0 ? (
                 <div className="py-12 text-center border-2 border-dashed border-gray-100 dark:border-dark-border rounded-3xl group hover:border-blue-200 transition-colors">
                    <Plus className="w-8 h-8 text-gray-200 mx-auto mb-3 group-hover:text-blue-200 transition-colors" />
-                   <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-6">{t('analytics.add_biomarkers')}</p>
+                   <p className="text-[10px] font-black text-muted-fg uppercase tracking-widest px-6">{t('analytics.add_biomarkers')}</p>
                 </div>
               ) : (
                 selectedBiomarkers.map((slug, idx) => {
@@ -318,7 +319,7 @@ const CorrelativeAnalytics: React.FC = () => {
                             )}
                           </div>
                           <div className="flex items-center gap-2 mt-0.5">
-                            <span className="text-[10px] font-black text-gray-400 uppercase tracking-tighter shrink-0">
+                            <span className="text-[10px] font-black text-muted-fg uppercase tracking-tighter shrink-0">
                               {marker?.latestValue} {marker?.unit}
                             </span>
                             {marker?.interpretation && (
@@ -336,7 +337,7 @@ const CorrelativeAnalytics: React.FC = () => {
                             const targetId = marker?.definitionId;
                             if (targetId) window.open(`/biomarkers/details/${targetId}`, '_blank');
                           }}
-                          className="p-1.5 text-gray-300 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-all"
+                          className="p-1.5 text-muted-fg hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-all"
                           title={t('analytics.open_details')}
                           aria-label={t('analytics.open_details')}
                         >
@@ -345,7 +346,7 @@ const CorrelativeAnalytics: React.FC = () => {
                         <button 
                           type="button"
                           onClick={() => toggleBiomarker(slug)}
-                          className="p-1.5 text-gray-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all"
+                          className="p-1.5 text-muted-fg hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all"
                           title={t('common.remove')}
                           aria-label={t('common.remove')}
                         >
@@ -360,12 +361,12 @@ const CorrelativeAnalytics: React.FC = () => {
 
             {/* Quick Add Search */}
             <div className="relative">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-fg" />
               <input 
                 type="text" 
                 placeholder={t('common.search_to_add')}
                 aria-label={t('common.search_to_add')}
-                className="w-full pl-11 pr-12 py-3.5 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-2xl text-sm font-bold focus:ring-2 focus:ring-blue-500 outline-hidden transition-all placeholder:text-gray-400"
+                className="w-full pl-11 pr-12 py-3.5 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-2xl text-sm font-bold focus:ring-2 focus:ring-blue-500 outline-hidden transition-all placeholder:text-muted-fg"
                 value={searchTerm}
                 onChange={(e) => {
                   setSearchTerm(e.target.value);
@@ -378,7 +379,7 @@ const CorrelativeAnalytics: React.FC = () => {
                 onClick={() => setIsDropdownManualOpen(!isDropdownManualOpen)}
                 aria-label={isDropdownManualOpen ? t('common.show_less') : t('common.show_more')}
                 aria-expanded={isDropdownManualOpen}
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 hover:bg-gray-200 dark:hover:bg-dark-surface rounded-lg transition-colors text-gray-400"
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 hover:bg-gray-200 dark:hover:bg-dark-surface rounded-lg transition-colors text-muted-fg"
               >
                 <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${isDropdownManualOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
               </button>
@@ -388,16 +389,16 @@ const CorrelativeAnalytics: React.FC = () => {
                   <div className="fixed inset-0 z-40" onClick={() => setIsDropdownManualOpen(false)} />
                   <div className="absolute top-full left-0 right-0 mt-3 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-4xl shadow-2xl z-50 overflow-hidden max-h-80 overflow-y-auto animate-in fade-in slide-in-from-top-2">
                     <div className="p-3 bg-gray-50 dark:bg-dark-bg border-b border-gray-100 dark:border-dark-border flex items-center justify-between">
-                       <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-2">{t('analytics.available_results')}</span>
+                       <span className="text-[10px] font-black text-muted-fg uppercase tracking-widest ml-2">{t('analytics.available_results')}</span>
                        <button
                          type="button"
                          onClick={() => { setSearchTerm(''); setIsDropdownManualOpen(false); }}
                          aria-label={t('common.clear_selection')}
-                       ><X className="w-3 h-3 text-gray-400" aria-hidden="true" /></button>
+                       ><X className="w-3 h-3 text-muted-fg" aria-hidden="true" /></button>
                     </div>
                     {filteredBiomarkers.length === 0 ? (
                       <div className="p-8 text-center">
-                         <p className="text-xs font-bold text-gray-400 uppercase">{t('analytics.no_matching')}</p>
+                         <p className="text-xs font-bold text-muted-fg uppercase">{t('analytics.no_matching')}</p>
                       </div>
                     ) : (
                       filteredBiomarkers.map(b => (
@@ -409,11 +410,11 @@ const CorrelativeAnalytics: React.FC = () => {
                           <div>
                             <p className="text-sm font-bold text-gray-900 dark:text-dark-text group-hover:text-blue-600 transition-colors">{b.name}</p>
                             <div className="flex items-center gap-2 mt-0.5">
-                              <span className="text-[9px] font-black text-blue-500 uppercase px-1.5 bg-blue-50 dark:bg-blue-900/30 rounded-xs">{b.category}</span>
-                              <span className="text-[9px] font-bold text-gray-400 uppercase">{b.latestValue} {b.unit}</span>
+                              <span className="text-[9px] font-black text-blue-600 dark:text-blue-400 uppercase px-1.5 bg-blue-50 dark:bg-blue-900/30 rounded-xs">{b.category}</span>
+                              <span className="text-[9px] font-bold text-muted-fg uppercase">{b.latestValue} {b.unit}</span>
                             </div>
                           </div>
-                          <Plus className="w-4 h-4 text-gray-300 group-hover:text-blue-500 group-hover:scale-125 transition-all" />
+                          <Plus className="w-4 h-4 text-muted-fg group-hover:text-blue-500 group-hover:scale-125 transition-all" />
                         </button>
                       ))
                     )}
@@ -427,10 +428,10 @@ const CorrelativeAnalytics: React.FC = () => {
           <div className="bg-white dark:bg-dark-surface rounded-[2.5rem] border border-gray-100 dark:border-dark-border p-6 shadow-xs flex-1">
              <div className="flex items-center justify-between mb-6">
                <h3 className="text-sm font-black text-gray-900 dark:text-dark-text uppercase tracking-widest flex items-center gap-2">
-                  <Zap className="w-4 h-4 text-amber-500" />
+                  <Zap className="w-4 h-4 text-amber-700 dark:text-amber-400" />
                   {t('common.smart_templates')}
                </h3>
-               <Sparkles className="w-4 h-4 text-purple-400" />
+               <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400" />
              </div>
              
              <div className="flex flex-col gap-4">
@@ -454,7 +455,7 @@ const CorrelativeAnalytics: React.FC = () => {
                         <p className="text-xs font-black text-gray-900 dark:text-dark-text uppercase tracking-wider">{db.name}</p>
                         <div className="flex gap-1.5 mt-1">
                           {db.biomarkers.slice(0, 3).map(b => (
-                            <span key={b} className="text-[9px] font-black text-gray-400 uppercase">{b}</span>
+                            <span key={b} className="text-[9px] font-black text-muted-fg uppercase">{b}</span>
                           ))}
                         </div>
                       </div>
@@ -464,7 +465,7 @@ const CorrelativeAnalytics: React.FC = () => {
                             <Check className="w-3 h-3 text-white" />
                           </div>
                         ) : (
-                          <ArrowRight className="w-4 h-4 text-gray-300 transition-transform group-hover:translate-x-1" />
+                          <ArrowRight className="w-4 h-4 text-muted-fg transition-transform group-hover:translate-x-1" />
                         )}
                       </div>
                     </button>
@@ -477,23 +478,23 @@ const CorrelativeAnalytics: React.FC = () => {
         {/* MAIN CONTENT AREA */}
         <div className="flex-1 min-w-0 flex flex-col gap-6">
           {/* Main Chart Card */}
-          <div className="bg-white dark:bg-dark-surface rounded-[2.5rem] border border-gray-100 dark:border-dark-border p-8 shadow-xs flex flex-col h-full">
-            <div className="flex flex-col md:flex-row justify-between items-start gap-6 mb-10">
-              <div>
-                <div className="flex items-center gap-3 mb-2">
+          <div className="bg-white dark:bg-dark-surface rounded-[2.5rem] border border-gray-100 dark:border-dark-border p-4 sm:p-8 shadow-xs flex flex-col h-full min-w-0">
+            <div className="flex flex-col md:flex-row justify-between items-start gap-6 mb-10 min-w-0">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-3 mb-2">
                   <h2 className="text-3xl font-black text-brand-navy dark:text-dark-text tracking-tight">{t('analytics.visualizer')}</h2>
-                  <div className="px-2 py-0.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-[9px] font-black uppercase rounded-sm border border-indigo-100 dark:border-indigo-800">{t('analytics.high_res')}</div>
+                  <div className="px-2 py-0.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-300 text-[9px] font-black uppercase rounded-sm border border-indigo-100 dark:border-indigo-800">{t('analytics.high_res')}</div>
                 </div>
                 
                 <div className="flex flex-wrap items-center gap-4">
-                  <div className="flex items-center gap-2 text-sm text-gray-500 font-medium bg-gray-50 dark:bg-dark-bg px-4 py-1.5 rounded-full border border-gray-100 dark:border-dark-border">
-                    <Calendar className="w-4 h-4 text-blue-500" aria-hidden="true" />
-                    <label htmlFor="correlative-date-range" className="text-xs uppercase font-black tracking-widest text-gray-400 mr-2">{t('analytics.timeline')}</label>
+                  <div className="flex max-w-full flex-wrap items-center gap-2 text-sm text-muted-fg font-medium bg-gray-50 dark:bg-dark-bg px-4 py-1.5 rounded-full border border-gray-100 dark:border-dark-border">
+                    <Calendar className="w-4 h-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+                    <label htmlFor="correlative-date-range" className="text-xs uppercase font-black tracking-widest text-muted-fg mr-2">{t('analytics.timeline')}</label>
                     <select 
                       id="correlative-date-range"
                       value={dateRange}
                       onChange={(e) => setDateRange(e.target.value)}
-                      className="bg-transparent border-none text-blue-600 font-black text-xs p-0 focus:ring-0 cursor-pointer uppercase tracking-widest"
+                      className="bg-transparent border-none text-blue-600 dark:text-blue-400 font-black text-xs p-0 focus:ring-0 cursor-pointer uppercase tracking-widest"
                     >
                       {DATE_RANGES.map(range => (
                         <option key={range.id} value={range.id}>{t(range.label)}</option>
@@ -501,7 +502,7 @@ const CorrelativeAnalytics: React.FC = () => {
                     </select>
                   </div>
                   <div className="h-4 w-px bg-gray-200 dark:bg-dark-border hidden md:block" />
-                  <div className="flex items-center gap-2 text-[10px] font-black text-emerald-600 uppercase tracking-widest bg-emerald-50 dark:bg-emerald-900/30 px-4 py-1.5 rounded-full border border-emerald-100 dark:border-emerald-800">
+                  <div className="flex items-center gap-2 text-[10px] font-black text-emerald-700 dark:text-emerald-400 uppercase tracking-widest bg-emerald-50 dark:bg-emerald-900/30 px-4 py-1.5 rounded-full border border-emerald-100 dark:border-emerald-800">
                     <Activity className="w-3 h-3" />{t('analytics.feature_normalized')}</div>
                 </div>
               </div>
@@ -510,7 +511,7 @@ const CorrelativeAnalytics: React.FC = () => {
                  <button 
                   type="button"
                   onClick={() => window.print()}
-                  className="p-3 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-dark-bg rounded-2xl transition-all border border-gray-100 dark:border-dark-border group"
+                  className="p-3 text-muted-fg hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-dark-bg rounded-2xl transition-all border border-gray-100 dark:border-dark-border group"
                   title={t('analytics.print')}
                   aria-label={t('analytics.print')}
                  >
@@ -519,7 +520,7 @@ const CorrelativeAnalytics: React.FC = () => {
                  <button 
                   type="button"
                   onClick={loadData}
-                  className="p-3 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-dark-bg rounded-2xl transition-all border border-gray-100 dark:border-dark-border group"
+                  className="p-3 text-muted-fg hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-dark-bg rounded-2xl transition-all border border-gray-100 dark:border-dark-border group"
                   title={t('analytics.reload')}
                   aria-label={t('analytics.reload')}
                  >
@@ -529,18 +530,15 @@ const CorrelativeAnalytics: React.FC = () => {
             </div>
 
             {isLoading ? (
-              <div className="flex-1 flex flex-col items-center justify-center py-40">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-6"></div>
-                <p className="text-gray-400 font-black uppercase tracking-[0.3em] text-[10px]">{t('analytics.syncing')}</p>
-              </div>
+              <LoadingState variant="section" message={t('analytics.syncing')} />
             ) : selectedBiomarkers.length === 0 ? (
               <div className="flex-1 flex flex-col items-center justify-center py-40 text-center">
                 <div className="w-32 h-32 bg-gray-50 dark:bg-dark-bg rounded-[3rem] flex items-center justify-center mb-8 border-2 border-dashed border-gray-200 dark:border-dark-border relative group">
                   <div className="absolute inset-0 bg-blue-500/5 rounded-[3rem] scale-0 group-hover:scale-100 transition-transform duration-500" />
-                  <Activity className="w-12 h-12 text-gray-300 group-hover:text-blue-400 transition-colors" />
+                  <Activity className="w-12 h-12 text-muted-fg group-hover:text-blue-400 transition-colors" />
                 </div>
                 <h3 className="text-2xl font-black text-gray-900 dark:text-dark-text tracking-tight uppercase mb-3">{t('analytics.empty_title')}</h3>
-                <p className="text-gray-400 max-w-sm mx-auto font-bold text-sm leading-relaxed uppercase tracking-tighter">{t('analytics.empty_desc')}</p>
+                <p className="text-muted-fg max-w-sm mx-auto font-bold text-sm leading-relaxed uppercase tracking-tighter">{t('analytics.empty_desc')}</p>
               </div>
             ) : (
               <div className="flex-1 min-h-[500px]">
@@ -559,9 +557,9 @@ const CorrelativeAnalytics: React.FC = () => {
                   <div className="relative z-10">
                     <div className="flex items-center gap-3 mb-6">
                       <div className="w-8 h-8 bg-blue-500/20 rounded-lg flex items-center justify-center border border-blue-500/30">
-                        <Sparkles className="w-4 h-4 text-blue-400" />
+                        <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                       </div>
-                      <p className="text-[10px] font-black uppercase tracking-[0.4em] text-blue-400">{t('analytics.engine')}</p>
+                      <p className="text-[10px] font-black uppercase tracking-[0.4em] text-blue-600 dark:text-blue-400">{t('analytics.engine')}</p>
                     </div>
                     
                     <div className="mb-8">
@@ -570,7 +568,7 @@ const CorrelativeAnalytics: React.FC = () => {
                           {correlationScore.toFixed(3)}
                         </h4>
                         <div className="mb-2">
-                          <p className="text-gray-400 font-black uppercase text-[10px] tracking-widest leading-none">{t('analytics.pearson')}</p>
+                          <p className="text-muted-fg font-black uppercase text-[10px] tracking-widest leading-none">{t('analytics.pearson')}</p>
                         </div>
                       </div>
                       
@@ -589,10 +587,10 @@ const CorrelativeAnalytics: React.FC = () => {
                           }}
                         />
                       </div>
-                      <div className="flex justify-between mt-3 text-[9px] font-black text-gray-500 uppercase tracking-widest">
+                      <div className="flex justify-between mt-3 text-[9px] font-black text-muted-fg uppercase tracking-widest">
                         <div className="flex flex-col items-start">
                           <span>{t('analytics.inverse')}</span>
-                          <span className="text-orange-500/50">-1.0</span>
+                          <span className="text-orange-700 dark:text-orange-400">-1.0</span>
                         </div>
                         <div className="flex flex-col items-center">
                           <span>{t('analytics.neutral')}</span>
@@ -600,22 +598,22 @@ const CorrelativeAnalytics: React.FC = () => {
                         </div>
                         <div className="flex flex-col items-end">
                           <span>{t('analytics.direct')}</span>
-                          <span className="text-blue-500/50">+1.0</span>
+                          <span className="text-blue-700 dark:text-blue-400">+1.0</span>
                         </div>
                       </div>
                     </div>
 
                     <div className="flex flex-col gap-4">
                        <div className={`inline-flex items-center gap-3 px-6 py-3 rounded-2xl border font-black uppercase text-xs tracking-widest w-fit ${
-                         Math.abs(correlationScore) > 0.6 ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' : 'bg-blue-500/10 border-blue-500/30 text-blue-400'
+                         Math.abs(correlationScore) > 0.6 ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-400' : 'bg-blue-500/10 border-blue-500/30 text-blue-600 dark:text-blue-400'
                        }`}>
                           {getCorrelationLabel(correlationScore)}
                        </div>
                        
                        <div className="flex items-start gap-4 p-5 bg-white/5 rounded-3xl backdrop-blur-md border border-white/10 mt-2">
-                        <Info className="w-5 h-5 text-blue-400 shrink-0 mt-0.5" />
+                        <Info className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
                         <div className="space-y-2">
-                          <p className="text-xs text-blue-50/70 leading-relaxed font-bold">
+                          <p className="text-xs text-white leading-relaxed font-bold">
                             This statistical analysis examines the linear relationship between {selectedBiomarkers[0].toUpperCase()} and {selectedBiomarkers[1].toUpperCase()}. 
                             A score closer to ±1 indicates a predictable co-movement pattern.
                           </p>
@@ -624,7 +622,7 @@ const CorrelativeAnalytics: React.FC = () => {
                               onClick={() => {
                                 navigator.clipboard.writeText(`Health Assistant Correlation Index: ${correlationScore.toFixed(3)} (${getCorrelationLabel(correlationScore)}) for ${selectedBiomarkers[0]} vs ${selectedBiomarkers[1]}`);
                               }}
-                              className="text-[10px] text-blue-400 hover:text-blue-300 font-black uppercase tracking-[0.2em] flex items-center gap-1.5 transition-colors"
+                              className="text-[10px] text-blue-600 dark:text-blue-400 hover:text-blue-300 font-black uppercase tracking-[0.2em] flex items-center gap-1.5 transition-colors"
                             >
                               <Plus className="w-3 h-3 rotate-45" /> {/* Using Plus as a placeholder for copy if clipboard icon not available, but let's use a standard string */}
                               Copy Index result
@@ -638,14 +636,14 @@ const CorrelativeAnalytics: React.FC = () => {
              ) : selectedBiomarkers.length > 2 ? (
                <div className="bg-white dark:bg-dark-surface rounded-[2.5rem] border border-gray-100 dark:border-dark-border p-10 flex flex-col justify-center shadow-xs">
                   <div className="flex items-center gap-3 mb-4">
-                    <Activity className="w-5 h-5 text-indigo-500" />
+                    <Activity className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
                     <h3 className="text-sm font-black text-gray-900 dark:text-dark-text uppercase tracking-widest">{t('analytics.multivariate')}</h3>
                   </div>
-                  <p className="text-gray-500 font-medium text-sm leading-relaxed mb-6">
+                  <p className="text-muted-fg font-medium text-sm leading-relaxed mb-6">
                     {t('analytics.multivariate_desc', { count: selectedBiomarkers.length })}
                   </p>
                   <div className="flex items-center gap-2">
-                     <div className="px-3 py-1 bg-gray-50 dark:bg-dark-bg rounded-lg border border-gray-100 dark:border-dark-border text-[10px] font-black text-gray-400 uppercase">{t('analytics.tip_two')}</div>
+                     <div className="px-3 py-1 bg-gray-50 dark:bg-dark-bg rounded-lg border border-gray-100 dark:border-dark-border text-[10px] font-black text-muted-fg uppercase">{t('analytics.tip_two')}</div>
                   </div>
                </div>
              ) : (
@@ -653,19 +651,19 @@ const CorrelativeAnalytics: React.FC = () => {
                   <div className="w-16 h-16 bg-gray-50 dark:bg-dark-bg rounded-2xl flex items-center justify-center mb-4">
                     <Sparkles className="w-8 h-8 text-gray-200" />
                   </div>
-                  <h3 className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em]">{t('analytics.select_two')}</h3>
+                  <h3 className="text-[10px] font-black text-muted-fg uppercase tracking-[0.2em]">{t('analytics.select_two')}</h3>
                </div>
              )}
              
              <div className="bg-white dark:bg-dark-surface rounded-[2.5rem] border border-gray-100 dark:border-dark-border p-10 shadow-xs">
                 <h3 className="text-xs font-black text-gray-900 dark:text-dark-text uppercase tracking-widest mb-8 flex items-center gap-2">
-                  <Activity className="w-4 h-4 text-green-500" />{t('analytics.methodology')}</h3>
+                  <Activity className="w-4 h-4 text-green-700 dark:text-green-400" />{t('analytics.methodology')}</h3>
                 <ul className="space-y-6">
                    <li className="flex gap-5 group">
                       <div className="w-2 h-2 rounded-full bg-blue-500 mt-2 shrink-0 group-hover:scale-150 transition-transform" />
                       <div>
                         <p className="text-xs font-black text-gray-900 dark:text-dark-text uppercase tracking-wider mb-1">{t('analytics.normalization')}</p>
-                        <p className="text-xs text-gray-500 dark:text-dark-muted font-bold leading-relaxed">
+                        <p className="text-xs text-muted-fg dark:text-dark-muted font-bold leading-relaxed">
                           {t('analytics.normalization_desc')}
                         </p>
                       </div>
@@ -674,7 +672,7 @@ const CorrelativeAnalytics: React.FC = () => {
                       <div className="w-2 h-2 rounded-full bg-amber-500 mt-2 shrink-0 group-hover:scale-150 transition-transform" />
                       <div>
                         <p className="text-xs font-black text-gray-900 dark:text-dark-text uppercase tracking-wider mb-1">{t('analytics.sampling')}</p>
-                        <p className="text-xs text-gray-500 dark:text-dark-muted font-bold leading-relaxed">
+                        <p className="text-xs text-muted-fg dark:text-dark-muted font-bold leading-relaxed">
                           {t('analytics.sampling_desc')}
                         </p>
                       </div>

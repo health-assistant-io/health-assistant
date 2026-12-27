@@ -716,7 +716,7 @@ export const CatalogWorkspace: React.FC = () => {
             className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${
               tab === tb.id
                 ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-                : 'border-transparent text-gray-500 hover:text-gray-700'
+                : 'border-transparent text-muted-fg hover:text-gray-700'
             }`}
           >
             {tb.label}
@@ -747,7 +747,7 @@ export const CatalogWorkspace: React.FC = () => {
                 />
               </>
             ) : (
-              <span className="text-xs text-gray-400 flex items-center gap-1.5">
+              <span className="text-xs text-muted-fg flex items-center gap-1.5">
                 <InfoIcon className="w-3.5 h-3.5" />
                 {t('catalogs.preview_none', 'Select an item to preview')}
               </span>
@@ -761,7 +761,7 @@ export const CatalogWorkspace: React.FC = () => {
                   setIsNew(false);
                 }}
                 title={t('catalogs.edit', 'Edit')}
-                className="p-1.5 text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md"
+                className="p-1.5 text-muted-fg hover:text-blue-600 dark:hover:text-blue-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md"
               >
                 <Edit3 className="w-4 h-4" />
               </button>
@@ -776,14 +776,14 @@ export const CatalogWorkspace: React.FC = () => {
                   setHistoryItem({ id: String(selectedItem.id), name: labelField(selectedItem) })
                 }
                 title={t('catalogs.audit_history_title', 'History')}
-                className="p-1.5 text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md"
+                className="p-1.5 text-muted-fg hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md"
               >
                 <HistoryIcon className="w-4 h-4" />
               </button>
               <button
                 onClick={() => handleDelete(selectedItem)}
                 title={t('common.delete', 'Delete')}
-                className="p-1.5 text-gray-500 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md"
+                className="p-1.5 text-muted-fg hover:text-red-600 dark:hover:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -791,7 +791,7 @@ export const CatalogWorkspace: React.FC = () => {
                 <button
                   onClick={() => handleRestore(selectedItem)}
                   title={t('catalogs.restore', 'Restore')}
-                  className="p-1.5 text-gray-500 dark:text-gray-400 hover:text-green-600 dark:hover:text-green-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md"
+                  className="p-1.5 text-muted-fg hover:text-green-600 dark:hover:text-green-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md"
                 >
                   <RotateCcw className="w-4 h-4" />
                 </button>
@@ -800,7 +800,7 @@ export const CatalogWorkspace: React.FC = () => {
                 <a
                   href={domainRoute(selectedItem)!}
                   title={t('catalogs.open_in_domain', 'Open in domain view')}
-                  className="p-1.5 text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md"
+                  className="p-1.5 text-muted-fg hover:text-blue-600 dark:hover:text-blue-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md"
                 >
                   <ExternalLink className="w-4 h-4" />
                 </a>
@@ -876,7 +876,7 @@ export const CatalogWorkspace: React.FC = () => {
                   setEditing({ ...selectedItem });
                   setIsNew(false);
                 }}
-                className="p-1.5 text-gray-500 hover:text-blue-500"
+                className="p-1.5 text-muted-fg hover:text-blue-500"
                 title={t('catalogs.edit', 'Edit')}
               >
                 <Edit3 className="w-4 h-4" />
@@ -885,14 +885,14 @@ export const CatalogWorkspace: React.FC = () => {
                 onClick={() =>
                   setHistoryItem({ id: String(selectedItem.id), name: labelField(selectedItem) })
                 }
-                className="p-1.5 text-gray-500 hover:text-indigo-500"
+                className="p-1.5 text-muted-fg hover:text-indigo-500"
                 title={t('catalogs.audit_history_title', 'History')}
               >
                 <HistoryIcon className="w-4 h-4" />
               </button>
               <button
                 onClick={() => handleDelete(selectedItem)}
-                className="p-1.5 text-gray-500 hover:text-red-500"
+                className="p-1.5 text-muted-fg hover:text-red-500"
                 title={t('common.delete', 'Delete')}
               >
                 <Trash2 className="w-4 h-4" />
@@ -1059,7 +1059,7 @@ export const CatalogWorkspace: React.FC = () => {
             </div>
             )
           ) : (
-            <p className="text-sm text-gray-500">{t('catalogs.select_type', 'Select a catalog type.')}</p>
+            <p className="text-sm text-muted-fg">{t('catalogs.select_type', 'Select a catalog type.')}</p>
           )}
         </>
       )}

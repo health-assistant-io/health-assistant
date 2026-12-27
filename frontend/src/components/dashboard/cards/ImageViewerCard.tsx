@@ -68,7 +68,7 @@ export const ImageViewerCard = React.forwardRef((props: any, ref: any) => {
       {isEditMode && onRemove && (
         <button 
           onClick={(e) => { e.stopPropagation(); onRemove(id); }}
-          className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity z-60 hover:bg-red-600 active:scale-95"
+          className="absolute -top-2 -right-2 bg-red-600 text-white rounded-full p-1 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity z-60 hover:bg-red-600 active:scale-95"
         >
           <X className="w-3 h-3" />
         </button>
@@ -79,7 +79,7 @@ export const ImageViewerCard = React.forwardRef((props: any, ref: any) => {
           to="/documents"
           title={t('dashboard.cards.image_viewer')}
           titleClassName="text-lg font-bold text-gray-900 dark:text-dark-text"
-          icon={<ImageIcon className="w-5 h-5 text-blue-500" />}
+          icon={<ImageIcon className="w-5 h-5 text-blue-600" />}
         />
         {studies.length > 1 && (
           <div className="flex items-center space-x-1">
@@ -87,16 +87,16 @@ export const ImageViewerCard = React.forwardRef((props: any, ref: any) => {
               onClick={prevSlide}
               className="p-1 hover:bg-gray-100 dark:hover:bg-dark-border rounded-full transition-colors"
             >
-              <ChevronLeft className="w-4 h-4 text-gray-400" />
+              <ChevronLeft className="w-4 h-4 text-muted-fg" />
             </button>
-            <span className="text-[10px] font-bold text-gray-400 dark:text-dark-muted">
+            <span className="text-[10px] font-bold text-muted-fg dark:text-dark-muted">
               {currentIndex + 1} / {studies.length}
             </span>
             <button 
               onClick={nextSlide}
               className="p-1 hover:bg-gray-100 dark:hover:bg-dark-border rounded-full transition-colors"
             >
-              <ChevronRight className="w-4 h-4 text-gray-400" />
+              <ChevronRight className="w-4 h-4 text-muted-fg" />
             </button>
           </div>
         )}
@@ -139,7 +139,7 @@ export const ImageViewerCard = React.forwardRef((props: any, ref: any) => {
                 <h4 className="font-bold text-gray-900 dark:text-dark-text truncate text-sm leading-tight mb-1">
                   {currentStudy.title}
                 </h4>
-                <p className="text-xs text-gray-400 dark:text-dark-muted font-medium">
+                <p className="text-xs text-muted-fg dark:text-dark-muted font-medium">
                   {new Date(currentStudy.date).toLocaleDateString(undefined, { 
                     year: 'numeric', 
                     month: 'short', 
@@ -163,14 +163,14 @@ export const ImageViewerCard = React.forwardRef((props: any, ref: any) => {
                   <>
                     <button 
                       onClick={(e) => handleDownload(e, currentStudy.id, currentStudy.title)}
-                      className="p-1.5 bg-gray-50 dark:bg-dark-bg text-gray-400 dark:text-dark-muted rounded-xl hover:bg-gray-100 dark:hover:bg-dark-border hover:text-gray-600 dark:hover:text-dark-text transition-colors border border-transparent"
+                      className="p-1.5 bg-gray-50 dark:bg-dark-bg text-muted-fg dark:text-dark-muted rounded-xl hover:bg-gray-100 dark:hover:bg-dark-border hover:text-gray-600 dark:hover:text-dark-text transition-colors border border-transparent"
                       title={t('common.download')}
                     >
                       <Download className="w-3.5 h-3.5" />
                     </button>
                     <button 
                       onClick={() => navigate(`/documents/${currentStudy.id}`)}
-                      className="p-1.5 bg-gray-50 dark:bg-dark-bg text-gray-400 dark:text-dark-muted rounded-xl hover:bg-gray-100 dark:hover:bg-dark-border hover:text-gray-600 dark:hover:text-dark-text transition-colors border border-transparent"
+                      className="p-1.5 bg-gray-50 dark:bg-dark-bg text-muted-fg dark:text-dark-muted rounded-xl hover:bg-gray-100 dark:hover:bg-dark-border hover:text-gray-600 dark:hover:text-dark-text transition-colors border border-transparent"
                       title={t('common.view_original')}
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
@@ -182,8 +182,8 @@ export const ImageViewerCard = React.forwardRef((props: any, ref: any) => {
           </div>
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center opacity-40 bg-gray-50 dark:bg-dark-bg rounded-2xl border border-dashed border-gray-200 dark:border-dark-border py-8">
-            <ImageIcon className="w-12 h-12 text-gray-300 dark:text-dark-muted mb-2" />
-            <p className="text-sm font-bold text-gray-500 dark:text-dark-muted">{t('dashboard.status.no_imaging')}</p>
+            <ImageIcon className="w-12 h-12 text-muted-fg dark:text-dark-muted mb-2" />
+            <p className="text-sm font-bold text-muted-fg dark:text-dark-muted">{t('dashboard.status.no_imaging')}</p>
           </div>
         )}
       </div>

@@ -214,15 +214,15 @@ function TenantDetail() {
         <span
           className={`px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-widest border ${
             detail.is_active
-              ? 'bg-green-50 dark:bg-green-900/20 text-green-600 border-green-100 dark:border-green-800'
-              : 'bg-red-50 dark:bg-red-900/20 text-red-600 border-red-100 dark:border-red-800'
+              ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border-green-100 dark:border-green-800'
+              : 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 border-red-100 dark:border-red-800'
           }`}
         >
           {detail.is_active ? t('admin.tenants.status_active') : t('admin.tenants.status_inactive')}
         </span>
-        <span className="text-xs text-gray-400 font-mono">{detail.id}</span>
+        <span className="text-xs text-muted-fg font-mono">{detail.id}</span>
         {detail.owner && (
-          <span className="text-xs text-gray-500">
+          <span className="text-xs text-muted-fg">
             {t('admin.tenants.owner')}: <strong>{detail.owner.email}</strong>
           </span>
         )}
@@ -240,7 +240,7 @@ function TenantDetail() {
               className={`flex items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 -mb-px transition-colors ${
                 isActive
                   ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
-                  : 'border-transparent text-gray-400 hover:text-gray-700 dark:hover:text-dark-text'
+                  : 'border-transparent text-muted-fg hover:text-gray-700 dark:hover:text-dark-text'
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -274,7 +274,7 @@ function TenantDetail() {
         <>
           <form onSubmit={handleSaveSettings} className="bg-white dark:bg-dark-surface p-6 rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border space-y-5">
           <div>
-            <label className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2">
+            <label className="block text-xs font-black text-muted-fg uppercase tracking-widest mb-2">
               {t('admin.tenants.field_name')}
             </label>
             <input
@@ -286,7 +286,7 @@ function TenantDetail() {
             />
           </div>
           <div>
-            <label className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2">
+            <label className="block text-xs font-black text-muted-fg uppercase tracking-widest mb-2">
               {t('admin.tenants.field_slug')}
             </label>
             <input
@@ -297,7 +297,7 @@ function TenantDetail() {
             />
           </div>
           <div>
-            <label className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2">
+            <label className="block text-xs font-black text-muted-fg uppercase tracking-widest mb-2">
               {t('admin.tenants.field_description')}
             </label>
             <textarea
@@ -308,12 +308,12 @@ function TenantDetail() {
             />
           </div>
           <div>
-            <label className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2">
+            <label className="block text-xs font-black text-muted-fg uppercase tracking-widest mb-2">
               {t('admin.tenants.field_settings')}
             </label>
             <textarea
               rows={8}
-              className="w-full px-4 py-3 bg-gray-900 text-green-400 border border-gray-800 rounded-xl focus:ring-4 focus:ring-indigo-500/10 outline-hidden font-mono text-sm"
+              className="w-full px-4 py-3 bg-gray-900 text-green-300 border border-gray-800 rounded-xl focus:ring-4 focus:ring-indigo-500/10 outline-hidden font-mono text-sm"
               value={form.settings}
               onChange={(e) => setForm({ ...form, settings: e.target.value })}
               spellCheck={false}
@@ -380,7 +380,7 @@ function TenantDetail() {
               <p className="text-sm text-gray-700 dark:text-dark-text">
                 {t('admin.tenants.delete_warning', { name: detail.name })}
               </p>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-muted-fg">
                 {t('admin.tenants.delete_type_to_confirm')}
               </p>
               <input
@@ -394,7 +394,7 @@ function TenantDetail() {
               <div className="flex gap-3 pt-2">
                 <button
                   onClick={() => setDeleteModalOpen(false)}
-                  className="flex-1 px-4 py-3 border border-gray-100 dark:border-dark-border rounded-xl font-bold text-xs uppercase tracking-widest text-gray-500 hover:bg-gray-50 dark:hover:bg-dark-border"
+                  className="flex-1 px-4 py-3 border border-gray-100 dark:border-dark-border rounded-xl font-bold text-xs uppercase tracking-widest text-muted-fg hover:bg-gray-50 dark:hover:bg-dark-border"
                 >
                   {t('admin.tenants.cancel')}
                 </button>
@@ -432,7 +432,7 @@ function OverviewPanel({ detail }: { detail: TenantDetail }) {
     <div className="space-y-6">
       {detail.description && (
         <div className="bg-white dark:bg-dark-surface p-5 rounded-2xl border border-gray-100 dark:border-dark-border">
-          <p className="text-xs font-black text-gray-400 uppercase tracking-widest mb-2">
+          <p className="text-xs font-black text-muted-fg uppercase tracking-widest mb-2">
             {t('admin.tenants.field_description')}
           </p>
           <p className="text-sm text-gray-700 dark:text-dark-text">{detail.description}</p>
@@ -448,10 +448,10 @@ function OverviewPanel({ detail }: { detail: TenantDetail }) {
             >
               <div className="flex items-center justify-between mb-2">
                 <Icon className={`w-5 h-5 text-${c.color}-500`} />
-                {c.sub && <span className="text-[10px] text-gray-400 font-bold">{c.sub}</span>}
+                {c.sub && <span className="text-[10px] text-muted-fg font-bold">{c.sub}</span>}
               </div>
               <p className="text-2xl font-black text-brand-navy dark:text-dark-text">{formatNumber(c.value)}</p>
-              <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mt-1">{c.label}</p>
+              <p className="text-[10px] font-black text-muted-fg uppercase tracking-widest mt-1">{c.label}</p>
             </div>
           );
         })}
@@ -529,7 +529,7 @@ function UsersPanel({ tenantId }: { tenantId: string }) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-xs text-gray-400">{total} {t('admin.tenants.users_total')}</p>
+        <p className="text-xs text-muted-fg">{total} {t('admin.tenants.users_total')}</p>
         <button
           onClick={() => { setInviteOpen(true); setInviteResult(null); }}
           className="flex items-center gap-1.5 px-3 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 text-xs font-bold"
@@ -542,7 +542,7 @@ function UsersPanel({ tenantId }: { tenantId: string }) {
       <div className="bg-white dark:bg-dark-surface rounded-2xl border border-gray-100 dark:border-dark-border overflow-x-auto">
         <table className="w-full">
           <thead>
-            <tr className="bg-gray-50 dark:bg-dark-bg text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">
+            <tr className="bg-gray-50 dark:bg-dark-bg text-left text-[10px] font-black text-muted-fg uppercase tracking-widest">
               <th className="px-4 py-3">{t('admin.tenants.col_email')}</th>
               <th className="px-4 py-3">{t('admin.tenants.col_role')}</th>
               <th className="px-4 py-3">{t('admin.tenants.col_status')}</th>
@@ -571,14 +571,14 @@ function UsersPanel({ tenantId }: { tenantId: string }) {
                     onClick={() => handleActiveToggle(u)}
                     className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase border ${
                       u.is_active
-                        ? 'bg-green-50 dark:bg-green-900/20 text-green-600 border-green-100 dark:border-green-800'
-                        : 'bg-gray-100 dark:bg-dark-border text-gray-500 border-gray-200 dark:border-dark-border'
+                        ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border-green-100 dark:border-green-800'
+                        : 'bg-gray-100 dark:bg-dark-border text-muted-fg border-gray-200 dark:border-dark-border'
                     }`}
                   >
                     {u.is_active ? 'Active' : 'Disabled'}
                   </button>
                 </td>
-                <td className="px-4 py-3 text-xs text-gray-400">
+                <td className="px-4 py-3 text-xs text-muted-fg">
                   {u.created_at ? new Date(u.created_at).toLocaleDateString(uiLocale()) : '—'}
                 </td>
                 <td className="px-4 py-3" />
@@ -586,7 +586,7 @@ function UsersPanel({ tenantId }: { tenantId: string }) {
             ))}
             {users.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-sm text-gray-400">
+                <td colSpan={5} className="px-4 py-8 text-center text-sm text-muted-fg">
                   {t('admin.tenants.no_users')}
                 </td>
               </tr>
@@ -606,7 +606,7 @@ function UsersPanel({ tenantId }: { tenantId: string }) {
             </div>
             <form onSubmit={handleInvite} className="p-6 space-y-4">
               <div>
-                <label className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2">{t('admin.tenant_email_optional')}</label>
+                <label className="block text-xs font-black text-muted-fg uppercase tracking-widest mb-2">{t('admin.tenant_email_optional')}</label>
                 <input
                   type="email"
                   className="w-full px-4 py-3 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-xl dark:text-dark-text"
@@ -616,7 +616,7 @@ function UsersPanel({ tenantId }: { tenantId: string }) {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="tenant-invite-role" className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2">{t('admin.role')}</label>
+                  <label htmlFor="tenant-invite-role" className="block text-xs font-black text-muted-fg uppercase tracking-widest mb-2">{t('admin.role')}</label>
                   <select
                     id="tenant-invite-role"
                     className="w-full px-4 py-3 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-xl dark:text-dark-text font-bold"
@@ -629,7 +629,7 @@ function UsersPanel({ tenantId }: { tenantId: string }) {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2">{t('admin.tenant_expires_days')}</label>
+                  <label className="block text-xs font-black text-muted-fg uppercase tracking-widest mb-2">{t('admin.tenant_expires_days')}</label>
                   <input
                     type="number"
                     min={1}
@@ -641,7 +641,7 @@ function UsersPanel({ tenantId }: { tenantId: string }) {
                 </div>
               </div>
               {inviteResult && (
-                <div className="bg-gray-900 text-green-400 p-3 rounded-xl font-mono text-xs break-all relative">
+                <div className="bg-gray-900 text-green-300 p-3 rounded-xl font-mono text-xs break-all relative">
                   <button
                     type="button"
                     onClick={() => navigator.clipboard.writeText(inviteResult)}
@@ -705,12 +705,12 @@ function AuditPanel({ tenantId }: { tenantId: string }) {
           onChange={(e) => setActionFilter(e.target.value)}
           className="px-3 py-2 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-lg text-xs dark:text-dark-text w-64"
         />
-        <span className="text-xs text-gray-400">{total} entries</span>
+        <span className="text-xs text-muted-fg">{total} entries</span>
       </div>
       <div className="bg-white dark:bg-dark-surface rounded-2xl border border-gray-100 dark:border-dark-border overflow-x-auto">
         <table className="w-full">
           <thead>
-            <tr className="bg-gray-50 dark:bg-dark-bg text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">
+            <tr className="bg-gray-50 dark:bg-dark-bg text-left text-[10px] font-black text-muted-fg uppercase tracking-widest">
               <th className="px-4 py-3">When</th>
               <th className="px-4 py-3">Action</th>
               <th className="px-4 py-3">Resource</th>
@@ -723,12 +723,12 @@ function AuditPanel({ tenantId }: { tenantId: string }) {
               const after = e.new_value;
               return (
                 <tr key={e.id} className="align-top hover:bg-gray-50 dark:hover:bg-dark-bg/50">
-                  <td className="px-4 py-3 text-xs text-gray-400 whitespace-nowrap">
+                  <td className="px-4 py-3 text-xs text-muted-fg whitespace-nowrap">
                     {e.created_at ? formatTimestamp(new Date(e.created_at)) : '—'}
                   </td>
                   <td className="px-4 py-3 text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400">{e.action}</td>
-                  <td className="px-4 py-3 text-xs text-gray-500">{e.resource_type}{e.resource_id ? ` / ${e.resource_id.slice(0, 8)}…` : ''}</td>
-                  <td className="px-4 py-3 text-[10px] text-gray-400 font-mono max-w-md">
+                  <td className="px-4 py-3 text-xs text-muted-fg">{e.resource_type}{e.resource_id ? ` / ${e.resource_id.slice(0, 8)}…` : ''}</td>
+                  <td className="px-4 py-3 text-[10px] text-muted-fg font-mono max-w-md">
                     {(before || after) && (
                       <pre className="whitespace-pre-wrap break-all max-h-20 overflow-y-auto">
                         {before ? `- ${JSON.stringify(before).slice(0, 200)}\n` : ''}
@@ -740,7 +740,7 @@ function AuditPanel({ tenantId }: { tenantId: string }) {
               );
             })}
             {entries.length === 0 && (
-              <tr><td colSpan={4} className="px-4 py-8 text-center text-sm text-gray-400">{t('admin.tenant_no_audit')}</td></tr>
+              <tr><td colSpan={4} className="px-4 py-8 text-center text-sm text-muted-fg">{t('admin.tenant_no_audit')}</td></tr>
             )}
           </tbody>
         </table>

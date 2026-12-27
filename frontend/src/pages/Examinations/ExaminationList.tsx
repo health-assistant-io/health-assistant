@@ -510,7 +510,7 @@ function ExaminationList() {
           />
         </div>
       )}
-      <h3 className="text-xs font-bold text-gray-400 dark:text-dark-muted uppercase tracking-wider">{t('examinations.history_timeline')} ({filteredExaminations.length})</h3>
+      <h3 className="text-xs font-bold text-muted-fg dark:text-dark-muted uppercase tracking-wider">{t('examinations.history_timeline')} ({filteredExaminations.length})</h3>
       <div className="ml-auto">
         { (searchTerm || categoryFilter.isActive || dateFilter !== 'All Time') && (
           <button 
@@ -533,7 +533,7 @@ function ExaminationList() {
   const List = loading ? (
     <LoadingState variant="mini" showText={true} message={t('examinations.syncing')} />
   ) : filteredExaminations.length === 0 ? (
-    <p className="text-gray-500 dark:text-dark-muted text-sm">{t('examinations.no_exams')}</p>
+    <p className="text-muted-fg dark:text-dark-muted text-sm">{t('examinations.no_exams')}</p>
   ) : (
     <div className="relative w-full min-w-0">
       <ListSurface>
@@ -563,7 +563,7 @@ function ExaminationList() {
           <button
             onClick={handleLoadMore}
             disabled={loadingMore}
-            className="flex items-center space-x-2 rounded-xl border border-gray-200 bg-white px-6 py-2 text-xs font-bold text-gray-500 transition-all hover:bg-gray-50 active:scale-95 disabled:opacity-50 dark:border-dark-border dark:bg-dark-surface dark:hover:bg-dark-bg"
+            className="flex items-center space-x-2 rounded-xl border border-gray-200 bg-white px-6 py-2 text-xs font-bold text-muted-fg transition-all hover:bg-gray-50 active:scale-95 disabled:opacity-50 dark:border-dark-border dark:bg-dark-surface dark:hover:bg-dark-bg"
           >
             {loadingMore ? (
               <div className="flex items-center space-x-2">
@@ -613,7 +613,7 @@ function ExaminationList() {
               <button 
                 onClick={handleBulkDelete}
                 disabled={isDeleting}
-                className="flex items-center space-x-2 px-3 py-1.5 bg-red-50 dark:bg-red-900/10 text-red-600 dark:text-red-400 border border-red-100 dark:border-red-900/20 rounded-xl font-bold text-xs hover:bg-red-100 dark:hover:bg-red-900/20 transition-all active:scale-95 disabled:opacity-50"
+                className="flex items-center space-x-2 px-3 py-1.5 bg-red-50 dark:bg-red-900/10 text-red-700 dark:text-red-400 border border-red-100 dark:border-red-900/20 rounded-xl font-bold text-xs hover:bg-red-100 dark:hover:bg-red-900/20 transition-all active:scale-95 disabled:opacity-50"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>{t('common.delete')} ({selectedIds.length})</span>
@@ -621,10 +621,12 @@ function ExaminationList() {
             )}
 
             <button
+              type="button"
               onClick={() => {
                 setIsEditMode(!isEditMode);
                 setSelectedIds([]);
               }}
+              aria-label={isEditMode ? t('examinations.finish_editing') : t('examinations.edit_timeline')}
               className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl font-bold text-sm transition-all shadow-xs active:scale-95 border ${
                 isEditMode 
                   ? 'bg-blue-600 text-white border-blue-700 shadow-lg shadow-blue-200/50' 
@@ -637,9 +639,10 @@ function ExaminationList() {
 
             <div className="relative w-full sm:w-64 hidden md:block">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Calendar className="h-4 w-4 text-gray-400" />
+                <Calendar className="h-4 w-4 text-muted-fg" />
               </div>
               <select
+                aria-label={t('common.date')}
                 className="block w-full pl-10 pr-3 py-2 border border-gray-200 dark:border-dark-border rounded-xl leading-5 bg-white dark:bg-dark-surface dark:text-dark-text focus:outline-hidden focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:text-sm appearance-none"
                 value={dateFilter}
                 onChange={(e) => setDateFilter(e.target.value)}
@@ -652,12 +655,14 @@ function ExaminationList() {
         <option value="Custom Range">{t('common.custom_range', 'Custom Range')}</option>
               </select>
               <div className="absolute inset-y-0 right-0 pr-2 flex items-center pointer-events-none">
-                <ChevronDown className="h-4 w-4 text-gray-400" />
+                <ChevronDown className="h-4 w-4 text-muted-fg" />
               </div>
             </div>
 
             <button 
+              type="button"
               onClick={() => setIsCreateOpen(true)}
+              aria-label={t('common.new_examination')}
               className="w-full sm:w-auto flex items-center justify-center space-x-2 px-6 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all shadow-lg shadow-blue-200/50 dark:shadow-none font-bold active:scale-95 whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
@@ -687,7 +692,7 @@ function ExaminationList() {
       {dateFilter === 'Custom Range' && (
         <div className="flex flex-wrap items-center gap-4 mb-6 bg-gray-50 dark:bg-dark-bg p-4 rounded-xl border border-gray-100 dark:border-dark-border animate-in slide-in-from-top-2 duration-300">
           <div className="flex items-center space-x-2">
-            <span className="text-xs font-bold text-gray-500 dark:text-dark-muted uppercase">{t('common.from', 'From:')}</span>
+            <span className="text-xs font-bold text-muted-fg dark:text-dark-muted uppercase">{t('common.from', 'From:')}</span>
             <DatePicker
               placeholder={t('common.select_date', 'Select date')} 
               className="w-40 px-3 py-1.5 border border-gray-200 dark:border-dark-border rounded-lg text-sm focus-within:ring-1 focus-within:ring-blue-500 outline-hidden dark:bg-dark-surface dark:text-dark-text"
@@ -697,7 +702,7 @@ function ExaminationList() {
             />
           </div>
           <div className="flex items-center space-x-2">
-            <span className="text-xs font-bold text-gray-500 dark:text-dark-muted uppercase">{t('common.to', 'To:')}</span>
+            <span className="text-xs font-bold text-muted-fg dark:text-dark-muted uppercase">{t('common.to', 'To:')}</span>
             <DatePicker
               placeholder={t('common.select_date', 'Select date')} 
               className="w-40 px-3 py-1.5 border border-gray-200 dark:border-dark-border rounded-lg text-sm focus-within:ring-1 focus-within:ring-blue-500 outline-hidden dark:bg-dark-surface dark:text-dark-text"
@@ -711,7 +716,7 @@ function ExaminationList() {
               setCustomRange({ start: '', end: '' });
               setDateFilter('All Time');
             }}
-            className="text-xs font-bold text-red-500 hover:text-red-700 uppercase"
+            className="text-xs font-bold text-red-700 dark:text-red-400 hover:text-red-700 uppercase"
           >
             {t('common.clear_filter', 'Clear Filter')}
           </button>
@@ -766,7 +771,7 @@ function ExaminationList() {
         <div className="fixed inset-0 z-dropdown flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
            <div className="bg-white dark:bg-dark-surface w-full max-w-lg rounded-[2.5rem] p-10 border border-gray-100 dark:border-dark-border relative shadow-2xl">
               <button onClick={() => setSelectedInfo(null)} className="absolute top-6 right-6 p-2 hover:bg-gray-100 dark:hover:bg-dark-bg rounded-full transition-colors">
-                <X className="w-5 h-5 text-gray-400" />
+                <X className="w-5 h-5 text-muted-fg" />
               </button>
               <div className="flex items-center space-x-4 mb-8">
                  <div className="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-2xl">

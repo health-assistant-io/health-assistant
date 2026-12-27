@@ -45,7 +45,7 @@ export function ExtractionStatusLine({ status }: ExtractionStatusLineProps) {
   }
 
   return (
-    <div className="mb-6 flex items-center gap-2 text-xs text-gray-500 dark:text-dark-muted">
+    <div className="mb-6 flex items-center gap-2 text-xs text-muted-fg dark:text-dark-muted">
       <Info className="h-3.5 w-3.5" aria-hidden="true" />
       <a
         href={EXTRACTION_GAPS_URL}

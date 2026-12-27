@@ -239,12 +239,12 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       <div className="space-y-6">
         <PageHeader title={title} subtitle={subtitle} icon={icon} />
         <div className="bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-red-100 dark:border-red-900/30 p-8 flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
+          <AlertCircle className="w-5 h-5 text-red-700 dark:text-red-400 shrink-0 mt-0.5" />
           <div>
             <p className="text-sm font-bold text-gray-900 dark:text-dark-text">
               {t('settings.load_failed', 'Failed to load settings')}
             </p>
-            <p className="text-xs text-gray-500 dark:text-dark-muted mt-1">{error}</p>
+            <p className="text-xs text-muted-fg dark:text-dark-muted mt-1">{error}</p>
             <button
               onClick={() => {
                 setError(null);
@@ -305,7 +305,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 {t(cat.label_key, cat.label_key)}
               </h2>
               {cat.description_key && (
-                <p className="text-xs text-gray-500 dark:text-dark-muted mt-0.5">
+                <p className="text-xs text-muted-fg dark:text-dark-muted mt-0.5">
                   {t(cat.description_key, cat.description_key)}
                 </p>
               )}
@@ -328,7 +328,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         );
       })}
 
-      <p className="text-xs text-gray-400 dark:text-dark-muted px-2 pb-4 flex items-center gap-1.5">
+      <p className="text-xs text-muted-fg dark:text-dark-muted px-2 pb-4 flex items-center gap-1.5">
         <Info className="w-3.5 h-3.5" />
         {t('settings.inheritance_hint', 'Higher levels (System → Tenant → User) set defaults. Explicit values here override what is inherited.')}
       </p>
@@ -379,13 +379,13 @@ const SettingRow: React.FC<SettingRowProps> = ({
             isDevice={isDevice}
           />
         </div>
-        <p className="text-xs text-gray-500 dark:text-dark-muted mt-0.5">
+        <p className="text-xs text-muted-fg dark:text-dark-muted mt-0.5">
           {t(d.description_key, d.description_key)}
         </p>
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
-        {busy && <Loader2 className="w-4 h-4 text-gray-400 animate-spin" aria-hidden="true" />}
+        {busy && <Loader2 className="w-4 h-4 text-muted-fg animate-spin" aria-hidden="true" />}
         <SettingControl definition={d} value={value} onChange={onChange} labelId={labelId} />
         {!isDevice && overridden && (
           <button
@@ -393,7 +393,7 @@ const SettingRow: React.FC<SettingRowProps> = ({
             onClick={() => onChange(null, true)}
             title={t('settings.reset_to_inherited', 'Reset to inherited')}
             aria-label={t('settings.reset_to_inherited')}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-dark-text hover:bg-gray-50 dark:hover:bg-dark-border transition-colors"
+            className="p-1.5 rounded-lg text-muted-fg hover:text-gray-600 dark:hover:text-dark-text hover:bg-gray-50 dark:hover:bg-dark-border transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
@@ -405,10 +405,10 @@ const SettingRow: React.FC<SettingRowProps> = ({
 
 const SourceBadge: React.FC<{ label: string; overridden: boolean; isDevice: boolean }> = ({ label, overridden, isDevice }) => {
   const cls = isDevice
-    ? 'bg-purple-50 text-purple-600 border-purple-100 dark:bg-purple-900/20 dark:text-purple-400 dark:border-purple-900/30'
+    ? 'bg-purple-50 text-purple-700 border-purple-100 dark:bg-purple-900/20 dark:text-purple-300 dark:border-purple-900/30'
     : overridden
-      ? 'bg-blue-50 text-blue-600 border-blue-100 dark:bg-blue-900/20 dark:text-blue-400 dark:border-blue-900/30'
-      : 'bg-gray-50 text-gray-500 border-gray-100 dark:bg-dark-bg dark:text-dark-muted dark:border-dark-border';
+      ? 'bg-blue-50 text-blue-700 border-blue-100 dark:bg-blue-900/20 dark:text-blue-300 dark:border-blue-900/30'
+      : 'bg-gray-50 text-muted-fg border-gray-100 dark:bg-dark-bg dark:text-dark-muted dark:border-dark-border';
   return (
     <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[9px] font-black uppercase tracking-widest ${cls}`}>
       {isDevice && <Monitor className="w-2.5 h-2.5" />}

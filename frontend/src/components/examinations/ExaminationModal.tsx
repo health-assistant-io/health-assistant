@@ -113,7 +113,7 @@ export const ExaminationModal: React.FC<Props> = ({
         afterFields={
           onAdvanced ? (
             <div className="border-t border-gray-100 pt-4 dark:border-dark-border">
-              <p className="text-[11px] font-medium text-gray-500 dark:text-dark-muted">
+              <p className="text-[11px] font-medium text-muted-fg dark:text-dark-muted">
                 {t(
                   'examinations.advanced_upload_hint',
                   'Many documents, or want the AI to extract the details?',

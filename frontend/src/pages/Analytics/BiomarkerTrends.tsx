@@ -27,10 +27,21 @@ import type { BiomarkerObservation } from '../../types/biomarker';
 const CategoryDropdown = ({ activePerspective, activeTab, tabs, setActivePerspective, setActiveTab, t }: any) => {
   const [isOpen, setIsOpen] = useState(false);
   
+  const perspectiveLabel =
+    activePerspective === 'clinical'
+      ? t('biomarkers.perspectives.clinical')
+      : activePerspective === 'technical'
+        ? t('biomarkers.perspectives.technical')
+        : t('biomarkers.perspectives.examination');
+
   return (
     <div className="relative shrink-0">
       <button 
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
+        aria-label={`${perspectiveLabel} ${activeTab}`}
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
         className="flex items-center space-x-3 px-4 py-2 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl shadow-xs text-sm font-bold text-gray-700 dark:text-dark-text active:scale-[0.98] transition-all hover:border-blue-300 dark:hover:border-blue-700/50"
       >
         <div className="p-1.5 bg-blue-50 dark:bg-blue-900/30 rounded-lg">
@@ -39,14 +50,14 @@ const CategoryDropdown = ({ activePerspective, activeTab, tabs, setActivePerspec
            <Calendar className="w-4 h-4 text-blue-600" />}
         </div>
         <div className="text-left hidden xs:block">
-          <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest leading-none mb-1">
+          <p className="text-[9px] font-black text-muted-fg uppercase tracking-widest leading-none mb-1">
             {activePerspective === 'clinical' ? t('biomarkers.perspectives.clinical') : 
              activePerspective === 'technical' ? t('biomarkers.perspectives.technical') : 
              t('biomarkers.perspectives.examination')}
-          </p>
+          </p>{' '}
           <p className="leading-none text-xs sm:text-sm">{activeTab}</p>
         </div>
-        <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`w-4 h-4 text-muted-fg transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} />
       </button>
       
       {isOpen && (
@@ -55,7 +66,7 @@ const CategoryDropdown = ({ activePerspective, activeTab, tabs, setActivePerspec
           <div className="absolute top-full left-0 mt-2 z-40 w-72 sm:w-80 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-2xl shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 border-t-4 border-t-blue-500">
             <div className="max-h-96 overflow-y-auto p-1.5 custom-scrollbar">
               <div className="px-3 pt-3 pb-2">
-                <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('biomarkers.grouping_method')}</p>
+                <p className="text-[10px] font-black text-muted-fg uppercase tracking-widest">{t('biomarkers.grouping_method')}</p>
               </div>
               <div className="grid grid-cols-1 gap-1 mb-4">
                 {[
@@ -67,7 +78,7 @@ const CategoryDropdown = ({ activePerspective, activeTab, tabs, setActivePerspec
                     key={p.id}
                     onClick={() => { setActivePerspective(p.id as Perspective); setActiveTab('All'); setIsOpen(false); }}
                     className={`w-full text-left px-4 py-2.5 text-sm font-bold transition-all rounded-xl flex items-center justify-between ${
-                      activePerspective === p.id ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600' : 'text-gray-600 dark:text-dark-text hover:bg-gray-50 dark:hover:bg-dark-border'
+                      activePerspective === p.id ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400' : 'text-gray-600 dark:text-dark-text hover:bg-gray-50 dark:hover:bg-dark-border'
                     }`}
                   >
                     <div className="flex items-center space-x-3">
@@ -80,7 +91,7 @@ const CategoryDropdown = ({ activePerspective, activeTab, tabs, setActivePerspec
               </div>
               <div className="h-px bg-gray-100 dark:bg-dark-border mx-2 mb-2" />
               <div className="px-3 pt-2 pb-2">
-                <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('biomarkers.subcategories')}</p>
+                <p className="text-[10px] font-black text-muted-fg uppercase tracking-widest">{t('biomarkers.subcategories')}</p>
               </div>
               <div className="grid grid-cols-1 gap-1">
                 {tabs.map((tab: string) => (
@@ -88,7 +99,7 @@ const CategoryDropdown = ({ activePerspective, activeTab, tabs, setActivePerspec
                     key={tab}
                     onClick={() => { setActiveTab(tab); setIsOpen(false); }}
                     className={`w-full text-left px-4 py-2.5 text-sm font-bold transition-all rounded-xl flex items-center justify-between group ${
-                      activeTab === tab ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600' : 'text-gray-600 dark:text-dark-text hover:bg-gray-50 dark:hover:bg-dark-border'
+                      activeTab === tab ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400' : 'text-gray-600 dark:text-dark-text hover:bg-gray-50 dark:hover:bg-dark-border'
                     }`}
                   >
                     <span>{tab}</span>
@@ -123,13 +134,13 @@ const FilterMenu = ({ dateRange, setDateRange, viewMode, setViewMode, t }: any) 
             <div className="flex items-center justify-between p-6 pb-0">
               <h3 className="text-sm font-black text-brand-navy dark:text-dark-text uppercase tracking-widest">{t('biomarkers.filters')}</h3>
               <button onClick={() => setIsOpen(false)} className="p-2 hover:bg-gray-100 dark:hover:bg-dark-bg rounded-full transition-colors">
-                <X className="w-5 h-5 text-gray-400" />
+                <X className="w-5 h-5 text-muted-fg" />
               </button>
             </div>
             <div className="p-6 space-y-6">
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <p className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-[0.2em]">{t('biomarkers.temporal_scope')}</p>
+                  <p className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-[0.2em]">{t('biomarkers.temporal_scope')}</p>
                   <InfoTooltip 
                     className="p-1"
                     content="Time ranges automatically aggregate high-frequency telemetry metrics into optimized buckets (e.g., hourly, daily) while preserving exact measurements for standard clinical data."
@@ -138,7 +149,7 @@ const FilterMenu = ({ dateRange, setDateRange, viewMode, setViewMode, t }: any) 
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   {TIME_RANGES.map(range => (
-                    <button key={range.id} onClick={() => setDateRange(range.id)} className={`px-4 py-2 text-xs font-bold rounded-xl border transition-all flex items-center justify-between ${dateRange === range.id ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 text-blue-600 dark:text-blue-400' : 'bg-gray-50 dark:bg-dark-bg border-transparent text-gray-500'}`}>
+                    <button key={range.id} onClick={() => setDateRange(range.id)} className={`px-4 py-2 text-xs font-bold rounded-xl border transition-all flex items-center justify-between ${dateRange === range.id ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 text-blue-600 dark:text-blue-400' : 'bg-gray-50 dark:bg-dark-bg border-transparent text-muted-fg'}`}>
                       <span>{range.longLabel}</span>
                       {dateRange === range.id && <Check className="w-3 h-3" />}
                     </button>
@@ -146,25 +157,25 @@ const FilterMenu = ({ dateRange, setDateRange, viewMode, setViewMode, t }: any) 
                 </div>
               </div>
               <div className="space-y-3">
-                <p className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-[0.2em]">{t('biomarkers.layout_view')}</p>
+                <p className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-[0.2em]">{t('biomarkers.layout_view')}</p>
                 <div className="flex bg-gray-100 dark:bg-dark-bg p-1 rounded-2xl">
                   <button 
                     onClick={() => setViewMode('grid')}
-                    className={`flex-1 flex flex-col items-center justify-center py-2 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all ${viewMode === 'grid' ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-xs' : 'text-gray-500 hover:text-gray-700'}`}
+                    className={`flex-1 flex flex-col items-center justify-center py-2 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all ${viewMode === 'grid' ? 'bg-white dark:bg-dark-surface text-blue-600 dark:text-blue-400 shadow-xs' : 'text-muted-fg hover:text-gray-700'}`}
                   >
                     <Grid className="w-4 h-4 mb-1" />
                     <span>{t('biomarkers.views.grid')}</span>
                   </button>
                   <button 
                     onClick={() => setViewMode('list')}
-                    className={`flex-1 flex flex-col items-center justify-center py-2 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all ${viewMode === 'list' ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-xs' : 'text-gray-500 hover:text-gray-700'}`}
+                    className={`flex-1 flex flex-col items-center justify-center py-2 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all ${viewMode === 'list' ? 'bg-white dark:bg-dark-surface text-blue-600 dark:text-blue-400 shadow-xs' : 'text-muted-fg hover:text-gray-700'}`}
                   >
                     <List className="w-4 h-4 mb-1" />
                     <span>{t('biomarkers.views.list')}</span>
                   </button>
                   <button 
                     onClick={() => setViewMode('table')}
-                    className={`flex-1 flex flex-col items-center justify-center py-2 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all ${viewMode === 'table' ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-xs' : 'text-gray-500 hover:text-gray-700'}`}
+                    className={`flex-1 flex flex-col items-center justify-center py-2 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all ${viewMode === 'table' ? 'bg-white dark:bg-dark-surface text-blue-600 dark:text-blue-400 shadow-xs' : 'text-muted-fg hover:text-gray-700'}`}
                   >
                     <TableIcon className="w-4 h-4 mb-1" />
                     <span className="whitespace-nowrap">{t('biomarkers.views.table')}</span>
@@ -323,7 +334,7 @@ function BiomarkerTrends() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto pb-10 sm:pb-20">
+    <div className="w-full max-w-7xl mx-auto pb-10 sm:pb-20">
       <PageHeader
         title={t('biomarkers.title')}
         subtitle={t('biomarkers.subtitle')}
@@ -336,12 +347,12 @@ function BiomarkerTrends() {
         details={
               <div className="flex flex-wrap items-center gap-4">
                  <div className="flex items-center space-x-2 mr-2">
-                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('biomarkers.tracked_markers')}:</span>
+                    <span className="text-[10px] font-black text-muted-fg uppercase tracking-widest">{t('biomarkers.tracked_markers')}:</span>
                     <span className="text-sm font-black text-blue-600">{stats.total}</span>
                  </div>
                  <div className="flex items-center space-x-2 border-r border-gray-100 dark:border-dark-border pr-4">
-                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('biomarkers.out_of_range')}:</span>
-                    <span className={`text-sm font-black ${stats.alerts > 0 ? 'text-red-500' : 'text-gray-900 dark:text-dark-text'}`}>{stats.alerts}</span>
+                    <span className="text-[10px] font-black text-muted-fg uppercase tracking-widest">{t('biomarkers.out_of_range')}:</span>
+                    <span className={`text-sm font-black ${stats.alerts > 0 ? 'text-red-700 dark:text-red-400' : 'text-gray-900 dark:text-dark-text'}`}>{stats.alerts}</span>
                  </div>
 
                  <CategoryDropdown 
@@ -356,7 +367,7 @@ function BiomarkerTrends() {
 
         }
         actions={
-          <div className="flex items-center space-x-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => setIsLogReadingOpen(true)}
               className="flex items-center space-x-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-sm transition-all shadow-lg shadow-blue-200/50 dark:shadow-none active:scale-95"
@@ -369,7 +380,7 @@ function BiomarkerTrends() {
 
             <button 
               onClick={() => setShowAlertsOnly(!showAlertsOnly)}
-              className={`p-2.5 rounded-xl border transition-all active:scale-95 ${showAlertsOnly ? 'bg-red-50 border-red-200 text-red-600 shadow-xs' : 'bg-white dark:bg-dark-surface border-gray-200 dark:border-dark-border text-gray-500 hover:bg-gray-50'}`}
+              className={`p-2.5 rounded-xl border transition-all active:scale-95 ${showAlertsOnly ? 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 shadow-xs' : 'bg-white dark:bg-dark-surface border-gray-200 dark:border-dark-border text-muted-fg hover:bg-gray-50'}`}
               title={t('biomarkers.toggle_alerts')}
             >
               <AlertCircle className="w-5 h-5" />

@@ -52,25 +52,25 @@ export function MyElevationsCard() {
       data-testid="my-elevations-card"
     >
       <div className="flex items-center space-x-3">
-        <ShieldAlert className="w-4 h-4 text-gray-400" />
+        <ShieldAlert className="w-4 h-4 text-muted-fg" />
         <div>
           <p className="text-sm font-medium text-gray-900 dark:text-dark-text">
             {t('elevations.my_title', 'Your access elevations')}
           </p>
-          <p className="text-sm text-gray-500 dark:text-dark-muted">
+          <p className="text-sm text-muted-fg dark:text-dark-muted">
             {t('elevations.my_desc', 'Break-glass windows you requested, including pending and settled ones.')}
           </p>
         </div>
       </div>
 
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="text-sm text-red-700 dark:text-red-400">{error}</p>}
 
       {rows === null ? (
-        <div className="flex items-center justify-center py-4 text-gray-400">
+        <div className="flex items-center justify-center py-4 text-muted-fg">
           <Loader2 className="w-4 h-4 animate-spin" />
         </div>
       ) : rows.length === 0 ? (
-        <p className="text-sm text-gray-500 dark:text-dark-muted" data-testid="my-elevations-empty">
+        <p className="text-sm text-muted-fg dark:text-dark-muted" data-testid="my-elevations-empty">
           {t('elevations.my_empty', 'You have not requested any elevations.')}
         </p>
       ) : (
@@ -78,17 +78,17 @@ export function MyElevationsCard() {
           {rows.map((row) => (
             <li key={row.id} className="py-3">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide bg-gray-100 text-gray-500 dark:bg-dark-bg dark:text-dark-muted">
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide bg-gray-100 text-muted-fg dark:bg-dark-bg dark:text-dark-muted">
                   {t(`elevations.status_${row.status}`, row.status)}
                 </span>
-                <span className="text-[10px] font-black uppercase tracking-wide text-gray-400">
+                <span className="text-[10px] font-black uppercase tracking-wide text-muted-fg">
                   {row.scope === 'system'
                     ? t('elevations.scope_system', 'Instance')
                     : t('elevations.scope_tenant', 'Tenant')}
                 </span>
               </div>
               <p className="text-sm text-gray-900 dark:text-dark-text mt-1">{row.reason}</p>
-              <p className="text-xs text-gray-500 dark:text-dark-muted">
+              <p className="text-xs text-muted-fg dark:text-dark-muted">
                 {t('elevations.requested_at', 'Requested')}: {formatDate(row.requested_at)} ·{' '}
                 {t('elevations.expires_at', 'Expires')}: {formatDate(row.expires_at)}
               </p>

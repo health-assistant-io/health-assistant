@@ -264,15 +264,15 @@ function Security() {
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center space-x-3">
           {status?.enabled ? (
-            <ShieldCheck className="w-5 h-5 text-green-600" />
+            <ShieldCheck className="w-5 h-5 text-green-700 dark:text-green-400" />
           ) : (
-            <Smartphone className="w-4 h-4 text-gray-400" />
+            <Smartphone className="w-4 h-4 text-muted-fg" />
           )}
           <div>
             <p className="text-sm font-medium text-gray-900 dark:text-dark-text">
               {t('settings.mfa_title', 'Two-factor authentication (TOTP)')}
             </p>
-            <p className="text-sm text-gray-500 dark:text-dark-muted">
+            <p className="text-sm text-muted-fg dark:text-dark-muted">
               {status?.totp_enabled
                 ? t('settings.mfa_enabled_desc', 'Your account requires a 6-digit code from your authenticator at sign-in.')
                 : status?.passkey_enabled
@@ -280,7 +280,7 @@ function Security() {
                   : t('settings.mfa_desc', 'Add a second factor with any authenticator app (Google Authenticator, Aegis, 1Password…).')}
             </p>
             {status && status.passkey_count > 0 && (
-              <p className="text-xs text-gray-500 dark:text-dark-muted mt-1">
+              <p className="text-xs text-muted-fg dark:text-dark-muted mt-1">
                 {t('settings.mfa_passkey_count', {
                   count: status.passkey_count,
                   defaultValue: `${status.passkey_count} passkey(s) registered as a factor.`,
@@ -312,13 +312,13 @@ function Security() {
       )}
 
       {status?.totp_enabled && (
-        <p className="text-xs text-gray-500 dark:text-dark-muted" data-testid="recovery-codes-note">
+        <p className="text-xs text-muted-fg dark:text-dark-muted" data-testid="recovery-codes-note">
           {t('settings.recovery_codes_note', 'Recovery codes are shown once when TOTP is enrolled. If you lost them, disable and re-enroll TOTP to receive a new set.')}
         </p>
       )}
 
       {error && (
-        <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+        <p className="text-sm text-red-700 dark:text-red-400">{error}</p>
       )}
 
       {enrollment && (
@@ -357,7 +357,7 @@ function Security() {
         <div className="border-t border-gray-100 dark:border-dark-border pt-4">
           <button
             onClick={() => status.enforced ? setError(t('settings.mfa_enforced_hint', 'Your administrator requires MFA on this account; it cannot be disabled here.')) : setShowDisable(true)}
-            className="text-sm font-bold text-red-600 hover:text-red-700"
+            className="text-sm font-bold text-red-700 dark:text-red-400 hover:text-red-700"
           >
             {t('settings.mfa_disable', 'Disable two-factor authentication')}
           </button>
@@ -405,19 +405,19 @@ function Security() {
   const sessionsCard = (
     <div className="bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border p-6 space-y-4">
       <div className="flex items-center space-x-3">
-        <Monitor className="w-4 h-4 text-gray-400" />
+        <Monitor className="w-4 h-4 text-muted-fg" />
         <div>
           <p className="text-sm font-medium text-gray-900 dark:text-dark-text">
             {t('settings.sessions_title', 'Active sessions')}
           </p>
-          <p className="text-sm text-gray-500 dark:text-dark-muted">
+          <p className="text-sm text-muted-fg dark:text-dark-muted">
             {t('settings.sessions_desc', 'Devices currently signed in to your account. Revoking one signs that device out.')}
           </p>
         </div>
       </div>
 
       {sessions === null ? (
-        <div className="flex items-center justify-center py-4 text-gray-400">
+        <div className="flex items-center justify-center py-4 text-muted-fg">
           <Loader2 className="w-4 h-4 animate-spin" />
         </div>
       ) : sessionsError && sessionRows.length === 0 ? (
@@ -497,10 +497,10 @@ function Security() {
       <div className="bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border p-6 space-y-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
-            <Lock className="w-4 h-4 text-gray-400" />
+            <Lock className="w-4 h-4 text-muted-fg" />
             <div>
               <p className="text-sm font-medium text-gray-900 dark:text-dark-text">{t('settings.change_password', 'Change Password')}</p>
-              <p className="text-sm text-gray-500 dark:text-dark-muted">
+              <p className="text-sm text-muted-fg dark:text-dark-muted">
                 {t('settings.change_password_desc', 'Update your account password')}
               </p>
             </div>
@@ -580,7 +580,7 @@ function Security() {
           />
         </div>
         {passwordMismatch && (
-          <p className="text-sm text-red-600 dark:text-red-400">
+          <p className="text-sm text-red-700 dark:text-red-400">
             {t('settings.change_password_mismatch', 'Passwords do not match.')}
           </p>
         )}
@@ -588,7 +588,7 @@ function Security() {
       </FormModal>
 
       {loading ? (
-        <div className="bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border p-6 flex items-center justify-center text-gray-400">
+        <div className="bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border p-6 flex items-center justify-center text-muted-fg">
           <Loader2 className="w-5 h-5 animate-spin" />
         </div>
       ) : (

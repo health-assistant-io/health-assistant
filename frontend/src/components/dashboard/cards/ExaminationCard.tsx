@@ -40,7 +40,7 @@ export const ExaminationCard = React.forwardRef((props: any, ref: any) => {
       {isEditMode && onRemove && (
         <button 
           onClick={(e) => { e.stopPropagation(); onRemove(id); }}
-          className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity z-60 hover:bg-red-600 active:scale-95"
+          className="absolute -top-2 -right-2 bg-red-600 text-white rounded-full p-1 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity z-60 hover:bg-red-600 active:scale-95"
         >
           <X className="w-3 h-3" />
         </button>
@@ -50,7 +50,7 @@ export const ExaminationCard = React.forwardRef((props: any, ref: any) => {
           to="/examinations"
           title={title}
           titleClassName="text-lg font-bold text-gray-900 dark:text-dark-text"
-          icon={<FileText className="w-5 h-5 text-blue-500" />}
+          icon={<FileText className="w-5 h-5 text-blue-600" />}
         />
       </div>
       <div className="flex-1 overflow-y-auto custom-scrollbar pr-1">
@@ -59,24 +59,24 @@ export const ExaminationCard = React.forwardRef((props: any, ref: any) => {
             <div className="flex justify-between items-start mb-2">
               <div>
                 {doctor && <h4 className="font-bold text-gray-900 dark:text-dark-text">{doctor}</h4>}
-                <p className="text-xs text-gray-500 dark:text-dark-muted">{doctor ? t('examinations.attending_physician') : t('examinations.medical_record')}</p>
+                <p className="text-xs text-muted-fg dark:text-dark-muted">{doctor ? t('examinations.attending_physician') : t('examinations.medical_record')}</p>
               </div>
               <span className="px-2 py-1 text-xs font-medium bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-sm">{date}</span>
             </div>
 
-            <p className="text-sm text-gray-500 dark:text-dark-muted italic line-clamp-2">
+            <p className="text-sm text-muted-fg dark:text-dark-muted italic line-clamp-2">
               "{notes}"
             </p>
 
             {biomarkers.length > 0 && (
               <div className="space-y-2">
-                <p className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest">{t('examinations.key_biomarkers')}</p>
+                <p className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('examinations.key_biomarkers')}</p>
                 <div className="flex flex-wrap gap-2">
                   {biomarkers.map((b) => (
                     <div key={b.id} className="bg-gray-50 dark:bg-dark-bg px-2 py-1 rounded-lg border border-gray-100 dark:border-dark-border flex items-center space-x-2">
                       <span className="text-[10px] font-bold text-gray-700 dark:text-dark-text">{b.displayName}:</span>
-                      <span className={`text-[10px] font-black ${isAbnormal(b.interpretation) ? 'text-red-500' : 'text-blue-600 dark:text-blue-400'}`}>
-                        {formatObservationDisplay(b, precisionProfile).value} <span className="text-[8px] font-bold opacity-60 uppercase">{formatUnit(formatObservationDisplay(b, precisionProfile).unit)}</span>
+                      <span className={`text-[10px] font-black ${isAbnormal(b.interpretation) ? 'text-red-700 dark:text-red-400' : 'text-blue-600 dark:text-blue-400'}`}>
+                        {formatObservationDisplay(b, precisionProfile).value} <span className="text-[8px] font-bold uppercase">{formatUnit(formatObservationDisplay(b, precisionProfile).unit)}</span>
                       </span>
                     </div>
                   ))}

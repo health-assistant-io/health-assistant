@@ -18,7 +18,8 @@ import type {
   AnatomyGraphNodeItem,
   AnatomyCategory,
 } from '../../types/anatomy';
-import { CATEGORY_COLORS, CATEGORY_LABELS } from '../../types/anatomy';
+import { CATEGORY_COLORS } from '../../types/anatomy';
+import { anatomyCategoryKeyOf, anatomyHue, categoryForeground } from './AnatomyDetail';
 import { anatomyCategoryLabel } from '../../utils/anatomyCategory';
 
 const MAX_DEPTH = 3;
@@ -89,7 +90,7 @@ export const AnatomyGraphModal: React.FC<Props> = ({
   // Categories present in the current graph (drives the legend).
   const presentCategories = useMemo(() => {
     const set = new Set<AnatomyCategory>();
-    nodes.forEach((n) => set.add(n.category));
+    nodes.forEach((n) => set.add(anatomyCategoryKeyOf(n)));
     return Array.from(set);
   }, [nodes]);
 
@@ -169,7 +170,7 @@ export const AnatomyGraphModal: React.FC<Props> = ({
 
         {/* Depth stepper */}
         <div className="flex items-center gap-1.5 bg-gray-100 dark:bg-dark-bg rounded-lg px-1.5 py-1">
-          <span className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">
+          <span className="text-[10px] font-black uppercase tracking-widest text-muted-fg ml-1">
             {t('anatomy.graph_depth')}
           </span>
           <button
@@ -196,7 +197,7 @@ export const AnatomyGraphModal: React.FC<Props> = ({
       <div className="relative h-[58vh] rounded-xl overflow-hidden border border-gray-100 dark:border-dark-border bg-gray-50 dark:bg-dark-bg">
         {isLoading && (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/50 dark:bg-dark-surface/50 backdrop-blur-xs">
-            <Activity className="w-7 h-7 text-blue-500 animate-spin" />
+            <Activity className="w-7 h-7 text-blue-600 animate-spin" />
           </div>
         )}
 
@@ -216,13 +217,13 @@ export const AnatomyGraphModal: React.FC<Props> = ({
             <div className="flex items-center gap-2 min-w-0">
               <span
                 className="w-2.5 h-2.5 rounded-full shrink-0"
-                style={{ background: CATEGORY_COLORS[selectedNode.category] }}
+                style={{ background: anatomyHue(selectedNode) }}
               />
               <span className="text-sm font-bold text-gray-800 dark:text-dark-text truncate">
                 {selectedNode.name}
               </span>
               {selectedNode.id !== rootStructure.id && (
-                <span className="text-[9px] font-black uppercase tracking-wider text-gray-400 shrink-0">
+                <span className="text-[9px] font-black uppercase tracking-wider text-muted-fg shrink-0">
                   L{selectedNode.depth}
                 </span>
               )}
@@ -240,8 +241,11 @@ export const AnatomyGraphModal: React.FC<Props> = ({
               {onNavigate && (
                 <button
                   onClick={handleOpenSelected}
-                  className="flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest text-white transition-colors"
-                  style={{ background: CATEGORY_COLORS[selectedNode.category] }}
+                  className="flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest transition-colors"
+                  style={{
+                    background: anatomyHue(selectedNode),
+                    color: categoryForeground(anatomyHue(selectedNode)),
+                  }}
                 >
                   <ExternalLink className="w-3 h-3" />
                   {t('anatomy.graph_open')}
@@ -264,7 +268,7 @@ export const AnatomyGraphModal: React.FC<Props> = ({
                 title={anatomyCategoryLabel(t, { category: cat, name: cat })}
                 className={`flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] font-bold transition-all ${
                   hidden
-                    ? 'bg-gray-100 dark:bg-dark-bg text-gray-300 dark:text-dark-border line-through'
+                    ? 'bg-gray-100 dark:bg-dark-bg text-muted-fg dark:text-dark-border line-through'
                     : 'bg-gray-100 dark:bg-dark-bg text-gray-600 dark:text-dark-muted'
                 }`}
               >
@@ -275,12 +279,12 @@ export const AnatomyGraphModal: React.FC<Props> = ({
                     opacity: hidden ? 0.3 : 1,
                   }}
                 />
-                {CATEGORY_LABELS[cat]}
+                {anatomyCategoryLabel(t, { category: cat, name: cat })}
               </button>
             );
           })}
         </div>
-        <p className="text-[10px] text-gray-400 dark:text-dark-muted">
+        <p className="text-[10px] text-muted-fg dark:text-dark-muted">
           {t('anatomy.graph_inspect_hint')}
         </p>
       </div>

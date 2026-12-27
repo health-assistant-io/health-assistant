@@ -88,8 +88,8 @@ export const ObservationDetail: React.FC<InstanceDetailProps> = ({ id, patientId
   if (obsError) {
     return (
       <div className="flex flex-col items-center justify-center py-10 text-center">
-        <AlertTriangle className="w-8 h-8 text-amber-400 mb-2" />
-        <p className="text-sm text-gray-500 dark:text-dark-muted">
+        <AlertTriangle className="w-8 h-8 text-amber-700 dark:text-amber-400 mb-2" />
+        <p className="text-sm text-muted-fg dark:text-dark-muted">
           {t('instances.card_unavailable', 'Record unavailable')}
         </p>
       </div>
@@ -123,8 +123,8 @@ export const ObservationDetail: React.FC<InstanceDetailProps> = ({ id, patientId
                   onClick={() => setActiveTab(tabItem.id)}
                   className={`flex items-center space-x-1.5 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
                     activeTab === tabItem.id
-                      ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-xs'
-                      : 'text-gray-400 hover:text-gray-600'
+                      ? 'bg-white dark:bg-dark-surface text-blue-600 dark:text-blue-400 shadow-xs'
+                      : 'text-muted-fg hover:text-gray-600'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -175,8 +175,8 @@ export const ObservationDetail: React.FC<InstanceDetailProps> = ({ id, patientId
 
   return (
     <div className="flex flex-col items-center justify-center py-10 text-center">
-      <Activity className="w-8 h-8 text-gray-300 dark:text-gray-600 mb-2" />
-      <p className="text-sm text-gray-500 dark:text-dark-muted">
+      <Activity className="w-8 h-8 text-muted-fg mb-2" />
+      <p className="text-sm text-muted-fg dark:text-dark-muted">
         {t('instances.no_matches', 'No matches')}
       </p>
     </div>

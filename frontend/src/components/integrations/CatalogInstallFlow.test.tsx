@@ -228,6 +228,9 @@ describe('CatalogInstallFlow — Details → Permissions → Configure → Done'
     expect(screen.queryByTestId('flow-step-configure')).toBeNull();
     expect(screen.queryByTestId('embedded-config-flow')).toBeNull();
     expect(screen.getByTestId('flow-details-continue').hasAttribute('disabled')).toBe(true);
+    expect(screen.getByTestId('flow-step-tab-permissions')).toBeDisabled();
+    expect(screen.getByTestId('flow-step-tab-configure')).toBeDisabled();
+    expect(screen.getByTestId('flow-step-tab-done')).toBeDisabled();
     first.unmount();
 
     setup({
@@ -270,6 +273,56 @@ describe('CatalogInstallFlow — Details → Permissions → Configure → Done'
     resolveResume({ status: 'ACTIVE' });
     expect(await screen.findByTestId('flow-step-done')).toBeTruthy();
     expect(integrationService.resumeIntegration).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets users select visited setup steps and blocks unreached steps', async () => {
+    const user = userEvent.setup();
+    vi.mocked(integrationService.getConsent).mockResolvedValue(consent);
+
+    setup();
+    expect(screen.getByTestId('flow-step-tab-details')).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByTestId('flow-step-tab-permissions')).toBeDisabled();
+    expect(screen.getByTestId('flow-step-tab-configure')).toBeDisabled();
+    expect(screen.getByTestId('flow-step-tab-done')).toBeDisabled();
+
+    await user.click(screen.getByTestId('flow-details-continue'));
+    await screen.findByTestId('permission-row-sync');
+    expect(screen.getByTestId('flow-step-tab-permissions')).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByTestId('flow-step-tab-details')).toBeEnabled();
+    expect(screen.getByTestId('flow-step-tab-configure')).toBeDisabled();
+
+    await user.click(screen.getByTestId('flow-step-tab-details'));
+    expect(screen.getByTestId('catalog-install-flow')).toHaveAttribute('data-step', 'details');
+
+    await user.click(screen.getByTestId('flow-step-tab-permissions'));
+    expect(await screen.findByTestId('permission-row-sync')).toBeTruthy();
+    expect(screen.getByTestId('catalog-install-flow')).toHaveAttribute('data-step', 'permissions');
+  });
+
+  it('offers a Back action on Configure that returns to Permissions', async () => {
+    const user = userEvent.setup();
+    vi.mocked(integrationService.getConsent).mockResolvedValue(consent);
+    vi.mocked(integrationService.recordConsent).mockResolvedValue({
+      ...consent,
+      decisions: { sync: 'granted', secrets: 'granted' },
+    });
+    vi.mocked(integrationService.getConfigFlow).mockResolvedValue({
+      step_id: 'config',
+      title: 'Configure Withings',
+      data_schema: { type: 'object', properties: { name: { type: 'string', title: 'Name' } } },
+    });
+
+    setup();
+    await user.click(screen.getByTestId('flow-details-continue'));
+    await screen.findByTestId('permission-row-sync');
+    await user.click(screen.getByTestId('consent-save'));
+    await screen.findByTestId('embedded-config-flow');
+
+    expect(screen.getByTestId('flow-step-tab-configure')).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByTestId('flow-step-tab-permissions')).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(await screen.findByTestId('consent-permissions-step')).toBeTruthy();
+    expect(screen.getByTestId('catalog-install-flow')).toHaveAttribute('data-step', 'permissions');
   });
 
   it('walks the full install flow and refreshes on success', async () => {

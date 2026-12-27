@@ -115,11 +115,11 @@ export const AIToolsModal: React.FC<Props> = ({ isOpen, onClose, patientId, exam
                 <h2 className="text-lg font-bold text-gray-900 dark:text-dark-text tracking-tight">{t('ai_labels.agent_capabilities', 'AI Agent Capabilities')}</h2>
                 <ActiveTaskBadge taskType="chat" />
               </div>
-              <p className="text-xs text-gray-500 dark:text-dark-muted font-medium mt-0.5">{t('ai_labels.tools_subtitle')}</p>
+              <p className="text-xs text-muted-fg dark:text-dark-muted font-medium mt-0.5">{t('ai_labels.tools_subtitle')}</p>
             </div>
           </div>
           <button type="button" onClick={onClose} className="p-2 hover:bg-gray-100 dark:hover:bg-dark-bg rounded-full transition-colors">
-            <X className="w-5 h-5 text-gray-400" />
+            <X className="w-5 h-5 text-muted-fg" />
           </button>
         </div>
 
@@ -128,7 +128,7 @@ export const AIToolsModal: React.FC<Props> = ({ isOpen, onClose, patientId, exam
           <div className="w-64 border-r border-gray-50 dark:border-dark-border bg-gray-50/30 dark:bg-dark-bg/20 flex flex-col shrink-0">
             <div className="p-4 border-b border-gray-50 dark:border-dark-border">
               <div className="relative">
-                <Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" />
+                <Search className="absolute left-3 top-2.5 w-4 h-4 text-muted-fg" />
                 <input
                   type="text"
                   placeholder={t('ai_labels.tools_search')}
@@ -147,14 +147,14 @@ export const AIToolsModal: React.FC<Props> = ({ isOpen, onClose, patientId, exam
                     : 'text-gray-600 dark:text-dark-text hover:bg-white dark:hover:bg-dark-surface hover:shadow-xs'
                 }`}
               >
-                <Wrench className={`w-4 h-4 ${activeCategoryId === 'all' ? 'text-blue-200' : 'text-gray-400'}`} />
+                <Wrench className={`w-4 h-4 ${activeCategoryId === 'all' ? 'text-blue-200' : 'text-muted-fg'}`} />
                 <span>{t('ai_labels.tools_all_caps')}</span>
                 <span className={`ml-auto text-[10px] px-1.5 py-0.5 rounded-full ${activeCategoryId === 'all' ? 'bg-blue-700' : 'bg-gray-200 dark:bg-dark-border'}`}>
                   {tools.length}
                 </span>
               </button>
               
-              <div className="pt-2 pb-1 px-3 text-[10px] font-black uppercase tracking-widest text-gray-400 dark:text-dark-muted">{t('ai_labels.tools_categories')}</div>
+              <div className="pt-2 pb-1 px-3 text-[10px] font-black uppercase tracking-widest text-muted-fg dark:text-dark-muted">{t('ai_labels.tools_categories')}</div>
               
               {filteredCategories.map(cat => {
                 const Icon = cat.icon;
@@ -169,7 +169,7 @@ export const AIToolsModal: React.FC<Props> = ({ isOpen, onClose, patientId, exam
                         : 'text-gray-600 dark:text-dark-text hover:bg-white dark:hover:bg-dark-surface hover:shadow-xs'
                     }`}
                   >
-                    <Icon className={`w-4 h-4 ${isActive ? 'text-blue-500' : 'text-gray-400'}`} />
+                    <Icon className={`w-4 h-4 ${isActive ? 'text-blue-600' : 'text-muted-fg'}`} />
                     <span>{cat.name}</span>
                     <span className={`ml-auto text-[10px] px-1.5 py-0.5 rounded-full ${isActive ? 'bg-blue-200 text-blue-800 dark:bg-blue-800 dark:text-blue-200' : 'bg-gray-200 dark:bg-dark-border'}`}>
                       {cat.tools.length}
@@ -183,17 +183,17 @@ export const AIToolsModal: React.FC<Props> = ({ isOpen, onClose, patientId, exam
           {/* Main Content */}
           <div className="flex-1 overflow-y-auto p-6 bg-white dark:bg-dark-surface custom-scrollbar">
             {!patientId ? (
-              <div className="flex flex-col items-center justify-center h-full text-gray-400 space-y-3">
+              <div className="flex flex-col items-center justify-center h-full text-muted-fg space-y-3">
                 <Bot className="w-12 h-12 opacity-20" />
                 <p className="text-sm font-bold text-center">{t('ai_labels.tools_no_patient')}</p>
               </div>
             ) : loading ? (
-              <div className="flex flex-col items-center justify-center h-full text-gray-400 space-y-4">
+              <div className="flex flex-col items-center justify-center h-full text-muted-fg space-y-4">
                 <div className="w-8 h-8 border-4 border-blue-200 border-t-blue-500 rounded-full animate-spin"></div>
                 <p className="text-sm font-bold">{t('ai_labels.tools_discovering')}</p>
               </div>
             ) : filteredCategories.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-full text-gray-400 space-y-3">
+              <div className="flex flex-col items-center justify-center h-full text-muted-fg space-y-3">
                 <Search className="w-12 h-12 opacity-20" />
                 <p className="text-sm font-bold">No tools found matching "{searchTerm}"</p>
               </div>
@@ -202,7 +202,7 @@ export const AIToolsModal: React.FC<Props> = ({ isOpen, onClose, patientId, exam
                 <div className="flex items-center gap-3 mb-6 pb-4 border-b border-gray-100 dark:border-dark-border shrink-0">
                   <button 
                     onClick={() => setSelectedTool(null)}
-                    className="p-2 hover:bg-gray-100 dark:hover:bg-dark-bg rounded-full transition-colors text-gray-400"
+                    className="p-2 hover:bg-gray-100 dark:hover:bg-dark-bg rounded-full transition-colors text-muted-fg"
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -223,7 +223,7 @@ export const AIToolsModal: React.FC<Props> = ({ isOpen, onClose, patientId, exam
                 <div className="flex-1 overflow-y-auto space-y-6 pr-2 custom-scrollbar">
                   {/* Description Card */}
                   <div className="bg-gray-50/50 dark:bg-dark-bg/50 rounded-2xl border border-gray-100 dark:border-dark-border p-5 shadow-xs">
-                    <h4 className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-3">{t('ai_labels.tools_description')}</h4>
+                    <h4 className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-3">{t('ai_labels.tools_description')}</h4>
                     <p className="text-sm text-gray-700 dark:text-dark-text leading-relaxed whitespace-pre-wrap">
                       {selectedTool.description}
                     </p>
@@ -231,7 +231,7 @@ export const AIToolsModal: React.FC<Props> = ({ isOpen, onClose, patientId, exam
 
                   {/* Arguments Card */}
                   <div className="bg-white dark:bg-dark-surface rounded-2xl border border-gray-100 dark:border-dark-border p-5 shadow-xs">
-                    <h4 className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-4">{t('ai_labels.tools_input_args')}</h4>
+                    <h4 className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-4">{t('ai_labels.tools_input_args')}</h4>
                     
                     {selectedTool.schema?.properties && Object.keys(selectedTool.schema.properties).length > 0 ? (
                       <div className="space-y-3">
@@ -250,10 +250,10 @@ export const AIToolsModal: React.FC<Props> = ({ isOpen, onClose, patientId, exam
                                 <div className="flex items-center gap-2">
                                   <span className="text-xs font-bold font-mono text-indigo-600 dark:text-indigo-400 break-all">{argName}</span>
                                   {isRequired && (
-                                    <span className="text-[8px] font-black uppercase tracking-wider text-rose-500 bg-rose-50 dark:bg-rose-500/10 dark:text-rose-400 px-1.5 py-0.5 rounded-sm">{t('ai_labels.tools_required')}</span>
+                                    <span className="text-[8px] font-black uppercase tracking-wider text-rose-700 bg-rose-50 dark:bg-rose-500/10 dark:text-rose-400 px-1.5 py-0.5 rounded-sm">{t('ai_labels.tools_required')}</span>
                                   )}
                                 </div>
-                                <div className="text-[10px] font-mono text-gray-400 dark:text-dark-muted mt-1">
+                                <div className="text-[10px] font-mono text-muted-fg dark:text-dark-muted mt-1">
                                   {typeStr || 'any'}
                                 </div>
                               </div>
@@ -265,13 +265,13 @@ export const AIToolsModal: React.FC<Props> = ({ isOpen, onClose, patientId, exam
                         })}
                       </div>
                     ) : (
-                      <p className="text-xs text-gray-400 italic">{t('ai_labels.tools_no_args')}</p>
+                      <p className="text-xs text-muted-fg italic">{t('ai_labels.tools_no_args')}</p>
                     )}
                   </div>
                   
                   {/* Expected Output Card */}
                   <div className="bg-gray-50/50 dark:bg-dark-bg/50 rounded-2xl border border-gray-100 dark:border-dark-border p-5 shadow-xs">
-                    <h4 className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-2">{t('ai_labels.tools_expected_output')}</h4>
+                    <h4 className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-2">{t('ai_labels.tools_expected_output')}</h4>
                     <p className="text-xs text-gray-600 dark:text-dark-text leading-relaxed">
                       {selectedTool.name.startsWith('propose_') 
                         ? t('ai_labels.tools_returns_hitl')
@@ -289,7 +289,7 @@ export const AIToolsModal: React.FC<Props> = ({ isOpen, onClose, patientId, exam
                     return (
                       <div key={cat.id} className="animate-in fade-in slide-in-from-bottom-2">
                         <div className="flex items-center gap-2 mb-4 border-b border-gray-100 dark:border-dark-border pb-2">
-                          <Icon className="w-5 h-5 text-blue-500" />
+                          <Icon className="w-5 h-5 text-blue-600" />
                           <h3 className="text-lg font-bold text-gray-900 dark:text-dark-text">{cat.name}</h3>
                         </div>
                         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
@@ -301,7 +301,7 @@ export const AIToolsModal: React.FC<Props> = ({ isOpen, onClose, patientId, exam
                             >
                               <div className="flex items-start gap-3">
                                 <div className="mt-0.5">
-                                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                                  <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
                                 </div>
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-2 mb-1">

@@ -245,7 +245,7 @@ export function SsoConfigCard({ tenantId, canWrite }: SsoConfigCardProps) {
           <h3 className="text-lg font-bold text-brand-navy dark:text-dark-text tracking-tight">
             {t('enterprise.sso.title', 'Single sign-on (OIDC)')}
           </h3>
-          <p className="text-sm text-gray-500 dark:text-dark-muted mt-1">
+          <p className="text-sm text-muted-fg dark:text-dark-muted mt-1">
             {t('enterprise.sso.subtitle', 'Link this tenant to an identity provider. Accounts are linked by verified email and never merged.')}
           </p>
         </div>
@@ -264,15 +264,15 @@ export function SsoConfigCard({ tenantId, canWrite }: SsoConfigCardProps) {
 
       <div className="p-8 space-y-4">
         {loadError && (
-          <p className="text-sm text-red-600 dark:text-red-400" data-testid="sso-load-error">{loadError}</p>
+          <p className="text-sm text-red-700 dark:text-red-400" data-testid="sso-load-error">{loadError}</p>
         )}
 
         {configs === null ? (
-          <div className="flex items-center justify-center py-6 text-gray-400">
+          <div className="flex items-center justify-center py-6 text-muted-fg">
             <Loader2 className="w-5 h-5 animate-spin" />
           </div>
         ) : configs.length === 0 ? (
-          <p className="text-sm text-gray-500 dark:text-dark-muted" data-testid="sso-empty">
+          <p className="text-sm text-muted-fg dark:text-dark-muted" data-testid="sso-empty">
             {t('enterprise.sso.empty', 'No identity provider is bound to this tenant.')}
           </p>
         ) : (
@@ -284,7 +284,7 @@ export function SsoConfigCard({ tenantId, canWrite }: SsoConfigCardProps) {
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <KeyRound className="w-4 h-4 text-gray-400 shrink-0" />
+                        <KeyRound className="w-4 h-4 text-muted-fg shrink-0" />
                         <p className="text-sm font-bold text-gray-900 dark:text-dark-text break-all">
                           {config.issuer}
                         </p>
@@ -292,7 +292,7 @@ export function SsoConfigCard({ tenantId, canWrite }: SsoConfigCardProps) {
                           className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide ${
                             config.enabled
                               ? 'bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400'
-                              : 'bg-gray-100 text-gray-500 dark:bg-dark-bg dark:text-dark-muted'
+                              : 'bg-gray-100 text-muted-fg dark:bg-dark-bg dark:text-dark-muted'
                           }`}
                         >
                           {config.enabled
@@ -300,11 +300,11 @@ export function SsoConfigCard({ tenantId, canWrite }: SsoConfigCardProps) {
                             : t('enterprise.sso.disabled', 'Disabled')}
                         </span>
                       </div>
-                      <p className="text-xs text-gray-500 dark:text-dark-muted mt-1">
+                      <p className="text-xs text-muted-fg dark:text-dark-muted mt-1">
                         {t('enterprise.sso.client', 'Client')}: {config.client_id} ·{' '}
                         {t('enterprise.sso.secret_slot', 'Secret slot')}: {config.client_secret_ref}
                       </p>
-                      <p className="text-xs text-gray-500 dark:text-dark-muted">
+                      <p className="text-xs text-muted-fg dark:text-dark-muted">
                         {t('enterprise.sso.domains', 'Domains')}: {config.allowed_domains.join(', ') || '—'} ·{' '}
                         {t('enterprise.sso.default_role', 'Default role')}: {config.default_role}
                       </p>
@@ -324,7 +324,7 @@ export function SsoConfigCard({ tenantId, canWrite }: SsoConfigCardProps) {
                         <button
                           type="button"
                           onClick={() => openEdit(config)}
-                          className="p-1.5 text-gray-400 hover:text-blue-600 rounded-lg"
+                          className="p-1.5 text-muted-fg hover:text-blue-600 rounded-lg"
                           aria-label={t('common.edit', 'Edit')}
                           data-testid={`sso-edit-${config.id}`}
                         >
@@ -333,7 +333,7 @@ export function SsoConfigCard({ tenantId, canWrite }: SsoConfigCardProps) {
                         <button
                           type="button"
                           onClick={() => remove(config)}
-                          className="p-1.5 text-gray-400 hover:text-red-600 rounded-lg"
+                          className="p-1.5 text-muted-fg hover:text-red-600 rounded-lg"
                           aria-label={t('common.delete', 'Delete')}
                           data-testid={`sso-delete-${config.id}`}
                         >
@@ -360,16 +360,16 @@ export function SsoConfigCard({ tenantId, canWrite }: SsoConfigCardProps) {
                     </button>
                     {result && (
                       <div className="flex flex-wrap items-center gap-3 text-xs" data-testid={`sso-test-result-${config.id}`}>
-                        <span className={result.discovery_ok ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}>
+                        <span className={result.discovery_ok ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}>
                           {result.discovery_ok ? <CheckCircle2 className="w-3.5 h-3.5 inline mr-1" /> : <XCircle className="w-3.5 h-3.5 inline mr-1" />}
                           {t('enterprise.sso.discovery', 'Discovery')}
                         </span>
-                        <span className={result.secret_resolved ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}>
+                        <span className={result.secret_resolved ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}>
                           {result.secret_resolved ? <CheckCircle2 className="w-3.5 h-3.5 inline mr-1" /> : <XCircle className="w-3.5 h-3.5 inline mr-1" />}
                           {t('enterprise.sso.secret', 'Secret slot')}
                         </span>
                         {result.error && (
-                          <span className="text-red-600 dark:text-red-400">{result.error}</span>
+                          <span className="text-red-700 dark:text-red-400">{result.error}</span>
                         )}
                       </div>
                     )}
@@ -433,7 +433,7 @@ export function SsoConfigCard({ tenantId, canWrite }: SsoConfigCardProps) {
                 className="w-full px-3 py-2 border border-gray-300 dark:border-dark-border rounded-lg dark:bg-dark-border dark:text-dark-text font-mono"
                 placeholder="tenant-sso/clinic"
               />
-              <p className="text-xs text-gray-400 mt-1">
+              <p className="text-xs text-muted-fg mt-1">
                 {t('enterprise.sso.secret_ref_hint', 'A keyring slot name — never the secret value itself.')}
               </p>
             </div>
@@ -513,7 +513,7 @@ export function SsoConfigCard({ tenantId, canWrite }: SsoConfigCardProps) {
               {t('enterprise.sso.enabled_label', 'Enable this provider')}
             </label>
           </div>
-          {formError && <p className="text-sm text-red-600 dark:text-red-400">{formError}</p>}
+          {formError && <p className="text-sm text-red-700 dark:text-red-400">{formError}</p>}
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"

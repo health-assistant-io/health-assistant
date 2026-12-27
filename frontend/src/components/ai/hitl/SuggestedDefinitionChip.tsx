@@ -65,8 +65,8 @@ export const SuggestedDefinitionChip: React.FC<SuggestedDefinitionChipProps> = (
           onClick={() => setOpen(true)}
           className="inline-flex w-full items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-left text-[11px] font-semibold text-amber-700 transition-colors hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-900/20 dark:text-amber-300 dark:hover:bg-amber-900/30"
         >
-          <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-500 dark:text-amber-400" />
-          <TypeIcon className="h-3.5 w-3.5 shrink-0 text-amber-500 dark:text-amber-400" />
+          <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
+          <TypeIcon className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
           <span className="min-w-0 flex-1 truncate">
             {t('ai_chat.hitl.define_suggested_item', 'AI suggested a new {{type}} "{{name}}" — Define it', { type: typeLabel, name: name ?? '' })}
           </span>

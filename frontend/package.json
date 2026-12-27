@@ -20,7 +20,8 @@
     "build:image": "tsc -p tsconfig.build.json && vite build",
     "test:ux": "playwright test --config playwright.ux.config.ts",
     "test:ux:negative": "playwright test --config playwright.ux.config.ts --grep @negative",
-    "test:ux:mutate": "node e2e/run-mutate.mjs"
+    "test:ux:mutate": "node e2e/run-mutate.mjs",
+    "test:ux:popup": "playwright test --config playwright.popup.config.ts"
   },
   "engines": {
     "node": ">=26"

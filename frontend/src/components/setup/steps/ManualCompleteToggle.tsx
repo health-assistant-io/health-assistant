@@ -66,7 +66,7 @@ export const ManualCompleteToggle: React.FC<Props> = ({
   if (step.manually_completed) {
     return (
       <div className="flex items-center gap-3">
-        <span className="inline-flex items-center gap-1.5 text-xs text-gray-500 dark:text-dark-muted">
+        <span className="inline-flex items-center gap-1.5 text-xs text-muted-fg dark:text-dark-muted">
           <CircleDot className="w-3.5 h-3.5" />
           {t('setup.manually_completed_hint', 'Marked manually as complete')}
         </span>
@@ -92,7 +92,7 @@ export const ManualCompleteToggle: React.FC<Props> = ({
       type="button"
       onClick={handleToggle}
       disabled={busy}
-      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-gray-500 dark:text-dark-muted bg-transparent border border-dashed border-gray-300 dark:border-dark-border rounded-xl hover:bg-gray-50 dark:hover:bg-dark-border/30 hover:text-gray-700 dark:hover:text-dark-text disabled:opacity-50"
+      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-muted-fg dark:text-dark-muted bg-transparent border border-dashed border-gray-300 dark:border-dark-border rounded-xl hover:bg-gray-50 dark:hover:bg-dark-border/30 hover:text-gray-700 dark:hover:text-dark-text disabled:opacity-50"
       title={t('setup.manual_complete', 'Mark as complete')}
     >
       {busy ? (

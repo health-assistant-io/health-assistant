@@ -91,11 +91,9 @@ describe('clinical truth quick wins', () => {
     expect(anatomyCategoryLabel(t, { category: 'unknown' as never, name: 'X' })).toBe('Other');
   });
 
-  it('shows a neutral No data chip for an empty biomarker card', () => {
-    render(<BiomarkerStatusIndicator interpretation="Empty" compact />);
-    const chip = screen.getByText('No data available');
-    expect(chip.className).toMatch(/gray/);
-    expect(chip.className).not.toMatch(/green/);
+  it('omits the status chip for an empty biomarker card (value cell shows a dash)', () => {
+    const { container } = render(<BiomarkerStatusIndicator interpretation="Empty" compact />);
+    expect(container).toBeEmptyDOMElement();
   });
 
   it('uses Manage in Catalog / Add clinical description on the clinical tab', () => {

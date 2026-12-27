@@ -310,7 +310,7 @@ const CreateMenu: React.FC<CreateMenuProps> = ({
           >
             {collapsed && (
               <div className="px-4 py-2 border-b border-gray-100 dark:border-dark-border mb-1">
-                <span className="text-xs font-bold text-gray-500 dark:text-dark-muted uppercase tracking-wider">
+                <span className="text-xs font-bold text-muted-fg dark:text-dark-muted uppercase tracking-wider">
                   {t(labelKey)}
                 </span>
               </div>
@@ -319,7 +319,7 @@ const CreateMenu: React.FC<CreateMenuProps> = ({
               <div key={group.category}>
                 {gi > 0 && <div className="h-px bg-gray-50 dark:bg-dark-border my-1 mx-2" />}
                 <div className="flex items-center gap-2 px-4 pt-3 pb-1.5">
-                  <span className="text-[10px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider whitespace-nowrap">
+                  <span className="text-[10px] font-semibold text-muted-fg uppercase tracking-wider whitespace-nowrap">
                     {t(CATEGORY_LABELS[group.category] || group.category)}
                   </span>
                   <span className="flex-1 h-px bg-gray-200 dark:bg-white/10" />
@@ -336,15 +336,15 @@ const CreateMenu: React.FC<CreateMenuProps> = ({
                       onClick={() => handleItemClick(item)}
                       className={`w-full flex items-center px-4 py-2 text-sm rounded-lg transition-colors mx-0 ${
                         disabled
-                          ? 'text-gray-300 dark:text-dark-border cursor-not-allowed'
+                          ? 'text-muted-fg opacity-60 cursor-not-allowed'
                           : 'text-gray-600 dark:text-dark-text hover:bg-gray-50 dark:hover:bg-dark-bg hover:text-gray-900 dark:hover:text-dark-text'
                       }`}
                       title={disabled ? t('common.select_patient_first') : undefined}
                     >
-                      <Icon className={`w-4 h-4 mr-3 shrink-0 ${disabled ? 'text-gray-300 dark:text-dark-border' : 'text-gray-400 dark:text-dark-muted'}`} />
+                      <Icon className={`w-4 h-4 mr-3 shrink-0 ${disabled ? 'text-muted-fg' : 'text-muted-fg'}`} />
                       <span className="truncate text-left">{t(item.labelKey)}</span>
                       {disabled && (
-                        <span className="ml-auto text-[9px] font-black uppercase tracking-widest text-gray-300 dark:text-dark-border">
+                        <span className="ml-auto text-[9px] font-black uppercase tracking-widest text-muted-fg">
                           {t('common.requires_patient')}
                         </span>
                       )}

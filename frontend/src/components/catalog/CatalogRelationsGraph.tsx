@@ -109,10 +109,10 @@ export const CatalogRelationsGraph: React.FC<CatalogRelationsGraphProps> = ({
   };
 
   if (loading) return <LoadingState variant="section" message="Loading relations…" />;
-  if (error) return <p className="text-sm text-red-500">{error}</p>;
+  if (error) return <p className="text-sm text-red-700 dark:text-red-400">{error}</p>;
   if (!data || nodes.length <= 1)
     return (
-      <p className="text-sm text-gray-500 dark:text-gray-400">
+      <p className="text-sm text-muted-fg">
         No relations found for {itemLabel || 'this item'}.
       </p>
     );
@@ -120,7 +120,7 @@ export const CatalogRelationsGraph: React.FC<CatalogRelationsGraphProps> = ({
   return (
     <div className="flex flex-col h-full gap-3">
       <div className="flex flex-wrap items-center gap-3 shrink-0">
-        <label htmlFor="catalog-relations-depth" className="text-xs font-medium text-gray-600 dark:text-gray-400">
+        <label htmlFor="catalog-relations-depth" className="text-xs font-medium text-gray-600 dark:text-muted-fg">
           {t('catalogs.graph_depth')}
         </label>
         <select
@@ -133,7 +133,7 @@ export const CatalogRelationsGraph: React.FC<CatalogRelationsGraphProps> = ({
           <option value={2}>2 hops</option>
           <option value={3}>3 hops</option>
         </select>
-        <span className="text-xs text-gray-400">
+        <span className="text-xs text-muted-fg">
           {nodes.length} nodes · {displayedEdges.length} edges
         </span>
         {/* Graph / Cards sub-tab toggle */}
@@ -145,7 +145,7 @@ export const CatalogRelationsGraph: React.FC<CatalogRelationsGraphProps> = ({
             className={`px-3 py-1 text-xs font-medium ${
               view === 'graph'
                 ? 'bg-blue-600 text-white'
-                : 'text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700'
+                : 'text-muted-fg hover:bg-gray-50 dark:hover:bg-gray-700'
             }`}
           >
             Graph
@@ -157,7 +157,7 @@ export const CatalogRelationsGraph: React.FC<CatalogRelationsGraphProps> = ({
             className={`px-3 py-1 text-xs font-medium ${
               view === 'cards'
                 ? 'bg-blue-600 text-white'
-                : 'text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700'
+                : 'text-muted-fg hover:bg-gray-50 dark:hover:bg-gray-700'
             }`}
           >
             Cards

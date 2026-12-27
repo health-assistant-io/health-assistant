@@ -207,7 +207,7 @@ export const ModelsTab: React.FC<{ scope?: AiConfigScope }> = ({ scope = 'global
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-gray-500 dark:text-dark-muted">{t('settings.ai.hint')}</p>
+      <p className="text-sm text-muted-fg dark:text-dark-muted">{t('settings.ai.hint')}</p>
       <ModelRegistry
         providers={registryProviders}
         models={registryModels}
