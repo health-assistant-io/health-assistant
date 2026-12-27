@@ -46,7 +46,7 @@ pass; critical metadata untruncated; catalog observation; settings
 pass
 `;
 function validFixture() {
-  const oneEntry = { ruleId: 'color-contrast', routeId: 'dashboard', viewport: 'phone-390', theme: 'light', nodeCount: 1 };
+  const oneEntry = { ruleId: 'color-contrast', routeId: 'dashboard', viewport: 'phone-390', theme: 'light', nodeCount: 1, ownerPlan: '0022', dispositionRef: 'UX-TRT-18', reviewer: 'tester', expiry: '0020-W4 closure', note: 'HITL-UX-12 A deferred contrast floor' };
   const img = (file) => ({ file, route: '/', viewportTheme: '390-light', outcome: 'checked', affected: false, checklist: { noCredentialEmailIdentifierToken: true }, provenanceRecordPath: 'capture-provenance.json' });
   const images = ['a.png','b.png','c.png','d.png','e.png','f.png','g.png','h.png','i.png','j.png','k.png'].map(img);
   const allowEntries = Array.from({ length: 1 }, () => ({ just: true }));
@@ -74,6 +74,25 @@ function validFixture() {
       manualInvariants: { exit: 0, W5_RUN_NONCE: runNonce, W5_COMMIT_SHA: commitSha, inputSha256: 'b'.repeat(64), match: true, beforeCounts: { patients: 1 }, afterCounts: { patients: 1 }, exclusions: [], guardCounts: { loginPosts: 12, refreshPosts: 0 }, phase: 'after-manual' },
     },
     residuals: { version: 1, baseSha, baseJsonSha256: 'c'.repeat(64), entries: [oneEntry], overflow: [] },
+    typeTargetsClickOnlyHandoff: {
+      ownerPlan: '0028 W2', commentCorrection: 'W5 records handoff; 0028 W2 owns geometry and comment correction',
+      claims: [15, 35, 1583, 1616, 1664].map((line) => ({ file: 'frontend/src/tests/ux/type-targets.test.ts', line, claim: `W5 claim line ${line}`, ownerPlan: '0028 W2' })),
+    },
+    uxXc10KeyboardScroll: { status: 'pass', evidencePath: 'plans/evidence/ux-2026-12-22/w5-axe-2026-12-26/manual/keyboard.md', contained: true },
+    gapFamilies: [
+      { id: 'UX-TRT-18', criterion: 'WCAG 1.4.3', count: 1, owner: 'HITL-UX-12 A deferred-opt-in' },
+      { id: 'LIB-LABEL-MISMATCH-6', criterion: 'WCAG 2.5.3', count: 0, owner: '0031 W6' },
+      { id: 'scrollable-region-focusable', criterion: 'WCAG 2.1.1', count: 0, owner: '0030 W1/0023 W3' },
+      { id: 'anatomy-sub-24px', criterion: 'WCAG 2.5.8', count: 0, owner: '0028 W2' },
+    ],
+    scopeExclusions: ['3.3.7', '3.3.8', '3.2.6', '2.3.3', '1.4.12', '1.3.4', '1.4.4'].map((id) => ({ id, description: `not measured ${id}` })),
+    negativeFixtureHandling: { executed: true, closureGrepExcludes: '@negative', noSharedGuardCarrier: true },
+    browserVerification: { playwrightVersion: '1.65.2', entries: Array.from({ length: 5 }, (_, i) => ({ path: `browser-${i}`, expectedSha256: 'a'.repeat(64), ok: true })) },
+    archives: { rawMatrixReport: { sha256: 'a'.repeat(64) }, scrubbedMatrixReport: { exists: true, sha256: 'b'.repeat(64) }, captureManifest: { sha256: 'c'.repeat(64) }, captureProvenance: { sha256: 'd'.repeat(64) } },
+    postClosureCleanup: { command: 'rm -f frontend/test-results/w5-*.json && git check-ignore -q frontend/test-results/w5-writers.json' },
+    securityReviewValidated: { ledgerRowFound: true, shaMatches: true, ownerAccepted: true },
+    allowlistReviewArchiveSha256: 'f'.repeat(64),
+    reportStartedAt: '2026-12-27T00:10:00Z',
     residualsSha256: 'd'.repeat(64),
     baseJsonSha256: 'c'.repeat(64),
     baseShaFromJson: baseSha,
@@ -85,8 +104,8 @@ function validFixture() {
     verificationOnlyScopeOk: true,
     scopeDisallowedPaths: [],
     localeMechanism: { method: 'get-only-effective-settings-route-fulfill', endpoint: 'GET /api/v1/settings/effective', overrideKeys: ['settings.localization.language', 'sources.localization.language'], writes: 0, locales: ['en', 'el', 'es', 'de', 'fr', 'zh-Hans'], renderedLocales: ['en', 'el', 'es', 'de', 'fr', 'zh-Hans'], attestation: 'documentElement.lang + manual evidence' },
-    securityReview: { reviewer: 'security-reviewer', date: '2026-12-26', commitSha, residualId: 'RS-PROC-1', status: 'open', owner: 'ilias', expiry: 'W6/020-W4 closure', acknowledged: true, ownerAccepted: true, ledgerRef: 'RS-PROC-1 row', ledgerSha256: 'e'.repeat(64) },
-    allowlistReview: { reviewer: 'security-reviewer', date: '2026-12-26', commitSha, sortedEntriesSha256: allowlistDigest(), entries: [] },
+    securityReview: { reviewer: 'security-reviewer', date: '2026-12-26', commitSha, residualId: 'RS-PROC-1', status: 'open', owner: 'ilias', expiry: 'W6/020-W4 closure', acknowledged: true, ownerAccepted: true, ledgerRef: 'audits/ux-remediation-2026-12-22-hitl-ledger.md#closure-prerequisite-acceptance-owner-signed', ledgerSha256: 'e'.repeat(64) },
+    allowlistReview: { reviewer: 'security-reviewer', date: '2026-12-26', timestamp: '2026-12-27T00:00:00Z', commitSha, sortedEntriesSha256: allowlistDigest(), entries: [] },
     baselineReview: { reviewer: 'tester', date: '2026-12-26', baseSha, baseJsonSha256: 'c'.repeat(64), residualsSha256: 'd'.repeat(64), method: 'full', artifactPath: 'base.json' },
     docsImageReview: { reviewer: 'ux-designer', date: '2026-12-26', images: images, scopeNote: 'reviewed-no-change' },
     plan0020Text: 'docs-image carry-forward row exists',
@@ -96,7 +115,7 @@ function validFixture() {
     coreClean: true, headEqualsCommit: true, baseIsAncestor: true, prHeadOk: true,
     coreAllowlistDigests: digestMap(true),
     evidenceMediaTracked: false,
-    capture: { manifest: { instance: 'neuronection_health_demo', demoMode: true, commitSha, runNonce, scenes: REQUIRED_CAPTURE_SCENES, viewports: new Array(5).fill({}), themes: ['light','dark'], captureCount: 2 }, provenance: [{ path: 'captures/a.png', sha256: 'a'.repeat(64), masked: true }, { path: 'captures/b.png', sha256: 'b'.repeat(64), masked: true }] },
+    capture: { manifest: { instance: 'neuronection_health_demo', demoMode: true, commitSha, runNonce, scenes: REQUIRED_CAPTURE_SCENES, viewports: new Array(5).fill({}), themes: ['light','dark'], captureCount: 2, redirectedRoutes: [{ scene: 'route:medications-catalog', from: '/medications/catalog', resolvedUrl: '/catalogs?type=medication' }, { scene: 'route:allergies-catalog', from: '/allergies/catalog', resolvedUrl: '/catalogs?type=allergy' }, { scene: 'route:biomarker-catalog', from: '/biomarkers/catalog', resolvedUrl: '/catalogs?type=biomarker' }] }, provenance: [{ path: 'captures/a.png', sha256: 'a'.repeat(64), masked: true }, { path: 'captures/b.png', sha256: 'b'.repeat(64), masked: true }] },
     captureFilesOk: true,
   };
 }
@@ -141,7 +160,22 @@ expectFail('security review missing owner acceptance', mutate((f) => { f.securit
 expectFail('security review reviewer equals implementer', mutate((f) => { f.securityReview.reviewer = 'tooling-dev'; }), /reviewer equals implementer/);
 expectFail('security review reviewer email', mutate((f) => { f.securityReview.reviewer = 'demo@example.test'; }), /role\/handle/);
 expectFail('owner ledger row missing', mutate((f) => { f.ledgerRow = ''; }), /ledger row/);
-expectFail('owner ledger row unsigned', mutate((f) => { f.ledgerRow = '| RS-PROC-1 | open | owner ilias expiry W6/020-W4 closure |'; }), /ledger row/);
+expectFail('owner ledger row unsigned', mutate((f) => { f.ledgerRow = '| RS-PROC-1 | open | unsigned ilias expiry W6/020-W4 closure |'; }), /ledger row/);
+expectFail('typeTargets handoff missing', mutate((f) => { delete f.typeTargetsClickOnlyHandoff; }), /typeTargetsClickOnlyHandoff/);
+expectFail('typeTargets handoff incomplete', mutate((f) => { f.typeTargetsClickOnlyHandoff.claims.pop(); }), /typeTargetsClickOnlyHandoff/);
+expectFail('uxXc10 manifest gap', mutate((f) => { f.uxXc10KeyboardScroll = { status: 'gap', evidencePath: '', contained: false }; }), /uxXc10KeyboardScroll/);
+expectFail('scope exclusion missing', mutate((f) => { f.scopeExclusions = f.scopeExclusions.filter((x) => x.id !== '3.3.8'); }), /scopeExclusions missing 3.3.8/);
+expectFail('gapFamilies incomplete', mutate((f) => { f.gapFamilies.pop(); }), /gapFamilies/);
+expectFail('negative fixture handling missing', mutate((f) => { delete f.negativeFixtureHandling; }), /negativeFixtureHandling/);
+expectFail('browser verification bad', mutate((f) => { f.browserVerification.entries[0].ok = false; }), /browserVerification/);
+expectFail('scrubbed archive missing', mutate((f) => { f.archives.scrubbedMatrixReport.exists = false; }), /scrubbed matrix archive/);
+expectFail('post closure cleanup missing', mutate((f) => { f.postClosureCleanup = {}; }), /postClosureCleanup/);
+expectFail('security review validation failed', mutate((f) => { f.securityReviewValidated.shaMatches = false; }), /securityReviewValidated/);
+expectFail('allowlist review timestamp after report', mutate((f) => { f.allowlistReview.timestamp = '2026-12-27T01:00:00Z'; }), /timestamp not before/);
+expectFail('allowlist archive hash missing', mutate((f) => { delete f.allowlistReviewArchiveSha256; }), /archive sha256/);
+expectFail('capture redirect mismatch', mutate((f) => { f.capture.manifest.redirectedRoutes[0].resolvedUrl = '/wrong'; }), /capture redirect mismatch/);
+expectFail('residual disposition invented', mutate((f) => { f.residuals.entries[0].dispositionRef = 'INVENTED-1'; }), /disposition mismatch/);
+expectFail('residual disposition fields missing', mutate((f) => { delete f.residuals.entries[0].ownerPlan; }), /disposition fields/);
 expectFail('allowlist digest drift', mutate((f) => { f.allowlistReview.sortedEntriesSha256 = '0'.repeat(64); }), /digest mismatch/);
 expectFail('allowlist missing justification', mutate((f) => { f.allowlistReview.entries[0].justification = ''; }), /missing justification/);
 expectFail('baseline review hash mismatch', mutate((f) => { f.baselineReview.baseJsonSha256 = '0'.repeat(64); }), /baseline-review/);

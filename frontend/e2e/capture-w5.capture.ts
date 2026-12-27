@@ -101,6 +101,13 @@ async function applyAuditMask(page: any) {
 
 test('capture-w5 guarded closure captures', async ({ browser, context, page, request }) => {
   test.setTimeout(60_000 * 60);
+  const captureStartedAt = Date.now();
+  const EXPECTED_REDIRECTS: Record<string, string> = {
+    'route:medications-catalog': '/catalogs?type=medication',
+    'route:allergies-catalog': '/catalogs?type=allergy',
+    'route:biomarker-catalog': '/catalogs?type=biomarker',
+  };
+  const redirectedRoutes: Array<{ scene: string; from: string; resolvedUrl: string }> = [];
   const outRoot = process.env.HA_CAPTURE_OUT || '';
   if (!outRoot) throw new Error('HA_CAPTURE_OUT required');
   const evidenceRoot = assertCapturePathContained(outRoot, resolve(FRONTEND_ROOT, '../../../dev/projects/health-assistant/plans/evidence/ux-2026-12-22/w5-axe-2026-12-26'));
@@ -196,6 +203,21 @@ test('capture-w5 guarded closure captures', async ({ browser, context, page, req
         }
         await setDark(p, theme === 'dark');
         await p.waitForTimeout(180);
+        const expectedRedirect = EXPECTED_REDIRECTS[sc.scene];
+        if (expectedRedirect) {
+          await p.waitForFunction(
+            (expected: string) => `${window.location.pathname}${window.location.search}` === expected,
+            expectedRedirect,
+            { timeout: 8_000 },
+          ).catch(() => undefined);
+          const resolved = await p.evaluate(() => `${window.location.pathname}${window.location.search}`);
+          if (resolved !== expectedRedirect) {
+            throw new Error(`capture redirect mismatch ${sc.scene}: resolved ${resolved}, expected ${expectedRedirect}`);
+          }
+          if (!redirectedRoutes.some((r) => r.scene === sc.scene)) {
+            redirectedRoutes.push({ scene: sc.scene, from: sc.path, resolvedUrl: resolved });
+          }
+        }
         if (sc.scene === 'scene:catalog-item-info') {
           const row = p.locator('[data-catalog-row-button]').first();
           if (await row.count()) { await row.click().catch(() => undefined); await p.waitForTimeout(100); }
@@ -206,6 +228,20 @@ test('capture-w5 guarded closure captures', async ({ browser, context, page, req
         }
         if (sc.scene === 'scene:anatomy-focus') {
           await p.keyboard.press('Tab').catch(() => undefined);
+        }
+        if (sc.scene === 'scene:events-detail-graph') {
+          const graphBtn = p.getByRole('button', { name: /view relations graph/i }).first();
+          await graphBtn.waitFor({ state: 'visible', timeout: 10_000 });
+          await graphBtn.click();
+          await p.locator('[role="dialog"]').last().waitFor({ state: 'visible', timeout: 10_000 });
+          await p.waitForTimeout(300);
+        }
+        if (sc.scene === 'scene:anatomy-graph-modal') {
+          const graphBtn = p.getByRole('button', { name: /^view graph$/i }).first();
+          await graphBtn.waitFor({ state: 'visible', timeout: 10_000 });
+          await graphBtn.click();
+          await p.locator('[role="dialog"]').last().waitFor({ state: 'visible', timeout: 10_000 });
+          await p.waitForTimeout(300);
         }
         const subdir = resolve(evidenceRoot, 'captures', `${vp.name}-${theme}`);
         mkdirSync(subdir, { recursive: true });
@@ -218,8 +254,31 @@ test('capture-w5 guarded closure captures', async ({ browser, context, page, req
         const sha = sha256File(abs);
         provenance.push({ path: `captures/${vp.name}-${theme}/${filename}`, sha256: sha, scene: sc.scene, masked: true });
         scenesCaptured.add(sc.scene);
+        if (sc.scene === 'scene:events-detail-graph' || sc.scene === 'scene:anatomy-graph-modal') {
+          await p.keyboard.press('Escape').catch(() => undefined);
+          await p.waitForTimeout(80);
+        }
       }
     }
+  }
+  const ALLOWED_IDENTICAL_SCENE_PAIRS = new Set([
+    'route:biomarker-catalog|route:catalogs',
+    'route:settings-integrations|scene:integration-detail',
+  ]);
+  const perViewportTheme = new Map<string, Map<string, string>>();
+  for (const entry of provenance) {
+    const parts = entry.path.split('/');
+    const vt = parts[1] || '';
+    if (!perViewportTheme.has(vt)) perViewportTheme.set(vt, new Map());
+    const byHash = perViewportTheme.get(vt)!;
+    const duplicate = byHash.get(entry.sha256);
+    if (duplicate) {
+      const pair = [duplicate, entry.scene].sort().join('|');
+      if (!ALLOWED_IDENTICAL_SCENE_PAIRS.has(pair)) {
+        throw new Error(`capture duplicate scene hash at ${vt}: ${pair}`);
+      }
+    }
+    byHash.set(entry.sha256, entry.scene);
   }
   // capture-provenance.json + manifest.json
   const provPath = resolve(evidenceRoot, 'capture-provenance.json');
@@ -240,6 +299,8 @@ test('capture-w5 guarded closure captures', async ({ browser, context, page, req
     captureCount: provenance.length,
     maskedRegions: ['header (account chip/nav)', 'patient banner if present'],
     provenancePath: 'capture-provenance.json',
+    redirectedRoutes,
+    durationMs: Date.now() - captureStartedAt,
     timestamp: new Date().toISOString(),
   };
   assertNoSecretsInRecord(manifest, { file: 'manifest.json', patterns: loadArtifactPatterns() });

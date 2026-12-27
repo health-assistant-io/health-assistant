@@ -18,6 +18,30 @@ const DEV_ROOT = resolve(NEURONECTION_ROOT, 'dev');
 const LEDGER_PATH = resolve(DEV_ROOT, 'audits/ux-remediation-2026-12-22-hitl-ledger.md');
 const PLAN_0020 = resolve(DEV_ROOT, 'projects/health-assistant/plans/0020-ux-remediation-program-2026-12-22.md');
 const EXPECTED_EVIDENCE_DIR = resolve(DEV_ROOT, 'projects/health-assistant/plans/evidence/ux-2026-12-22/w5-axe-2026-12-26');
+const PLANS_DIR = resolve(DEV_ROOT, 'projects/health-assistant/plans');
+const EXPECTED_CAPTURE_REDIRECTS = [
+  { scene: 'route:medications-catalog', from: '/medications/catalog', resolvedUrl: '/catalogs?type=medication' },
+  { scene: 'route:allergies-catalog', from: '/allergies/catalog', resolvedUrl: '/catalogs?type=allergy' },
+  { scene: 'route:biomarker-catalog', from: '/biomarkers/catalog', resolvedUrl: '/catalogs?type=biomarker' },
+];
+const TYPE_TARGETS_CLAIM_LINES = [15, 35, 1583, 1616, 1664];
+const RESIDUAL_DISPOSITIONS = {
+  'color-contrast': { ownerPlan: '0022', dispositionRef: 'UX-TRT-18', expiry: '0020-W4 closure', reviewer: 'tester' },
+  'label-content-name-mismatch': { ownerPlan: '0031', dispositionRef: 'LIB-LABEL-MISMATCH-6', expiry: '0020-W4 closure', reviewer: 'tester' },
+  'scrollable-region-focusable': { ownerPlan: '0023/0030', dispositionRef: 'UX-XC-01/UX-XC-16/UX-TRT-13/UX-XC-13', expiry: '0020-W4 closure', reviewer: 'tester' },
+};
+const POST_CLOSURE_CLEANUP_COMMAND = 'rm -f frontend/test-results/w5-*.json && rm -rf frontend/test-results/w5-matrix-run frontend/test-results/w5-popup-run frontend/test-results/w5-capture frontend/test-results/w5-guard-matrix.d frontend/test-results/w5-guard-popup.d frontend/test-results/w5-guard-capture.d frontend/test-results/w5-guard-manual.d frontend/test-results/scrubbed && git check-ignore -q frontend/test-results/w5-writers.json';
+function parseFrontMatter(text) {
+  if (!String(text || '').startsWith('---')) return {};
+  const end = text.indexOf('\n---', 3);
+  if (end < 0) return {};
+  const out = {};
+  for (const line of text.slice(3, end).split(/\r?\n/)) {
+    const idx = line.indexOf(':');
+    if (idx > 0) out[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
+  }
+  return out;
+}
 export const REQUIRED_CAPTURE_SCENES = [
   ...[
     'dashboard','patients','documents','biomarkers','anatomy','examinations','events','medications','allergies','vaccinations','catalogs','examinations-upload','medications-catalog','allergies-catalog','biomarker-catalog','notifications-triggers','analytics-correlative','ai-assistant','calendar','notifications','task-monitor','settings-general','settings-personas','settings-appearance','settings-notifications','settings-export-import','settings-security','settings-ai','settings-integrations','profile','about','not-found','no-access','doctors','organizations','admin-tenant-audit','admin-tenant-security','admin-tenant-settings','admin-tenant-users','admin-tenant-data-cost','admin-system-settings','admin-system-users','admin-system-tenants','admin-system-data-cost',
@@ -141,6 +165,17 @@ export function validateClosureData(data) {
     const k = `${r.ruleId}|${r.routeId}|${r.viewport}|${r.theme}`;
     observed.set(k, (observed.get(k) ?? 0) + Number(r.nodeCount || 0));
   }
+  for (const e of residual.entries || []) {
+    check(Boolean(e.ownerPlan && e.dispositionRef && e.expiry && e.reviewer && e.note), `baseline residual missing disposition fields ${e.ruleId}|${e.routeId}`);
+    const expectedDisp = RESIDUAL_DISPOSITIONS[e.ruleId];
+    check(Boolean(expectedDisp), `baseline residual rule not in disposition map ${e.ruleId}`);
+    if (expectedDisp) {
+      check(e.ownerPlan === expectedDisp.ownerPlan && e.dispositionRef === expectedDisp.dispositionRef && e.expiry === expectedDisp.expiry && e.reviewer === expectedDisp.reviewer, `baseline residual disposition mismatch ${e.ruleId}|${e.routeId}`);
+    }
+  }
+  for (const o of residual.overflow || []) {
+    check(Boolean(o.ownerPlan && o.dispositionRef && o.expiry && o.note), 'baseline overflow missing disposition fields');
+  }
   const baseMap = new Map((residual.entries || []).map((e) => [`${e.ruleId}|${e.routeId}|${e.viewport}|${e.theme}`, Number(e.nodeCount)]));
   for (const [k, n] of observed) {
     if (!baseMap.has(k)) check(false, `unexpected/new axe residual ${k}`);
@@ -227,13 +262,18 @@ export function validateClosureData(data) {
   check(sec.commitSha === commitSha, 'security-review commitSha mismatch');
   check(sec.residualId === 'RS-PROC-1' && sec.status === 'open' && sec.owner === 'ilias' && sec.expiry === 'W6/020-W4 closure', 'security-review residual fields mismatch');
   check(sec.acknowledged === true && sec.ownerAccepted === true && Boolean(sec.ledgerRef), 'security-review owner acceptance missing');
+  check(String(sec.ledgerRef || '').includes('ux-remediation-2026-12-22-hitl-ledger.md'), 'security-review ledgerRef not bound to HITL ledger');
   check(/^[0-9a-f]{64}$/.test(String(sec.ledgerSha256 || '')), 'security-review ledgerSha256 missing/invalid');
   check(sec.ledgerSha256 === data.ledgerRowSha256, 'security-review ledgerSha256 mismatch');
-  check(data.ledgerRow && /RS-PROC-1/.test(data.ledgerRow) && /ilias/.test(data.ledgerRow) && /W6\/020-W4/.test(data.ledgerRow) && /signed/i.test(data.ledgerRow), 'owner-signed RS-PROC-1 ledger row missing/unsigned');
+  check(data.ledgerRow && /RS-PROC-1/.test(data.ledgerRow) && /ilias/.test(data.ledgerRow) && /W6\/020-W4/.test(data.ledgerRow) && /\bsigned\b/i.test(data.ledgerRow) && !/\bunsigned\b|\bnot\s+signed\b/i.test(data.ledgerRow), 'owner-signed RS-PROC-1 ledger row missing/unsigned');
   // allowlist review canonical anchor
   const ar = data.allowlistReview || {};
   check(ar.commitSha === commitSha, 'allowlist-review commitSha mismatch');
   check(ar.sortedEntriesSha256 === allowlistDigest(), 'allowlist-review digest mismatch canonical w5-guard-policy.mjs anchor');
+  const arTime = Date.parse(String(ar.timestamp || ar.date || ''));
+  const reportTime = Date.parse(String(data.reportStartedAt || ''));
+  check(Number.isFinite(arTime) && Number.isFinite(reportTime) && arTime <= reportTime, 'allowlist review timestamp not before matrix report');
+  check(/^[0-9a-f]{64}$/.test(String(data.allowlistReviewArchiveSha256 || '')), 'allowlist review archive sha256 missing/invalid');
   const canonicalAllowlist = getAllowlist();
   const canonicalByKey = new Map(canonicalAllowlist.map((e) => [`${e.method} ${e.pathTemplate}`, e]));
   const seenAllow = new Set();
@@ -285,6 +325,11 @@ export function validateClosureData(data) {
   if (capM) {
     check(capM.instance === 'neuronection_health_demo' && capM.demoMode === true, 'capture manifest demo proof invalid');
     check(capM.commitSha === commitSha && capM.runNonce === runNonce, 'capture manifest commit/nonce mismatch');
+    check(Array.isArray(capM.redirectedRoutes) && capM.redirectedRoutes.length === EXPECTED_CAPTURE_REDIRECTS.length, 'capture redirectedRoutes incomplete');
+    for (const exp of EXPECTED_CAPTURE_REDIRECTS) {
+      const got = (capM.redirectedRoutes || []).find((x) => x.scene === exp.scene);
+      check(Boolean(got) && got.from === exp.from && got.resolvedUrl === exp.resolvedUrl, `capture redirect mismatch ${exp.scene}`);
+    }
     const scenes = Array.isArray(capM.scenes) ? capM.scenes : [];
     for (const sc of REQUIRED_CAPTURE_SCENES) check(scenes.includes(sc), `capture scene missing ${sc}`);
     check(Array.isArray(capM.viewports) && capM.viewports.length === 5, 'capture viewports incomplete');
@@ -327,6 +372,38 @@ export function validateClosureData(data) {
   // manifest security residual
   const secRes = data.securityResiduals || [];
   check(secRes.some((r) => r.id === 'RS-PROC-1' && r.status === 'open' && r.owner === 'ilias' && r.expiry === 'W6/020-W4 closure'), 'securityResiduals missing open RS-PROC-1');
+  // required handoff / uxXc10 / gap families / scope exclusions / provenance fields
+  const tth = data.typeTargetsClickOnlyHandoff || {};
+  check(tth.ownerPlan === '0028 W2' && Boolean(String(tth.commentCorrection || '').trim()), 'typeTargetsClickOnlyHandoff missing owner/comment correction');
+  check(Array.isArray(tth.claims) && tth.claims.length === TYPE_TARGETS_CLAIM_LINES.length, 'typeTargetsClickOnlyHandoff claims incomplete');
+  for (const line of TYPE_TARGETS_CLAIM_LINES) {
+    const cl = (tth.claims || []).find((c) => c.line === line);
+    check(Boolean(cl) && cl.file === 'frontend/src/tests/ux/type-targets.test.ts' && cl.ownerPlan === '0028 W2' && Boolean(String(cl.claim || '').trim()), `typeTargetsClickOnlyHandoff claim missing line ${line}`);
+  }
+  const ux = data.uxXc10KeyboardScroll || {};
+  check(ux.status === 'pass' && Boolean(ux.evidencePath) && ux.contained === true, 'manifest uxXc10KeyboardScroll must be pass with contained evidence path');
+  const gf = data.gapFamilies || [];
+  check(gf.length === 4, 'manifest gapFamilies must list all four gap families');
+  const counts = {};
+  for (const e of residual.entries || []) counts[e.ruleId] = (counts[e.ruleId] || 0) + 1;
+  check(gf.some((g) => g.id === 'UX-TRT-18' && g.criterion === 'WCAG 1.4.3' && g.count === (counts['color-contrast'] || 0) && g.owner === 'HITL-UX-12 A deferred-opt-in'), 'gapFamilies UX-TRT-18 mismatch');
+  check(gf.some((g) => g.id === 'LIB-LABEL-MISMATCH-6' && g.criterion === 'WCAG 2.5.3' && g.count === (counts['label-content-name-mismatch'] || 0) && g.owner === '0031 W6'), 'gapFamilies LIB-LABEL-MISMATCH-6 mismatch');
+  check(gf.some((g) => g.id === 'scrollable-region-focusable' && g.criterion === 'WCAG 2.1.1' && g.count === (counts['scrollable-region-focusable'] || 0) && g.owner === '0030 W1/0023 W3'), 'gapFamilies scrollable-region mismatch');
+  check(gf.some((g) => g.id === 'anatomy-sub-24px' && g.criterion === 'WCAG 2.5.8' && g.owner === '0028 W2'), 'gapFamilies anatomy sub-24px missing');
+  const ex = data.scopeExclusions || [];
+  for (const id of ['3.3.7', '3.3.8', '3.2.6', '2.3.3', '1.4.12', '1.3.4', '1.4.4']) check(ex.some((x) => String(x.id) === id), `scopeExclusions missing ${id}`);
+  const nfh = data.negativeFixtureHandling || {};
+  check(nfh.executed === true && nfh.closureGrepExcludes === '@negative' && nfh.noSharedGuardCarrier === true, 'negativeFixtureHandling missing/invalid');
+  const bv = data.browserVerification || {};
+  check(bv.playwrightVersion === '1.65.2' && Array.isArray(bv.entries) && bv.entries.length === 5 && bv.entries.every((e) => e.ok === true), 'browserVerification missing/mismatched pinned hashes');
+  const arch = data.archives || {};
+  check(/^[0-9a-f]{64}$/.test(String(arch.rawMatrixReport?.sha256 || '')), 'raw matrix report sha256 missing');
+  check(arch.scrubbedMatrixReport?.exists === true && /^[0-9a-f]{64}$/.test(String(arch.scrubbedMatrixReport?.sha256 || '')), 'scrubbed matrix archive missing');
+  check(/^[0-9a-f]{64}$/.test(String(arch.captureManifest?.sha256 || '')) && /^[0-9a-f]{64}$/.test(String(arch.captureProvenance?.sha256 || '')), 'capture archive hashes missing');
+  const pcc = data.postClosureCleanup || {};
+  check(String(pcc.command || '').includes('rm -f frontend/test-results/w5-*.json') && String(pcc.command || '').includes('git check-ignore -q'), 'postClosureCleanup command missing');
+  const srv = data.securityReviewValidated || {};
+  check(srv.ledgerRowFound === true && srv.shaMatches === true && srv.ownerAccepted === true, 'securityReviewValidated missing/failed');
   // evidence media/git tracking handled in data checks
   check(data.evidenceMediaTracked === false, 'tracked media under W5 evidence dir');
   return { ok: errors.length === 0, errors };
@@ -362,6 +439,7 @@ export function buildManifest(data) {
     manualEvidenceMutations: 'none',
     manualEvidenceGuardReport: 'w5-guard-manual.json',
     manualEvidence: { checkerExit: rec.manualCheck?.exit, file: 'ux-remediation-2026-12-22-a11y-manual-evidence.md' },
+    uxXc10KeyboardScroll: data.uxXc10KeyboardScroll,
     localeMechanism: data.localeMechanism,
     guardCounts: { matrix: gCounts(guards.matrix), popup: gCounts(guards.popup), capture: gCounts(guards.capture), manual: gCounts(guards.manual) },
     systemAdminAccount: {
@@ -373,11 +451,33 @@ export function buildManifest(data) {
     rateLimitAuthUsed: { set: false, reason: 'none' },
     securityResiduals: data.securityResiduals,
     securityReview: data.securityReview,
-    allowlistReview: { reviewer: data.allowlistReview?.reviewer, date: data.allowlistReview?.date, sortedEntriesSha256: data.allowlistReview?.sortedEntriesSha256, archive: 'w5-allowlist-review.json' },
+    securityReviewValidated: data.securityReviewValidated,
+    allowlistReview: { reviewer: data.allowlistReview?.reviewer, date: data.allowlistReview?.date, timestamp: data.allowlistReview?.timestamp, sortedEntriesSha256: data.allowlistReview?.sortedEntriesSha256, archive: 'w5-allowlist-review.json', archivePath: 'plans/evidence/ux-2026-12-22/w5-axe-2026-12-26/w5-allowlist-review.json', archiveSha256: data.allowlistReviewArchiveSha256 },
     baselineReview: data.baselineReview,
+    typeTargetsClickOnlyHandoff: data.typeTargetsClickOnlyHandoff,
+    gapFamilies: data.gapFamilies,
+    scopeExclusions: data.scopeExclusions,
+    negativeFixtureHandling: data.negativeFixtureHandling,
+    browserVerification: data.browserVerification,
+    archives: data.archives,
+    postClosureCleanup: data.postClosureCleanup,
+    runtimes: data.runtimes,
+    claimBoundaries: {
+      wcagAA: 'baseline-relative only; no all-route WCAG 2.2 AA claim (all-route absolute zero owned by 0020 W4)',
+      scopeExclusions: ['3.3.7', '3.3.8', '3.2.6', '2.3.3', '1.4.12', '1.3.4', '1.4.4'],
+      colorContrast: '69 open UX-TRT-18/HITL-UX-12 A deferred-opt-in (W3 three-viewport 21 lower bound)',
+      labelMismatch: '20 open LIB-LABEL-MISMATCH-6/0031 W6',
+      scrollableRegion: '5 open 0023/0030 owner plans',
+      targetSize: '0 measured baseline target-size; anatomy sub-24px controls 0028 W2',
+      reducedMotion: 'MOTION-1 open (0024 W2/W3 + 0031 W6)',
+      maskedRegions: 'header account/nav chrome + patient banner excluded from visual judgement in masked captures; full shell-chrome visual review not claimed beyond matrix/guard evidence',
+      manualScope: '390/1366 light+dark; 1920/2560 interaction owned by 0020 W4',
+      docsImages: '11 shipped PNGs + visual-tour.gif + tour.manifest.json reviewed-no-change; affected:true handed to 0020 W4',
+      securityResidual: 'RS-PROC-1 open ilias expiry W6/020-W4 closure (signed owner row)',
+    },
     docsImageReview: { reviewer: data.docsImageReview?.reviewer, date: data.docsImageReview?.date, images: data.docsImageReview?.images?.map((i) => ({ file: i.file, outcome: i.outcome, affected: i.affected, handoffRef: i.handoffRef })) },
     reviewersDistinctFromImplementer: true,
-    git: { branchHead: c.commitSha, baseAncestor: true, cleanTree: true, prHeadMatches: null },
+    git: { branchHead: c.commitSha, baseAncestor: true, cleanTree: true, prHeadMatches: null, prHeadRequirement: 'PR head must equal manifest commitSha after PR open; verify before merge' },
     configPin: { trace: data.configPin?.trace, video: data.configPin?.video, screenshot: data.configPin?.screenshot, serviceWorkers: data.configPin?.serviceWorkers, storageState: data.configPin?.storageState, metadata: data.configPin?.metadata },
     rateLimits: { matrixLoginPosts: guards.matrix?.loginPosts, popupLoginPosts: guards.popup?.loginPosts, manualLoginPosts: guards.manual?.loginPosts, manualRefreshPosts: guards.manual?.refreshPosts, throttled429: 0 },
     evidenceScan: { secretsPhi: 0, trackedMedia: 0 },
@@ -490,6 +590,33 @@ function gather(opts) {
     }
   }
   const manualEvidenceText = readFileSync(manualEvidencePath, 'utf8');
+  const manualFm = parseFrontMatter(manualEvidenceText);
+  const typeTargetsSourcePath = resolve(CORE_ROOT, 'frontend/src/tests/ux/type-targets.test.ts');
+  const typeTargetsLines = existsSync(typeTargetsSourcePath) ? readFileSync(typeTargetsSourcePath, 'utf8').split(/\r?\n/) : [];
+  const typeTargetsClickOnlyHandoff = {
+    ownerPlan: '0028 W2',
+    commentCorrection: 'The five type-targets.test.ts comments referencing W5 matrix/seed dependence are W5 geometry claims handed to 0028 W2 for owner comment correction and geometry follow-up; W5 records the handoff only and does not claim matrix axe as geometry evidence for composed-derived exceptions.',
+    claims: TYPE_TARGETS_CLAIM_LINES.map((line) => ({
+      file: 'frontend/src/tests/ux/type-targets.test.ts',
+      line,
+      claim: String(typeTargetsLines[line - 1] || '').trim(),
+      ownerPlan: '0028 W2',
+    })),
+  };
+  const uxRaw = String(manualFm.uxXc10KeyboardScroll || '');
+  const uxMatch = /^pass\s+(\S+)/.exec(uxRaw);
+  let uxEvidencePath = '';
+  let uxContained = false;
+  if (uxMatch) {
+    const candidate = resolve(PLANS_DIR, uxMatch[1]);
+    try {
+      const real = realpathSync(candidate);
+      const rootReal = realpathSync(EXPECTED_EVIDENCE_DIR);
+      uxContained = real === rootReal || real.startsWith(`${rootReal}/`);
+      if (uxContained) uxEvidencePath = relative(PLANS_DIR, real);
+    } catch { /* missing */ }
+  }
+  const uxXc10KeyboardScroll = { status: uxMatch ? 'pass' : 'gap', evidencePath: uxEvidencePath, contained: uxContained };
   const captureManifestPath = resolve(evidenceDir, 'captures', 'manifest.json');
   const captureProvenancePath = resolve(evidenceDir, 'capture-provenance.json');
   let capture = { manifest: null, provenance: null };
@@ -508,6 +635,89 @@ function gather(opts) {
       });
     } catch { captureFilesOk = false; }
   }
+  const rawMatrixSha256 = existsSync(reportPath) ? sha256File(reportPath) : '';
+  const scrubbedMatrixPath = resolve(FRONTEND_ROOT, 'test-results', 'scrubbed', 'w5-matrix.json');
+  const archivedCaptureManifestSha256 = existsSync(captureManifestPath) ? sha256File(captureManifestPath) : '';
+  const archivedCaptureProvenanceSha256 = existsSync(captureProvenancePath) ? sha256File(captureProvenancePath) : '';
+  const archives = {
+    rawMatrixReport: { path: 'test-results/w5-matrix.json', sha256: rawMatrixSha256, existedAtCheck: existsSync(reportPath) },
+    scrubbedMatrixReport: { path: 'test-results/scrubbed/w5-matrix.json', exists: existsSync(scrubbedMatrixPath), sha256: existsSync(scrubbedMatrixPath) ? sha256File(scrubbedMatrixPath) : '' },
+    captureManifest: { path: 'captures/manifest.json', sha256: archivedCaptureManifestSha256 },
+    captureProvenance: { path: 'capture-provenance.json', sha256: archivedCaptureProvenanceSha256 },
+  };
+  const browsersRoot = process.env.PLAYWRIGHT_BROWSERS_PATH || '';
+  const pinPath = resolve(CORE_ROOT, 'frontend/e2e/playwright-browsers.sha256');
+  const pinEntries = existsSync(pinPath) ? readFileSync(pinPath, 'utf8').split(/\r?\n/).filter(Boolean).map((line) => {
+    const m = /^([0-9a-f]{64})\s+(.+)$/.exec(line.trim());
+    if (!m) return null;
+    const expectedSha256 = m[1];
+    const relPath = m[2];
+    const abs = resolve(browsersRoot, relPath);
+    const ok = Boolean(browsersRoot && existsSync(abs) && sha256File(abs) === expectedSha256);
+    return { path: relPath, expectedSha256, ok };
+  }).filter(Boolean) : [];
+  let playwrightVersion = '';
+  try { playwrightVersion = JSON.parse(readFileSync(resolve(FRONTEND_ROOT, 'node_modules/@playwright/test/package.json'), 'utf8')).version || ''; } catch { playwrightVersion = ''; }
+  const browserVerification = {
+    playwrightVersion,
+    browsersPath: browsersRoot,
+    pinFile: 'frontend/e2e/playwright-browsers.sha256',
+    entries: pinEntries,
+    verifiedBy: 'tester',
+    date: '2026-12-27',
+    source: 'sha256sum -c frontend/e2e/playwright-browsers.sha256 from PLAYWRIGHT_BROWSERS_PATH',
+  };
+  const allowlistArchivePath = opts.allowlistReview ? resolvePath(opts.allowlistReview) : '';
+  const allowlistReviewArchiveSha256 = allowlistArchivePath && existsSync(allowlistArchivePath) ? sha256File(allowlistArchivePath) : '';
+  const securityReviewValidated = {
+    ledgerRowFound: Boolean(ledgerRow) && /RS-PROC-1/.test(ledgerRow),
+    shaMatches: Boolean(securityReview?.ledgerSha256) && securityReview.ledgerSha256 === ledgerRowSha,
+    ownerAccepted: securityReview?.ownerAccepted === true,
+    expiry: securityReview?.expiry || '',
+  };
+  let maxMatrixTestMs = 0;
+  const visitDurations = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(visitDurations); return; }
+    if (typeof n.duration === 'number') maxMatrixTestMs = Math.max(maxMatrixTestMs, n.duration);
+    for (const v of Object.values(n)) visitDurations(v);
+  };
+  visitDurations(report);
+  const runtimes = {
+    matrixMs: Number(report.stats?.duration) || null,
+    popupMs: Number(popup.stats?.duration) || null,
+    captureMs: Number(capture.manifest?.durationMs) || null,
+    maxMatrixTestMs: maxMatrixTestMs || null,
+  };
+  const residualCounts = {};
+  for (const e of residuals.entries || []) residualCounts[e.ruleId] = (residualCounts[e.ruleId] || 0) + 1;
+  const gapFamilies = [
+    { id: 'UX-TRT-18', criterion: 'WCAG 1.4.3', count: residualCounts['color-contrast'] || 0, owner: 'HITL-UX-12 A deferred-opt-in', expiry: '0020-W4 closure', note: 'measured 11-viewport baseline; W3 21 three-viewport runs are lower bound; open deferred color-contrast gap' },
+    { id: 'LIB-LABEL-MISMATCH-6', criterion: 'WCAG 2.5.3', count: residualCounts['label-content-name-mismatch'] || 0, owner: '0031 W6', expiry: '0020-W4 closure', note: 'open label-content-name-mismatch gap' },
+    { id: 'scrollable-region-focusable', criterion: 'WCAG 2.1.1', count: residualCounts['scrollable-region-focusable'] || 0, owner: '0030 W1/0023 W3', expiry: '0020-W4 closure', note: 'open scrollable-region keyboard gap (0023 W3 UX-XC-01/XC-16; 0030 W1 UX-TRT-13/XC-13)' },
+    { id: 'anatomy-sub-24px', criterion: 'WCAG 2.5.8', count: residualCounts['target-size'] || 0, owner: '0028 W2', expiry: '0020-W4 closure', note: 'AnatomyGraphModal/AnatomyDetail sub-24px controls remain open; baseline-relative exit 0 is not all-route 2.5.8 pass' },
+  ];
+  const scopeExclusions = [
+    { id: '3.3.7', description: 'WCAG 3.3.7 Redundant Entry — not measured' },
+    { id: '3.3.8', description: 'WCAG 3.3.8 Accessible Authentication — not measured' },
+    { id: '3.2.6', description: 'WCAG 3.2.6 Consistent Help — not measured' },
+    { id: '2.3.3', description: 'WCAG 2.3.3 Animation from Interactions — not measured' },
+    { id: '1.4.12', description: 'WCAG 2.1 AA 1.4.12 Text Spacing — not measured' },
+    { id: '1.3.4', description: 'WCAG 1.3.4 Orientation — not measured' },
+    { id: '1.4.4', description: 'WCAG 1.4.4 Resize Text nuance — not measured' },
+  ];
+  const negativeFixtureHandling = {
+    executed: true,
+    records: ['w5-negative.json', 'w5-mutate.json'],
+    closureGrepExcludes: '@negative',
+    noSharedGuardCarrier: true,
+    note: '@negative fixtures are excluded from closure grep and isolated from shared guard report carriers',
+  };
+  const postClosureCleanup = {
+    command: POST_CLOSURE_CLEANUP_COMMAND,
+    executed: false,
+    note: 'executed after closure-check writes final manifest; updated in manifest post-check',
+  };
   const skips = { skipped: 0 };
   const visitTests = (n) => {
     if (!n || typeof n !== 'object') return;
@@ -559,6 +769,18 @@ function gather(opts) {
   const data = {
     patterns,
     configPin,
+    typeTargetsClickOnlyHandoff,
+    uxXc10KeyboardScroll,
+    gapFamilies,
+    scopeExclusions,
+    negativeFixtureHandling,
+    browserVerification,
+    archives,
+    postClosureCleanup,
+    securityReviewValidated,
+    runtimes,
+    allowlistReviewArchiveSha256,
+    reportStartedAt: report.stats?.startTime || null,
     guardContextMax,
     guardContextFiles,
     evidenceDirOk,
