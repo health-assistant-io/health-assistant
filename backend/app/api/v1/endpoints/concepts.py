@@ -15,7 +15,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.catalogs.policy import CatalogUniqueViolation
+from app.catalogs.policy import CatalogUniqueViolation, acting_role
 from app.core.database import get_db
 from app.core.security import get_current_user
 from app.models.enums import (
@@ -205,7 +205,7 @@ async def restore_concept(
         concept = await svc.restore_concept(
             concept_id,
             current_user.tenant_id,
-            current_user.role,
+            acting_role(current_user),
             actor=current_user,
         )
         await db.commit()
@@ -353,7 +353,7 @@ async def create_edge(
             dst_id=body.dst_id,
             relation=relation,
             tenant_id=tenant_id,
-            role=current_user.role,
+            role=acting_role(current_user),
             properties=body.properties,
             evidence=body.evidence,
             source=source,
@@ -377,7 +377,7 @@ async def delete_edge(
     """Delete an edge (RBAC enforced in service)."""
     svc = ConceptService(db)
     try:
-        await svc.delete_edge(edge_id, current_user.tenant_id, current_user.role)
+        await svc.delete_edge(edge_id, current_user.tenant_id, acting_role(current_user))
         await db.commit()
     except PermissionError as exc:
         raise HTTPException(403, str(exc))
