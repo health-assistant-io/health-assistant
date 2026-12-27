@@ -10,6 +10,7 @@ from app.catalogs.policy import (
     DEFAULT_CATALOG_POLICY,
     CatalogPolicyError,
     CatalogUniqueViolation,
+    acting_role,
 )
 from app.core.database import get_db
 from app.core.security import RoleChecker, get_current_user
@@ -192,7 +193,7 @@ async def bulk_delete_biomarkers(
 
     try:
         # SYSTEM_ADMIN/ADMIN/MANAGER: any tenant row. USER: only own user-scope.
-        if DEFAULT_CATALOG_POLICY.create_scope(current_user.role) in (
+        if DEFAULT_CATALOG_POLICY.create_scope(acting_role(current_user)) in (
             CatalogScope.SYSTEM,
             CatalogScope.TENANT,
         ):
@@ -285,7 +286,7 @@ async def retry_biomarker_migration(
         raise HTTPException(status_code=404, detail="Biomarker not found")
 
     DEFAULT_CATALOG_POLICY.check_modify(
-        current_user.role,
+        acting_role(current_user),
         db_biomarker.scope,
         item_created_by=db_biomarker.created_by,
         actor_user_id=current_user.user_id,
@@ -366,7 +367,7 @@ async def remap_observations(
     if not db_target:
         raise HTTPException(status_code=404, detail="Target biomarker definition not found")
     DEFAULT_CATALOG_POLICY.check_modify(
-        current_user.role,
+        acting_role(current_user),
         db_target.scope,
         item_created_by=db_target.created_by,
         actor_user_id=current_user.user_id,
@@ -495,7 +496,7 @@ async def create_reference_range(
     """Add a stratified reference range. Write access inherited from the parent."""
     bio = await _load_parent_biomarker(biomarker_id, current_user, db)
     DEFAULT_CATALOG_POLICY.check_modify(
-        current_user.role,
+        acting_role(current_user),
         bio.scope,
         item_created_by=bio.created_by,
         actor_user_id=current_user.user_id,
@@ -541,7 +542,7 @@ async def update_reference_range(
     """Update a stratified reference range. Write access inherited from the parent."""
     bio = await _load_parent_biomarker(biomarker_id, current_user, db)
     DEFAULT_CATALOG_POLICY.check_modify(
-        current_user.role,
+        acting_role(current_user),
         bio.scope,
         item_created_by=bio.created_by,
         actor_user_id=current_user.user_id,
@@ -583,7 +584,7 @@ async def delete_reference_range(
     """Delete a stratified reference range. Write access inherited from the parent."""
     bio = await _load_parent_biomarker(biomarker_id, current_user, db)
     DEFAULT_CATALOG_POLICY.check_modify(
-        current_user.role,
+        acting_role(current_user),
         bio.scope,
         item_created_by=bio.created_by,
         actor_user_id=current_user.user_id,

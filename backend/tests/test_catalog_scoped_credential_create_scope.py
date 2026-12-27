@@ -74,3 +74,23 @@ async def test_a_system_admin_session_still_creates_a_system_biomarker(
 
     assert created.status_code == 201, created.text
     assert created.json()["scope"] == "system"
+
+
+@pytest.mark.asyncio
+async def test_a_pat_cannot_create_a_global_concept(async_client: AsyncClient):
+    tenant_id = await create_tenant()
+    owner = await create_user(role=Role.SYSTEM_ADMIN, tenant_id=tenant_id)
+    _row, plaintext = await _create_pat(owner, PERMISSIONS)
+
+    created = await async_client.post(
+        "/api/v1/concepts",
+        headers=_headers(plaintext),
+        json={
+            "slug": f"pat-global-{uuid.uuid4().hex[:8]}",
+            "name": "Scoped Global",
+            "kinds": ["disease"],
+            "tenant_scoped": False,
+        },
+    )
+
+    assert created.status_code == 403, created.text

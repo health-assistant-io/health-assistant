@@ -291,7 +291,7 @@ async def delete_catalog_item(
     if obj is None:
         return False
     DEFAULT_CATALOG_POLICY.check_modify(
-        actor.role,
+        acting_role(actor),
         obj.scope,
         item_created_by=obj.created_by,
         actor_user_id=actor.user_id,
@@ -332,7 +332,7 @@ async def promote_catalog_item(
         return None
     target = CatalogScope(target_scope)
     from_scope = obj.scope.value if obj.scope is not None else None
-    DEFAULT_CATALOG_POLICY.check_promote(actor.role, obj.scope, target)
+    DEFAULT_CATALOG_POLICY.check_promote(acting_role(actor), obj.scope, target)
     await _check_slug_collision(db, model, obj, target, actor.tenant_id)
     if target.value == "system":
         obj.tenant_id = None
@@ -427,7 +427,7 @@ async def update_medication(
     if obj is None:
         return None
     DEFAULT_CATALOG_POLICY.check_modify(
-        actor.role,
+        acting_role(actor),
         obj.scope,
         item_created_by=obj.created_by,
         actor_user_id=actor.user_id,
@@ -511,7 +511,7 @@ async def update_allergy(
     if obj is None:
         return None
     DEFAULT_CATALOG_POLICY.check_modify(
-        actor.role,
+        acting_role(actor),
         obj.scope,
         item_created_by=obj.created_by,
         actor_user_id=actor.user_id,
@@ -637,7 +637,7 @@ async def update_vaccine(
     if obj is None:
         return None
     DEFAULT_CATALOG_POLICY.check_modify(
-        actor.role,
+        acting_role(actor),
         obj.scope,
         item_created_by=obj.created_by,
         actor_user_id=actor.user_id,
@@ -722,7 +722,7 @@ async def update_anatomy(
     if structure is None:
         return None
     DEFAULT_CATALOG_POLICY.check_modify(
-        actor.role,
+        acting_role(actor),
         structure.scope,
         item_created_by=structure.created_by,
         actor_user_id=actor.user_id,
@@ -800,7 +800,7 @@ async def create_concept(db: AsyncSession, actor: Any, data: ConceptCreate) -> d
             name=data.name,
             kinds=_concept_kinds(data),
             tenant_id=tenant_id,
-            role=actor.role,
+            role=acting_role(actor),
             description=data.description,
             parent_id=parent_id,
             coding_system=data.coding_system,
@@ -836,7 +836,7 @@ async def update_concept(
         )
     try:
         concept = await svc.update_concept(
-            item_id, actor.tenant_id, actor.role, actor=actor, **fields
+            item_id, actor.tenant_id, acting_role(actor), actor=actor, **fields
         )
         await mark_user_modified_for_model(db, Concept, concept.id)
         await db.commit()
@@ -861,7 +861,7 @@ async def delete_concept(db: AsyncSession, actor: Any, item_id: UUID) -> bool:
     polymorphic graph must not dangle)."""
     svc = ConceptService(db)
     try:
-        await svc.delete_concept(item_id, actor.tenant_id, actor.role, actor=actor)
+        await svc.delete_concept(item_id, actor.tenant_id, acting_role(actor), actor=actor)
         await db.commit()
     except PermissionError as exc:
         raise CatalogPermissionDenied(str(exc)) from exc
@@ -1206,7 +1206,7 @@ async def update_biomarker(
     if bio is None:
         return None
     DEFAULT_CATALOG_POLICY.check_modify(
-        actor.role,
+        acting_role(actor),
         bio.scope,
         item_created_by=bio.created_by,
         actor_user_id=actor.user_id,

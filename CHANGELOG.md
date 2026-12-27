@@ -11,6 +11,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **Dependency security updates.** Frontend overrides update `cross-spawn` to
+  7.1.2 and `minimatch` to 11.0.28, closing the Windows command-injection and
+  quadratic compile-time advisories. The optional local-AI `transformers` floor
+  is raised to 5.25.0 (model-pin bypass), with `uv.lock` synced and the
+  Dependabot hold moved to the next major. `orjson` and `pillow` advisories
+  remain unfixed upstream and stay documented in the pip-audit exceptions.
+- **Scoped catalog credentials are capped at tenant reach on catalog updates.**
+  Catalog delete/update/promote, concept/edge writes and stratified reference
+  range writes now route their role check through `acting_role()` too, so a
+  scoped `SYSTEM_ADMIN` token is treated as a tenant ADMIN and cannot attempt
+  system-scoped writes that fail under row-level security.
+
 ### Changed
 
 - **Verification tooling (internal).** Added the plan 0022 W5 dual-theme axe/visual/read-only-guard verification harness, manual-evidence checker, baseline ratchet, DB invariant checks and closure manifest gate; no product UI behavior changes.
