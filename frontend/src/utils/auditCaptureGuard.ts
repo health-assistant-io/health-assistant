@@ -18,7 +18,11 @@
  *   `key=value`) anywhere in a manifest/reporter record.
  */
 
+import artifactPatterns from '../../e2e/artifact-patterns.json';
+
 export const EXPECTED_DEMO_INSTANCE = 'neuronection_health_demo';
+export const ARTIFACT_PATTERN_IDS = artifactPatterns.patterns.map((p: { id: string }) => p.id).sort();
+export const ARTIFACT_PATTERN_SET_VERSION = artifactPatterns.version;
 
 export const SENSITIVE_AUDIT_FIELDS = [
   'user_id',
@@ -166,6 +170,69 @@ export function assertAuditRowsMasked(
     });
     assertNoCredentialLeak(row, env);
   }
+}
+
+export interface AuditDomReport {
+  titleCount: number;
+  diffCount: number;
+  chainCount: number;
+  hashLike: boolean;
+  rows: RenderedAuditRow[];
+}
+
+/**
+ * Mask the rendered collapsed AuditViewer table in place and return per-row
+ * metadata for read-back verification. Self-contained for browser evaluation.
+ */
+export function maskAuditTableDom(doc: Document, marker?: string): MaskedRowMeta[] {
+  const masked = marker || '[masked]';
+  const table = doc.querySelector('[data-testid="audit-table"]');
+  if (!table) return [];
+  table.querySelectorAll('[title]').forEach((el) => el.removeAttribute('title'));
+  return Array.from(table.querySelectorAll('[data-testid="audit-row"]')).map((row) => {
+    const cells = row.querySelectorAll('td');
+    const idSpan = cells[3]?.querySelector('span') ?? null;
+    const hadResourceId = Boolean(
+      idSpan?.textContent?.trim() && idSpan.textContent.trim() !== '—',
+    );
+    const hashWrap = row.querySelector('[data-testid="audit-entry_hash"]');
+    const hadEntryHash = Boolean(hashWrap);
+    if (cells[1]) cells[1]!.textContent = masked;
+    if (idSpan) idSpan.textContent = masked;
+    if (hashWrap) {
+      const code = hashWrap.querySelector('code');
+      if (code) code.textContent = masked;
+      else hashWrap.textContent = masked;
+    }
+    return { hadResourceId, hadEntryHash };
+  });
+}
+
+/**
+ * Read the rendered collapsed AuditViewer table for fail-closed assertions.
+ * Self-contained for browser evaluation.
+ */
+export function readAuditTableDom(doc: Document): AuditDomReport | null {
+  const table = doc.querySelector('[data-testid="audit-table"]');
+  if (!table) return null;
+  const rows: RenderedAuditRow[] = Array.from(table.querySelectorAll('[data-testid="audit-row"]')).map((row) => {
+    const cells = row.querySelectorAll('td');
+    return {
+      created_at: cells[0]?.textContent?.trim() ?? '',
+      actor: cells[1]?.textContent?.trim() ?? '',
+      action: cells[2]?.textContent?.trim() ?? '',
+      resource: cells[3]?.textContent?.trim() ?? '',
+      outcome: cells[4]?.textContent?.trim() ?? '',
+      hash: row.querySelector('[data-testid="audit-entry_hash"]')?.textContent?.trim() ?? '',
+    };
+  });
+  return {
+    titleCount: table.querySelectorAll('[title]').length,
+    diffCount: table.querySelectorAll('[data-testid^="audit-diff-"]').length,
+    chainCount: table.querySelectorAll('[data-testid="audit-chain-key"]').length,
+    hashLike: /[0-9a-f]{16,}/i.test(table.textContent ?? ''),
+    rows,
+  };
 }
 
 const FORBIDDEN_HEADER_KEY = /^(set-cookie|cookie|authorization)$/i;
