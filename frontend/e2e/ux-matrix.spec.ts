@@ -164,10 +164,23 @@ test('@baseline @perf route performance probe (TTFB, LCP, long tasks, API timing
       serviceWorkers: 'block',
       viewport: { width: 1366, height: 768 },
     });
+    const unexpectedApiMethods: string[] = [];
+    ctx.on('request', (req) => {
+      try {
+        const pathname = new URL(req.url()).pathname;
+        if (pathname.startsWith('/api/v1/') && req.method() !== 'GET' && req.method() !== 'HEAD') {
+          unexpectedApiMethods.push(`${req.method()} ${normalizeApiPath(pathname)}`);
+        }
+      } catch {
+        /* ignore malformed request URL */
+      }
+    });
     try {
       await loginDemo(ctx, request, { readOnlyGuard: false });
       await installPerfCapture(ctx);
-      return await fn(ctx);
+      const result = await fn(ctx);
+      expect(unexpectedApiMethods, 'perf probe must only read /api/v1 via GET/HEAD').toEqual([]);
+      return result;
     } finally {
       await ctx.close().catch(() => undefined);
     }
@@ -224,7 +237,12 @@ test('@baseline @perf route performance probe (TTFB, LCP, long tasks, API timing
         const measured = await withFreshContext(async (ctx) => {
           let delayedOnce = false;
           await ctx.route('**/api/v1/**', async (route) => {
-            const pathname = new URL(route.request().url()).pathname;
+            const req = route.request();
+            if (req.method() !== 'GET' && req.method() !== 'HEAD') {
+              await route.abort('blockedbyclient');
+              return;
+            }
+            const pathname = new URL(req.url()).pathname;
             if (!delayedOnce && pathname === delayTargetPath) {
               delayedOnce = true;
               await new Promise((resolveDelay) => setTimeout(resolveDelay, DELAY_MS));
@@ -266,9 +284,24 @@ test('@baseline @perf route performance probe (TTFB, LCP, long tasks, API timing
     routes,
   };
   const serialized = `${JSON.stringify(summary, null, 2)}\n`;
-  expect(serialized, 'perf summary must not contain session UUIDs or tokens').not.toMatch(
-    /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b(?:set-cookie|authorization|bearer)\b/i,
+  expect(serialized, 'perf summary must not contain IDs, queries, emails or tokens').not.toMatch(
+    /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9A-HJKMNP-TV-Z]{26}|[?@]|\b(?:set-cookie|authorization|bearer)\b/i,
   );
+  const apiPaths: string[] = [];
+  for (const route of routes) {
+    apiPaths.push(...route.control.median.apiGroups.map((group) => group.path));
+    apiPaths.push(...route.warm.median.apiGroups.map((group) => group.path));
+    const delayedMedian = route.delayed ? (route.delayed.median as typeof route.control.median) : null;
+    if (delayedMedian) apiPaths.push(...delayedMedian.apiGroups.map((group) => group.path));
+  }
+  expect(
+    apiPaths.every((path) => path.startsWith('/api/v1/') && !path.includes('?') && !path.includes('@')),
+    'perf summary API paths must be normalized /api/v1 templates',
+  ).toBeTruthy();
+  expect(
+    apiPaths.some((path) => /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(path)),
+    'perf summary API paths must not contain UUIDs',
+  ).toBeFalsy();
   const outDir = resolve(HERE, '..', 'test-results');
   mkdirSync(outDir, { recursive: true });
   writeFileSync(resolve(outDir, 'ux-perf-summary.json'), serialized);

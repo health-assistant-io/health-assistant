@@ -258,6 +258,9 @@ async function authenticate(
   allowMfa = false,
   options: { readOnlyGuard?: boolean } = {},
 ): Promise<CachedAuth> {
+  if (options.readOnlyGuard === false && isClosureMode()) {
+    throw new Error('readOnlyGuard:false is not allowed in closure mode');
+  }
   const useGuard = options.readOnlyGuard !== false;
   if (useGuard) installReadOnlyGuard(context);
   const state = useGuard ? guardStateFor(context) : null;
@@ -442,7 +445,7 @@ const roundPerf = (value: number) => Math.round(value * 10) / 10;
 export function normalizeApiPath(pathname: string): string {
   return pathname
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':id')
-    .replace(/[0-9A-HJKMNP-TV-Z]{26}/g, ':id')
+    .replace(/[0-9A-HJKMNP-TV-Z]{26}/gi, ':id')
     .replace(/\/\d+(?=\/|$)/g, '/:id');
 }
 
