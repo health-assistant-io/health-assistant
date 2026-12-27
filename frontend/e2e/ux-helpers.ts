@@ -256,9 +256,14 @@ async function authenticate(
   email: string,
   password: string,
   allowMfa = false,
+  options: { readOnlyGuard?: boolean } = {},
 ): Promise<CachedAuth> {
-  installReadOnlyGuard(context);
-  const state = guardStateFor(context);
+  if (options.readOnlyGuard === false && isClosureMode()) {
+    throw new Error('readOnlyGuard:false is not allowed in closure mode');
+  }
+  const useGuard = options.readOnlyGuard !== false;
+  if (useGuard) installReadOnlyGuard(context);
+  const state = useGuard ? guardStateFor(context) : null;
   const key = `${email}|${API_URL}`;
   const cached = authCache.get(key);
   if (cached) {
@@ -266,7 +271,7 @@ async function authenticate(
     if (cached.patient) await seedPatient(context, cached.patient);
     return cached;
   }
-  if (state.loginPosts >= 1) {
+  if (state && state.loginPosts >= 1) {
     throw new Error('read-only guard: second login POST denied');
   }
   const body = new URLSearchParams({ username: email, password, grant_type: 'password' });
@@ -298,10 +303,12 @@ async function authenticate(
     .map((h) => parseSetCookie(h.value, secureDefault))
     .filter((c): c is Cookie => c !== null);
   await context.addCookies(cookies);
-  state.loginPosts += 1;
-  if (process.env.HA_SYSTEM_EMAIL && email === process.env.HA_SYSTEM_EMAIL) state.distinctUserIpUa.systemAdmin += 1;
-  else state.distinctUserIpUa.demo += 1;
-  state.distinctUserIpUa.total += 1;
+  if (state) {
+    state.loginPosts += 1;
+    if (process.env.HA_SYSTEM_EMAIL && email === process.env.HA_SYSTEM_EMAIL) state.distinctUserIpUa.systemAdmin += 1;
+    else state.distinctUserIpUa.demo += 1;
+    state.distinctUserIpUa.total += 1;
+  }
   const list = await request.get(`${API_URL}/patients?limit=1`);
   expect(list.ok(), 'demo patient lookup failed').toBeTruthy();
   const data = await list.json();
@@ -321,13 +328,17 @@ async function seedPatient(context: BrowserContext, patient: Record<string, unkn
   }, patient);
 }
 
-export async function loginDemo(context: BrowserContext, request: APIRequestContext) {
+export async function loginDemo(
+  context: BrowserContext,
+  request: APIRequestContext,
+  options: { readOnlyGuard?: boolean } = {},
+) {
   const email = process.env.HA_DEMO_EMAIL;
   const password = process.env.HA_DEMO_PASSWORD;
   if (!email || !password) {
     throw new Error('HA_DEMO_EMAIL and HA_DEMO_PASSWORD must be set for UX matrix runs (CI env only).');
   }
-  return authenticate(context, request, email, password);
+  return authenticate(context, request, email, password, false, options);
 }
 
 export async function loginSystemAdmin(context: BrowserContext, request: APIRequestContext) {
@@ -402,4 +413,222 @@ export async function assertAllowedGet(request: APIRequestContext, path: string)
 
 export function guardPolicyEntry(template: string) {
   return findAllowlistEntry('GET', template);
+}
+
+export type PerfApiGroup = {
+  path: string;
+  count: number;
+  totalDurationMs: number;
+  maxDurationMs: number;
+};
+
+export type PerfRouteRun = {
+  wallToNetworkIdleMs: number;
+  ttfbMs: number;
+  domContentLoadedMs: number;
+  loadEventEndMs: number;
+  lcpMs: number | null;
+  longTaskCount: number;
+  longTaskTotalMs: number;
+  longTaskMaxMs: number;
+  apiRequestCount: number;
+  apiTotalDurationMs: number;
+  apiMaxDurationMs: number;
+  resourceCount: number;
+  apiGroups: PerfApiGroup[];
+};
+
+export const PERF_SETTLE_MS = 300;
+
+const roundPerf = (value: number) => Math.round(value * 10) / 10;
+
+export function normalizeApiPath(pathname: string): string {
+  return pathname
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':id')
+    .replace(/[0-9A-HJKMNP-TV-Z]{26}/gi, ':id')
+    .replace(/\/\d+(?=\/|$)/g, '/:id');
+}
+
+export async function installPerfCapture(context: BrowserContext): Promise<void> {
+  await context.addInitScript(() => {
+    try {
+      performance.setResourceTimingBufferSize(3000);
+    } catch {
+      /* ignore */
+    }
+    const capture = {
+      lcp: [] as Array<{ startTime: number; size: number }>,
+      longTasks: [] as Array<{ startTime: number; duration: number }>,
+    };
+    (window as unknown as { __uxPerfCapture?: typeof capture }).__uxPerfCapture = capture;
+    try {
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          capture.lcp.push({ startTime: entry.startTime, size: Number((entry as PerformanceEntry & { size?: number }).size || 0) });
+        }
+      }).observe({ type: 'largest-contentful-paint', buffered: true });
+    } catch {
+      /* unsupported */
+    }
+    try {
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          capture.longTasks.push({ startTime: entry.startTime, duration: entry.duration });
+        }
+      }).observe({ type: 'longtask', buffered: true });
+    } catch {
+      /* unsupported */
+    }
+  });
+}
+
+export async function measurePerfNavigation(
+  page: Page,
+  path: string,
+  options: { reload?: boolean; settleMs?: number } = {},
+): Promise<{ run: PerfRouteRun; slowestApiPath: string | null }> {
+  const settleMs = options.settleMs ?? PERF_SETTLE_MS;
+  const startedAt = Date.now();
+  if (options.reload) {
+    await page.reload({ waitUntil: 'networkidle', timeout: 30_000 });
+  } else {
+    await page.goto(path, { waitUntil: 'networkidle', timeout: 30_000 });
+  }
+  const wallToNetworkIdleMs = Date.now() - startedAt;
+  await page.waitForTimeout(settleMs);
+  const raw = await page.evaluate(() => {
+    const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    const capture = ((window as unknown as { __uxPerfCapture?: { lcp: Array<{ startTime: number }>; longTasks: Array<{ startTime: number; duration: number }> } }).__uxPerfCapture)
+      || { lcp: [], longTasks: [] };
+    const api: Array<{ path: string; duration: number }> = [];
+    const resources = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+    for (const resource of resources) {
+      try {
+        const url = new URL(resource.name);
+        if (url.pathname.startsWith('/api/v1/')) api.push({ path: url.pathname, duration: resource.duration });
+      } catch {
+        /* ignore malformed resource URL */
+      }
+    }
+    return {
+      nav: nav ? {
+        requestStart: nav.requestStart,
+        responseStart: nav.responseStart,
+        domContentLoadedEventEnd: nav.domContentLoadedEventEnd,
+        loadEventEnd: nav.loadEventEnd,
+      } : null,
+      lcpStartTimes: capture.lcp.map((entry) => entry.startTime),
+      longTasks: capture.longTasks.map((entry) => ({ duration: entry.duration })),
+      api,
+      resourceCount: resources.length,
+    };
+  });
+
+  const groups = new Map<string, { count: number; totalDurationMs: number; maxDurationMs: number }>();
+  let slowestApiPath: string | null = null;
+  let slowestDuration = -1;
+  for (const item of raw.api) {
+    const normalized = normalizeApiPath(item.path);
+    const group = groups.get(normalized) ?? { count: 0, totalDurationMs: 0, maxDurationMs: 0 };
+    group.count += 1;
+    group.totalDurationMs += item.duration;
+    group.maxDurationMs = Math.max(group.maxDurationMs, item.duration);
+    groups.set(normalized, group);
+    if (item.duration > slowestDuration) {
+      slowestDuration = item.duration;
+      slowestApiPath = item.path;
+    }
+  }
+  const apiGroups: PerfApiGroup[] = [...groups.entries()]
+    .map(([path, group]) => ({
+      path,
+      count: group.count,
+      totalDurationMs: roundPerf(group.totalDurationMs),
+      maxDurationMs: roundPerf(group.maxDurationMs),
+    }))
+    .sort((a, b) => b.totalDurationMs - a.totalDurationMs);
+  const nav = raw.nav;
+  const lastLcp = raw.lcpStartTimes.length ? raw.lcpStartTimes[raw.lcpStartTimes.length - 1] : null;
+  const longTaskTotalMs = raw.longTasks.reduce((sum, task) => sum + task.duration, 0);
+  const longTaskMaxMs = raw.longTasks.reduce((max, task) => Math.max(max, task.duration), 0);
+  const apiTotalDurationMs = raw.api.reduce((sum, item) => sum + item.duration, 0);
+  const apiMaxDurationMs = raw.api.reduce((max, item) => Math.max(max, item.duration), 0);
+
+  return {
+    run: {
+      wallToNetworkIdleMs,
+      ttfbMs: nav ? roundPerf(Math.max(0, nav.responseStart - nav.requestStart)) : 0,
+      domContentLoadedMs: nav ? roundPerf(nav.domContentLoadedEventEnd) : 0,
+      loadEventEndMs: nav ? roundPerf(nav.loadEventEnd) : 0,
+      lcpMs: lastLcp == null ? null : roundPerf(lastLcp),
+      longTaskCount: raw.longTasks.length,
+      longTaskTotalMs: roundPerf(longTaskTotalMs),
+      longTaskMaxMs: roundPerf(longTaskMaxMs),
+      apiRequestCount: raw.api.length,
+      apiTotalDurationMs: roundPerf(apiTotalDurationMs),
+      apiMaxDurationMs: roundPerf(apiMaxDurationMs),
+      resourceCount: raw.resourceCount,
+      apiGroups,
+    },
+    slowestApiPath,
+  };
+}
+
+function medianNumber(values: Array<number | null>): number | null {
+  const sorted = values.filter((value): value is number => typeof value === 'number' && Number.isFinite(value)).sort((a, b) => a - b);
+  if (!sorted.length) return null;
+  return sorted[Math.floor(sorted.length / 2)];
+}
+
+export function medianPerfRuns(runs: PerfRouteRun[]): PerfRouteRun {
+  if (!runs.length) throw new Error('medianPerfRuns requires at least one run');
+  const medianOf = (key: keyof PerfRouteRun) => medianNumber(runs.map((run) => run[key] as number | null)) ?? 0;
+  const groupPaths = [...new Set(runs.flatMap((run) => run.apiGroups.map((group) => group.path)))];
+  const apiGroups: PerfApiGroup[] = groupPaths.map((path) => {
+    const groups = runs
+      .map((run) => run.apiGroups.find((group) => group.path === path))
+      .filter((group): group is PerfApiGroup => Boolean(group));
+    return {
+      path,
+      count: Math.round(medianNumber(groups.map((group) => group.count)) ?? 0),
+      totalDurationMs: roundPerf(medianNumber(groups.map((group) => group.totalDurationMs)) ?? 0),
+      maxDurationMs: roundPerf(medianNumber(groups.map((group) => group.maxDurationMs)) ?? 0),
+    };
+  }).sort((a, b) => b.totalDurationMs - a.totalDurationMs);
+  const lcpMedian = medianNumber(runs.map((run) => run.lcpMs));
+  return {
+    wallToNetworkIdleMs: roundPerf(medianOf('wallToNetworkIdleMs')),
+    ttfbMs: roundPerf(medianOf('ttfbMs')),
+    domContentLoadedMs: roundPerf(medianOf('domContentLoadedMs')),
+    loadEventEndMs: roundPerf(medianOf('loadEventEndMs')),
+    lcpMs: lcpMedian == null ? null : roundPerf(lcpMedian),
+    longTaskCount: Math.round(medianOf('longTaskCount')),
+    longTaskTotalMs: roundPerf(medianOf('longTaskTotalMs')),
+    longTaskMaxMs: roundPerf(medianOf('longTaskMaxMs')),
+    apiRequestCount: Math.round(medianOf('apiRequestCount')),
+    apiTotalDurationMs: roundPerf(medianOf('apiTotalDurationMs')),
+    apiMaxDurationMs: roundPerf(medianOf('apiMaxDurationMs')),
+    resourceCount: Math.round(medianOf('resourceCount')),
+    apiGroups,
+  };
+}
+
+export async function measureDirectApi(
+  context: BrowserContext,
+  apiPath: string,
+  label: string,
+  runs = 3,
+): Promise<{ path: string; status: number; runsMs: number[]; medianMs: number }> {
+  const runsMs: number[] = [];
+  let status = 0;
+  for (let i = 0; i < runs; i += 1) {
+    const startedAt = Date.now();
+    const response = await context.request.get(`${API_URL}${apiPath}`);
+    await response.body();
+    status = response.status();
+    expect(response.ok(), `direct API ${label} failed: ${status}`).toBeTruthy();
+    runsMs.push(Date.now() - startedAt);
+  }
+  const sorted = [...runsMs].sort((a, b) => a - b);
+  return { path: label, status, runsMs, medianMs: sorted[Math.floor(sorted.length / 2)] };
 }

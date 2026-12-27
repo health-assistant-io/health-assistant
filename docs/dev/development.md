@@ -176,6 +176,7 @@ pnpm run lint
 # UX viewport/a11y matrix (advisory CI job)
 # Requires the demo API/app running with HA_DEMO_EMAIL / HA_DEMO_PASSWORD set.
 pnpm run test:ux -- --grep "@baseline"
+pnpm run test:ux -- --grep "@perf"   # writes scrubbed test-results/ux-perf-summary.json
 pnpm run test:ux:negative
 pnpm run test:ux:mutate
 ```
