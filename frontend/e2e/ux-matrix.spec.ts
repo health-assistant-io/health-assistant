@@ -153,9 +153,10 @@ const PERF_ROUTES: PerfRouteSpec[] = [
   { name: 'settings-personas', path: '/settings/personas', template: '/settings/personas' },
 ];
 
-test('@baseline @perf route performance probe (TTFB, LCP, long tasks, API timing, cold/warm/delay)', async ({ browser, request }, testInfo) => {
+test('@perf route performance probe (TTFB, LCP, long tasks, API timing, cold/warm/delay)', async ({ browser, request }, testInfo) => {
   test.setTimeout(60_000 * 15);
-  const RUNS = 3;
+  const closureMode = isClosureMode();
+  const RUNS = closureMode ? 1 : 3;
   const DELAY_MS = 500;
 
   const withFreshContext = async <T>(fn: (ctx: BrowserContext) => Promise<T>): Promise<T> => {
@@ -176,7 +177,7 @@ test('@baseline @perf route performance probe (TTFB, LCP, long tasks, API timing
       }
     });
     try {
-      await loginDemo(ctx, request, { readOnlyGuard: false });
+      await loginDemo(ctx, request, closureMode ? {} : { readOnlyGuard: false });
       await installPerfCapture(ctx);
       const result = await fn(ctx);
       expect(unexpectedApiMethods, 'perf probe must only read /api/v1 via GET/HEAD').toEqual([]);
@@ -247,7 +248,7 @@ test('@baseline @perf route performance probe (TTFB, LCP, long tasks, API timing
               delayedOnce = true;
               await new Promise((resolveDelay) => setTimeout(resolveDelay, DELAY_MS));
             }
-            await route.continue();
+            await route.fallback();
           });
           const page = await ctx.newPage();
           return await measurePerfNavigation(page, path);
@@ -307,12 +308,18 @@ test('@baseline @perf route performance probe (TTFB, LCP, long tasks, API timing
   writeFileSync(resolve(outDir, 'ux-perf-summary.json'), serialized);
   await testInfo.attach('ux-perf-summary', { body: serialized, contentType: 'application/json' });
 
+  expect(routes.map((route) => route.name)).toEqual(PERF_ROUTES.map((spec) => spec.name));
   for (const route of routes) {
     expect(route.control.runs, `${route.name} control runs`).toHaveLength(RUNS);
     expect(route.control.median.wallToNetworkIdleMs, `${route.name} wall time`).toBeGreaterThan(0);
     expect(route.control.median.apiRequestCount, `${route.name} API requests`).toBeGreaterThan(0);
+    expect(route.control.median.lcpMs, `${route.name} control LCP`).not.toBeNull();
     expect(route.warm.runs, `${route.name} warm runs`).toHaveLength(RUNS);
-    expect(route.delayed ? (route.delayed.runs as unknown[]).length : RUNS, `${route.name} delayed runs`).toBe(RUNS);
+    expect(route.warm.median.lcpMs, `${route.name} warm LCP`).not.toBeNull();
+    expect(route.delayed, `${route.name} delay experiment`).not.toBeNull();
+    const delayed = route.delayed as { runs: unknown[]; median: typeof route.control.median };
+    expect(delayed.runs, `${route.name} delayed runs`).toHaveLength(RUNS);
+    expect(delayed.median.lcpMs, `${route.name} delayed LCP`).not.toBeNull();
   }
 });
 
