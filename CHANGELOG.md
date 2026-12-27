@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Verification tooling (internal).** Added the plan 0022 W5 dual-theme axe/visual/read-only-guard verification harness, manual-evidence checker, baseline ratchet, DB invariant checks and closure manifest gate; no product UI behavior changes.
+- **UX performance investigation tooling (internal).** Expanded the `@perf` UX matrix probe to measure TTFB, LCP, long tasks and `PerformanceResourceTiming` API fan-out for the dashboard, examinations, examination-detail, notifications, notifications-triggers and settings-personas routes, with 3-run cold/warm medians and a 500 ms route-delay experiment, writing a normalized `ux-perf-summary.json` (no cookies, headers or resource IDs); supports the plan 0020 W2 investigation only, no product UI behavior changes.
 
 ### Fixed
 

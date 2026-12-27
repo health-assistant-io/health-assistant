@@ -1,11 +1,12 @@
-import { test, expect } from '@playwright/test';
-import { existsSync, readFileSync } from 'node:fs';
+import { test, expect, type BrowserContext } from '@playwright/test';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { ROUTES, VIEWPORTS } from './routes';
 import {
   assertNoMainOverflow, isClosureMode, isGuardErrorDenied, guardDeniedSummary,
-  API_URL, loginDemo, loginSystemAdmin, measureMainOverflow, seriousAxeViolations, setDark,
+  API_URL, FRONTEND_URL, loginDemo, loginSystemAdmin, measureMainOverflow, seriousAxeViolations, setDark,
   writeGuardReportSnapshot, isMeasureMode, setGuardDocumentDownloadIds,
+  PERF_SETTLE_MS, installPerfCapture, measurePerfNavigation, medianPerfRuns, measureDirectApi, normalizeApiPath,
 } from './ux-helpers';
 
 const MATRIX_MODE = process.env.UX_MATRIX_MODE || 'full';
@@ -141,22 +142,144 @@ test('@baseline @negative detector catches injected a11y and overflow faults', a
   expect(overflow.sw).toBeGreaterThan(overflow.cw + 1);
 });
 
-test('@baseline @perf synthetic route timing probe', async ({ page, context, request }, testInfo) => {
-  try {
-    await loginDemo(context, request);
-    await page.setViewportSize({ width: 1366, height: 768 });
-    await page.goto('/examinations', { waitUntil: 'networkidle' });
-    const timing = await page.evaluate(() => {
-      const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
-      return {
-        domContentLoaded: nav?.domContentLoadedEventEnd ?? null,
-        loadEventEnd: nav?.loadEventEnd ?? null,
-        resourceCount: performance.getEntriesByType('resource').length,
-      };
+type PerfRouteSpec = { name: string; path: string; template: string };
+
+const PERF_ROUTES: PerfRouteSpec[] = [
+  { name: 'dashboard', path: '/dashboard', template: '/dashboard' },
+  { name: 'examinations', path: '/examinations', template: '/examinations' },
+  { name: 'examination-detail', path: '/examinations/__EXAM_ID__', template: '/examinations/:id' },
+  { name: 'notifications', path: '/notifications', template: '/notifications' },
+  { name: 'notifications-triggers', path: '/notifications/triggers', template: '/notifications/triggers' },
+  { name: 'settings-personas', path: '/settings/personas', template: '/settings/personas' },
+];
+
+test('@baseline @perf route performance probe (TTFB, LCP, long tasks, API timing, cold/warm/delay)', async ({ browser, request }, testInfo) => {
+  test.setTimeout(60_000 * 15);
+  const RUNS = 3;
+  const DELAY_MS = 500;
+
+  const withFreshContext = async <T>(fn: (ctx: BrowserContext) => Promise<T>): Promise<T> => {
+    const ctx = await browser.newContext({
+      baseURL: FRONTEND_URL,
+      serviceWorkers: 'block',
+      viewport: { width: 1366, height: 768 },
     });
-    expect(timing.domContentLoaded).not.toBeNull();
-  } finally {
-    if (!process.env.W5_GUARD_NO_REPORT) writeGuardReportSnapshot(context, 'matrix', `worker-${testInfo.workerIndex}-perf`, { route: 'perf' });
+    try {
+      await loginDemo(ctx, request, { readOnlyGuard: false });
+      await installPerfCapture(ctx);
+      return await fn(ctx);
+    } finally {
+      await ctx.close().catch(() => undefined);
+    }
+  };
+
+  const { examId, directApi } = await withFreshContext(async (probeCtx) => {
+    const examsRes = await probeCtx.request.get(`${API_URL}/examinations?limit=1`);
+    expect(examsRes.ok(), 'examinations lookup for @perf probe').toBeTruthy();
+    const examsBody: any = await examsRes.json();
+    const examsList: any[] = Array.isArray(examsBody) ? examsBody : (examsBody.items ?? examsBody.data ?? []);
+    const id = String(examsList?.[0]?.id ?? '');
+    expect(id, 'demo seed returned no examination for @perf detail route').toBeTruthy();
+    const timings = [];
+    for (const endpoint of [
+      { label: '/api/v1/patients', path: '/patients?limit=1' },
+      { label: '/api/v1/examinations', path: '/examinations?limit=20' },
+      { label: '/api/v1/examinations/:id', path: `/examinations/${id}` },
+      { label: '/api/v1/notifications/inbox', path: '/notifications/inbox?limit=20' },
+      { label: '/api/v1/personas', path: '/personas' },
+      { label: '/api/v1/personas/bootstrap', path: '/personas/bootstrap' },
+    ]) {
+      timings.push(await measureDirectApi(probeCtx, endpoint.path, endpoint.label, RUNS));
+    }
+    return { examId: id, directApi: timings };
+  });
+
+  const routes = [];
+  for (const spec of PERF_ROUTES) {
+    const path = spec.path.replace('__EXAM_ID__', examId);
+    const controlRuns = [];
+    let delayTargetPath: string | null = null;
+    for (let i = 0; i < RUNS; i += 1) {
+      const measured = await withFreshContext(async (ctx) => measurePerfNavigation(await ctx.newPage(), path));
+      controlRuns.push(measured.run);
+      if (!delayTargetPath && measured.slowestApiPath) delayTargetPath = measured.slowestApiPath;
+    }
+    const controlMedian = medianPerfRuns(controlRuns);
+
+    const warmRuns = await withFreshContext(async (warmCtx) => {
+      const warmPage = await warmCtx.newPage();
+      await warmPage.goto(path, { waitUntil: 'networkidle', timeout: 30_000 });
+      const runs = [];
+      for (let i = 0; i < RUNS; i += 1) {
+        runs.push((await measurePerfNavigation(warmPage, path, { reload: true })).run);
+      }
+      return runs;
+    });
+    const warmMedian = medianPerfRuns(warmRuns);
+
+    let delayed: Record<string, unknown> | null = null;
+    if (delayTargetPath) {
+      const delayedRuns = [];
+      for (let i = 0; i < RUNS; i += 1) {
+        const measured = await withFreshContext(async (ctx) => {
+          let delayedOnce = false;
+          await ctx.route('**/api/v1/**', async (route) => {
+            const pathname = new URL(route.request().url()).pathname;
+            if (!delayedOnce && pathname === delayTargetPath) {
+              delayedOnce = true;
+              await new Promise((resolveDelay) => setTimeout(resolveDelay, DELAY_MS));
+            }
+            await route.continue();
+          });
+          const page = await ctx.newPage();
+          return await measurePerfNavigation(page, path);
+        });
+        delayedRuns.push(measured.run);
+      }
+      const delayedMedian = medianPerfRuns(delayedRuns);
+      delayed = {
+        addedDelayMs: DELAY_MS,
+        api: normalizeApiPath(delayTargetPath),
+        runs: delayedRuns,
+        median: delayedMedian,
+        deltaWallMs: Math.round((delayedMedian.wallToNetworkIdleMs - controlMedian.wallToNetworkIdleMs) * 10) / 10,
+        deltaLcpMs: delayedMedian.lcpMs != null && controlMedian.lcpMs != null
+          ? Math.round((delayedMedian.lcpMs - controlMedian.lcpMs) * 10) / 10
+          : null,
+      };
+    }
+    routes.push({
+      name: spec.name,
+      path: spec.template,
+      control: { runs: controlRuns, median: controlMedian },
+      warm: { runs: warmRuns, median: warmMedian },
+      delayed,
+    });
+  }
+
+  const summary = {
+    schema: 'ux-perf-v1',
+    capturedAt: new Date().toISOString(),
+    viewport: { width: 1366, height: 768 },
+    modes: { runs: RUNS, delayMs: DELAY_MS, settleMs: PERF_SETTLE_MS },
+    directApi,
+    routes,
+  };
+  const serialized = `${JSON.stringify(summary, null, 2)}\n`;
+  expect(serialized, 'perf summary must not contain session UUIDs or tokens').not.toMatch(
+    /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b(?:set-cookie|authorization|bearer)\b/i,
+  );
+  const outDir = resolve(HERE, '..', 'test-results');
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(resolve(outDir, 'ux-perf-summary.json'), serialized);
+  await testInfo.attach('ux-perf-summary', { body: serialized, contentType: 'application/json' });
+
+  for (const route of routes) {
+    expect(route.control.runs, `${route.name} control runs`).toHaveLength(RUNS);
+    expect(route.control.median.wallToNetworkIdleMs, `${route.name} wall time`).toBeGreaterThan(0);
+    expect(route.control.median.apiRequestCount, `${route.name} API requests`).toBeGreaterThan(0);
+    expect(route.warm.runs, `${route.name} warm runs`).toHaveLength(RUNS);
+    expect(route.delayed ? (route.delayed.runs as unknown[]).length : RUNS, `${route.name} delayed runs`).toBe(RUNS);
   }
 });
 
