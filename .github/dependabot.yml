@@ -26,9 +26,9 @@ updates:
       # langgraph-sdk caps websockets<17; pinned to max-compatible 16.x
       - dependency-name: "websockets"
         versions: [">=17"]
-      # transformers 5 is a major; the embeddings path needs a dedicated validation pass first
+      # transformers 5.25+ fixes GHSA-p9cj-vqc4-6qf6; hold the next major pending a dedicated validation pass
       - dependency-name: "transformers"
-        versions: [">=5"]
+        versions: [">=6"]
       # torch is versioned deliberately (CUDA/CPU pipeline handling)
       - dependency-name: "torch"
         versions: [">=2.2"]
