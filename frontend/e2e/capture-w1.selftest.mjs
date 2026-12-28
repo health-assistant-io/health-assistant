@@ -8,7 +8,7 @@
  * marker (DEMO-####) is absent. Also pins the capture/config source guards so
  * the evidence path cannot silently lose its fail-closed checks.
  */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { AssertionError } from 'node:assert';
@@ -153,15 +153,18 @@ function runSelftest() {
 
   // assertCapturePathContained direct selftest: allowed, escaping, product-repo
   // absolute target and symlink escape all fail closed; temp dir cleaned up.
-  const tempRoot = mkdtempSync(join('/tmp/opencode', 'w1-capture-selftest-'));
+  let tempRoot = null;
   try {
-    const allowedRoot = join(tempRoot, 'root');
+    tempRoot = mkdtempSync(join(tmpdir(), 'w1-capture-selftest-'));
+    const realTempRoot = realpathSync(tempRoot);
+    const allowedRoot = join(realTempRoot, 'root');
     const capturesDir = join(allowedRoot, 'captures');
     mkdirSync(capturesDir, { recursive: true });
+    const realCapturesDir = realpathSync(capturesDir);
     writeFileSync(join(capturesDir, '.keep'), 'ok', 'utf8');
     check('path-allowed', () => {
       const out = assertCapturePathContained(join(capturesDir, 'shell.png'), allowedRoot);
-      if (out !== join(capturesDir, 'shell.png')) {
+      if (out !== join(realCapturesDir, 'shell.png')) {
         throw new Error(`unexpected resolved path ${out}`);
       }
     });
@@ -175,7 +178,7 @@ function runSelftest() {
       () => assertCapturePathContained(join(FRONTEND_ROOT, 'dist', 'escape.png'), allowedRoot),
       /outside allowed root|forbidden product repo|escapes allowed root/,
     );
-    const outsideDir = join(tempRoot, 'outside');
+    const outsideDir = join(realTempRoot, 'outside');
     mkdirSync(outsideDir, { recursive: true });
     writeFileSync(join(outsideDir, 'escape.png'), 'x', 'utf8');
     const linkPath = join(allowedRoot, 'escape-link');
@@ -188,7 +191,7 @@ function runSelftest() {
   } catch (error) {
     failures.push(`path-containment setup: ${error.message}`);
   } finally {
-    rmSync(tempRoot, { recursive: true, force: true });
+    if (tempRoot) rmSync(tempRoot, { recursive: true, force: true });
   }
 
   if (failures.length) {
