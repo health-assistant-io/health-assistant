@@ -83,7 +83,7 @@ updates:
 
   # Integrations TS SDK npm dependencies
   - package-ecosystem: "npm"
-    directory: "/integrations/health_assistant_bridge/ts-sdk"
+    directory: "/integrations/health-assistant-bridge/ts-sdk"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -103,19 +103,6 @@ updates:
       - "npm"
 
   # Docker base images
-  - package-ecosystem: "docker"
-    directory: "/backend"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 5
-    commit-message:
-      prefix: "chore(deps)"
-      include: "scope"
-    labels:
-      - "dependencies"
-      - "docker"
-
   - package-ecosystem: "docker"
     directory: "/docker"
     schedule:
