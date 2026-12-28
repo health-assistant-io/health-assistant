@@ -190,7 +190,7 @@ function Header({ focused = false }: HeaderProps) {
   if (focused) {
     return (
       <header className="sticky top-0 z-[var(--ha-z-header)] flex min-w-0 items-center justify-between gap-2 border-b border-[var(--as-border)] bg-[var(--as-surface)] px-2 py-2 shadow-xs safe-top sm:gap-3 sm:px-4 md:px-6">
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2 xl:gap-3">
           <button
             type="button"
             onClick={() => navigate(-1)}
@@ -211,7 +211,7 @@ function Header({ focused = false }: HeaderProps) {
               alt=""
               aria-hidden="true"
             />
-            <span className="hidden truncate text-sm font-semibold text-[var(--as-fg)] xl:inline">
+            <span className="hidden truncate text-sm font-semibold text-[var(--as-fg)] 2xl:inline">
               {t('common.app_name', 'Health Assistant')}
             </span>
           </Link>
@@ -227,7 +227,7 @@ function Header({ focused = false }: HeaderProps) {
                     : cloneElement(pageHeaderConfig.icon as ReactElement, { className: 'size-4' })}
                 </span>
               )}
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 {pageHeaderConfig?.title && (
                   <p className="truncate text-sm font-semibold leading-tight text-[var(--as-fg)]">
                     {pageHeaderConfig.title}
@@ -250,10 +250,10 @@ function Header({ focused = false }: HeaderProps) {
             </div>
           )}
         </div>
-        <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-2 md:gap-3">
+        <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-2 xl:gap-3">
           {isAdminChrome ? (
-            <div className="hidden min-w-0 items-center gap-2 md:flex" data-testid="admin-header-context">
-              <span className="max-w-[12rem] truncate text-xs font-bold text-[var(--as-fg)]" data-testid="admin-header-tenant">
+            <div className="hidden min-w-0 items-center gap-1 md:flex md:gap-1.5 xl:gap-2" data-testid="admin-header-context">
+              <span className="min-w-0 max-w-[4.5rem] truncate text-xs font-bold text-[var(--as-fg)] lg:max-w-[10rem] 2xl:max-w-[12rem]" data-testid="admin-header-tenant">
                 {tenantDisplayName}
               </span>
               <span className="inline-flex shrink-0 items-center rounded-full border border-[var(--as-border)] bg-[var(--as-background,var(--as-surface))] px-2 py-0.5 text-[10px] font-semibold text-[var(--as-muted-fg)]" data-testid="admin-header-role">
@@ -264,7 +264,7 @@ function Header({ focused = false }: HeaderProps) {
               </span>
             </div>
           ) : (
-            <div className="hidden sm:flex">
+            <div className="hidden min-w-0 sm:flex sm:max-w-[9rem] md:max-w-[11rem] lg:max-w-none">
               <PatientSelect />
             </div>
           )}
@@ -368,7 +368,7 @@ function Header({ focused = false }: HeaderProps) {
                 {getPageTitle()}
               </p>
               {pageHeaderConfig?.subtitle && (
-                <div className="hidden md:block truncate text-muted-fg dark:text-dark-muted text-[9px] font-bold uppercase tracking-[0.2em] mt-1 leading-normal" title={typeof pageHeaderConfig.subtitle === 'string' ? pageHeaderConfig.subtitle : undefined}>
+                <div className="hidden sm:block truncate text-muted-fg dark:text-dark-muted text-[9px] font-bold uppercase tracking-[0.2em] mt-1 leading-normal [&_[data-patient-age-chip]]:hidden" title={typeof pageHeaderConfig.subtitle === 'string' ? pageHeaderConfig.subtitle : undefined}>
                   {pageHeaderConfig.subtitle}
                 </div>
               )}

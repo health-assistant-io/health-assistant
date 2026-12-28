@@ -139,7 +139,7 @@ function PatientDetail() {
             <span className="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-semibold text-muted-fg dark:border-dark-border dark:bg-dark-bg dark:text-dark-muted">
               {t('patients.mrn')}: {patient.mrn || '—'}
             </span>
-            <span className="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-semibold text-muted-fg dark:border-dark-border dark:bg-dark-bg dark:text-dark-muted">
+            <span data-patient-age-chip className="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-semibold text-muted-fg dark:border-dark-border dark:bg-dark-bg dark:text-dark-muted">
               {formatAge(patient.birth_date)}
             </span>
           </div>

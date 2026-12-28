@@ -12,6 +12,15 @@ export interface SectionProps {
   activeField?: string;
 }
 
+export type InlineSaveHandler = () => void | Promise<void>;
+
+export interface InlineSectionSaveRegistry {
+  registerSave: (handler: InlineSaveHandler | null) => void;
+}
+
+/** Lets the active inline section expose its save handler to the wizard footer. */
+export const InlineSectionSaveContext = React.createContext<InlineSectionSaveRegistry | null>(null);
+
 /** Shared header for an inline-form section. */
 export const SectionHeader: React.FC<{ title: string; description?: string; optional?: boolean }> = ({
   title,
@@ -66,21 +75,30 @@ export const SetupSelect: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>
 
 /** Save button + status row, shared by all sections. */
 export const SaveBar: React.FC<{
-  onSave: () => void;
+  onSave: InlineSaveHandler;
   saving?: boolean;
   saved?: boolean;
   disabled?: boolean;
   label?: string;
 }> = ({ onSave, saving, saved, disabled, label }) => {
   const { t } = useTranslation();
+  const saveRegistry = React.useContext(InlineSectionSaveContext);
   const actionLabel = label ?? t('common.save');
+
+  React.useEffect(() => {
+    if (!saveRegistry) return;
+    saveRegistry.registerSave(onSave);
+    return () => saveRegistry.registerSave(null);
+  }, [saveRegistry, onSave]);
+
   return (
     <div className="flex items-center gap-3 mt-6">
       <button
         type="button"
         onClick={onSave}
         disabled={saving || disabled}
-        className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl font-semibold text-sm hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+        data-testid="section-save-action"
+        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl font-semibold text-sm border border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface text-gray-700 dark:text-dark-text hover:bg-gray-50 dark:hover:bg-dark-border/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {saving && <Loader2 className="w-4 h-4 animate-spin" />}
         {actionLabel}

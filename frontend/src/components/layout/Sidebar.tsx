@@ -114,7 +114,7 @@ function Sidebar({ embedded = false }: SidebarProps) {
           openGroup: t('nav.open_group', 'Open navigation group'),
         }}
         compact={compact}
-        className={`${effectiveCollapsed ? 'w-20' : 'w-64 sm:w-72 lg:w-64'} bg-white dark:bg-dark-surface border-gray-100 dark:border-dark-border shadow-lg lg:shadow-none safe-top safe-bottom isolate`}
+        className={`${embedded ? 'w-full' : effectiveCollapsed ? 'w-20' : 'w-64 sm:w-72 lg:w-64'} bg-white dark:bg-dark-surface border-gray-100 dark:border-dark-border shadow-lg lg:shadow-none safe-top safe-bottom isolate`}
         header={
           <>
             {/* Mobile close button — centered on the outer right edge */}

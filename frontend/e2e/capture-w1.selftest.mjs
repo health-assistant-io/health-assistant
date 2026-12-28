@@ -8,11 +8,17 @@
  * marker (DEMO-####) is absent. Also pins the capture/config source guards so
  * the evidence path cannot silently lose its fail-closed checks.
  */
-import { readFileSync } from 'node:fs';
-import { resolve, sep } from 'node:path';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join, resolve, sep } from 'node:path';
+import { tmpdir } from 'node:os';
 import { AssertionError } from 'node:assert';
 
-import { assertDemoMode, assertNoSecretsInRecord, loadArtifactPatterns } from './artifact-guard.mjs';
+import {
+  assertCapturePathContained,
+  assertDemoMode,
+  assertNoSecretsInRecord,
+  loadArtifactPatterns,
+} from './artifact-guard.mjs';
 
 const HERE = resolve(new URL('.', import.meta.url).pathname);
 const FRONTEND_ROOT = resolve(HERE, '..');
@@ -104,7 +110,7 @@ function runSelftest() {
     {
       spec: 'capture-w1.capture.ts',
       dataset: { instance: DEMO_INSTANCE, synthetic: true, demoMode: true, marker: 'DEMO-####' },
-      maskedFields: ['patient.name', 'patient.mrn', 'patient.birth_date'],
+      maskedFields: ['patient.name', 'patient.mrn', 'patient.birth_date', 'patient.age'],
       viewports: [390, 768, 1366, 1920, 2560],
       themes: ['light', 'dark'],
       scenes: ['header', 'drawer', 'wizard', 'patient-compact', 'popup'],
@@ -129,6 +135,12 @@ function runSelftest() {
   if (capture.includes(`'../../dev/projects/health-assistant/plans/evidence/ux-2026-12-22/0023-w1-2026-12-28'`)) {
     failures.push('capture: DEFAULT_EVIDENCE_ROOT must not use ../../dev (stray health-assistant/dev)');
   }
+  if (!capture.includes('patient.age')) {
+    failures.push('capture: patient.age must be included in maskedFields');
+  }
+  if (!capture.includes('MASK_REQUIRED_SCENES')) {
+    failures.push('capture: scene-level patient masking requirement missing');
+  }
   const resolvedEvidence = resolve(FRONTEND_ROOT, EXPECTED_EVIDENCE_REL);
   if (resolvedEvidence.includes(`${sep}health-assistant${sep}dev${sep}`)) {
     failures.push('capture: DEFAULT_EVIDENCE_ROOT resolves inside health-assistant/dev');
@@ -138,6 +150,46 @@ function runSelftest() {
   }
   if (/console\.(?:log|error)\(.*patient/i.test(capture)) failures.push('capture: patient value logging found');
   if (/storageState\s*:/.test(config)) failures.push('config: storageState dump found');
+
+  // assertCapturePathContained direct selftest: allowed, escaping, product-repo
+  // absolute target and symlink escape all fail closed; temp dir cleaned up.
+  const tempRoot = mkdtempSync(join('/tmp/opencode', 'w1-capture-selftest-'));
+  try {
+    const allowedRoot = join(tempRoot, 'root');
+    const capturesDir = join(allowedRoot, 'captures');
+    mkdirSync(capturesDir, { recursive: true });
+    writeFileSync(join(capturesDir, '.keep'), 'ok', 'utf8');
+    check('path-allowed', () => {
+      const out = assertCapturePathContained(join(capturesDir, 'shell.png'), allowedRoot);
+      if (out !== join(capturesDir, 'shell.png')) {
+        throw new Error(`unexpected resolved path ${out}`);
+      }
+    });
+    expectThrow(
+      'path-escape-relative',
+      () => assertCapturePathContained(join(allowedRoot, '..', 'escape.png'), allowedRoot),
+      /outside allowed root|escapes allowed root/,
+    );
+    expectThrow(
+      'path-product-repo-absolute',
+      () => assertCapturePathContained(join(FRONTEND_ROOT, 'dist', 'escape.png'), allowedRoot),
+      /outside allowed root|forbidden product repo|escapes allowed root/,
+    );
+    const outsideDir = join(tempRoot, 'outside');
+    mkdirSync(outsideDir, { recursive: true });
+    writeFileSync(join(outsideDir, 'escape.png'), 'x', 'utf8');
+    const linkPath = join(allowedRoot, 'escape-link');
+    symlinkSync(outsideDir, linkPath, 'dir');
+    expectThrow(
+      'path-symlink-escape',
+      () => assertCapturePathContained(join(linkPath, 'escape.png'), allowedRoot),
+      /symlink|outside allowed root|escapes allowed root/,
+    );
+  } catch (error) {
+    failures.push(`path-containment setup: ${error.message}`);
+  } finally {
+    rmSync(tempRoot, { recursive: true, force: true });
+  }
 
   if (failures.length) {
     console.error('capture-w1.selftest FAILED');

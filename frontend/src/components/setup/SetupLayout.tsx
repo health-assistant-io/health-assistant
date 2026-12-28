@@ -54,7 +54,19 @@ export const SetupLayout: React.FC<SetupLayoutProps> = ({
   const percent = Math.round(completion * 100);
 
   useEffect(() => {
-    stepPanelRef.current?.focus({ preventScroll: true });
+    const panel = stepPanelRef.current;
+    if (!panel) return;
+    const target = Array.from(
+      panel.querySelectorAll<HTMLElement>('input, select, textarea, button, a[href]'),
+    ).find((el) => {
+      if (el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true') return false;
+      if (el.tabIndex < 0) return false;
+      if (el.closest('[hidden], [aria-hidden="true"], [data-testid="setup-footer"]')) return false;
+      const style = window.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return false;
+      return true;
+    });
+    (target ?? panel).focus({ preventScroll: true });
   }, []);
 
   return (
@@ -93,6 +105,7 @@ export const SetupLayout: React.FC<SetupLayoutProps> = ({
             tabIndex={-1}
             aria-label={title}
             data-testid="setup-step-panel"
+            style={{ outline: 'none' }}
             className="min-h-[400px] min-w-0 rounded-2xl border border-gray-100 bg-white p-4 shadow-xs focus:outline-none dark:border-dark-border dark:bg-dark-surface sm:p-6"
           >
             {/* Phone/tablet compact one-line progress (desktop keeps the aside) */}

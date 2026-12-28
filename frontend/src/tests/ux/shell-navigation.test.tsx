@@ -23,6 +23,7 @@ const setupFx = vi.hoisted(() => ({
 }));
 const patientFx = vi.hoisted(() => ({
   getPatient: vi.fn(),
+  updatePatient: vi.fn(async () => ({})),
   deletePatient: vi.fn(async () => ({ message: 'ok' })),
   listPatients: vi.fn(async () => ({ items: [], total: 0 })),
 }));
@@ -33,6 +34,7 @@ vi.mock('../../services/setupService', () => ({
 }));
 vi.mock('../../services/patientService', () => ({
   getPatient: patientFx.getPatient,
+  updatePatient: patientFx.updatePatient,
   deletePatient: patientFx.deletePatient,
   listPatients: patientFx.listPatients,
 }));
@@ -405,6 +407,7 @@ describe('Setup wizard responsive layout and single primary action (UX-SHELL-11/
   });
 
   it('PatientSetupWizard keeps the same compact footer/status contract and hides the vertical list on phone', async () => {
+    const user = userEvent.setup();
     patientFx.getPatient.mockResolvedValue({
       id: 'p1',
       name: { given: ['Synthetic'], family: 'Demo' },
@@ -421,7 +424,7 @@ describe('Setup wizard responsive layout and single primary action (UX-SHELL-11/
           id: 'patient.birth_date',
           entity: 'patient',
           title_i18n_key: 'setup.steps.patient.birth_date',
-          kind: 'derived',
+          kind: 'inline_form',
           completed: false,
           optional: false,
         },
@@ -447,14 +450,36 @@ describe('Setup wizard responsive layout and single primary action (UX-SHELL-11/
     expect(screen.getByTestId('setup-sidebar').className).toContain('hidden');
     expect(screen.getByTestId('wizard-status')).toHaveAttribute('role', 'status');
     expect(screen.getAllByTestId('wizard-primary-action')).toHaveLength(1);
+    const primary = screen.getByTestId('wizard-primary-action');
+    expect(primary).toHaveAttribute('data-primary-action', 'true');
+    expect(primary.textContent).toContain(en.setup.save_and_continue);
+    const saveAction = screen.getByTestId('section-save-action');
+    expect(saveAction.className).not.toContain('bg-blue-600');
+    expect(saveAction.className).not.toContain('bg-green-700');
+    expect(document.querySelectorAll('[data-primary-action]')).toHaveLength(1);
     expect(screen.getByRole('button', { name: en.setup.minimize })).toBeInTheDocument();
+
+    // Inline save & continue saves via the registered section handler and advances only after onSaved.
+    await user.click(primary);
+    await waitFor(() =>
+      expect(patientFx.updatePatient).toHaveBeenCalledWith('p1', expect.objectContaining({
+        birth_date: '1990-01-01',
+        gender: 'unknown',
+        mrn: 'DEMO-0001',
+      })),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('setup-compact-progress').textContent).toContain('Address'),
+    );
   });
 
   it('negative fixtures: footer overflow/full-list-above-action and multiple primary actions are detected', () => {
     function wizardIssues(el: Element): string[] {
       const issues: string[] = [];
-      const primaries = el.querySelectorAll('[data-testid="wizard-primary-action"], button[class*="bg-blue-600"], button[class*="bg-green-700"]');
-      if (primaries.length > 1) issues.push('multiple primary actions');
+      const primaries = el.querySelectorAll('[data-primary-action], [data-testid="wizard-primary-action"]');
+      const filledSaveBars = Array.from(el.querySelectorAll('[data-testid="section-save-action"]'))
+        .filter((save) => /\b(?:bg-blue-600|bg-green-700)\b/.test(save.className));
+      if (primaries.length > 1 || filledSaveBars.length > 0) issues.push('multiple primary actions');
       const visibleList = Array.from(el.querySelectorAll('[data-testid="setup-step-list"]')).some(
         (node) => !(node.closest('[data-testid="setup-sidebar"]')?.className ?? '').includes('hidden'),
       );
@@ -464,14 +489,16 @@ describe('Setup wizard responsive layout and single primary action (UX-SHELL-11/
     const broken = document.createElement('div');
     broken.innerHTML = `
       <div data-testid="setup-sidebar"><div data-testid="setup-step-list">steps</div></div>
-      <button class="bg-blue-600">Next</button><button class="bg-green-700">Finish</button>`;
+      <button data-testid="wizard-primary-action" data-primary-action="true" class="bg-blue-600">Next</button>
+      <button data-testid="section-save-action" class="bg-blue-600">Save</button>`;
     expect(wizardIssues(broken)).toEqual(
       expect.arrayContaining(['multiple primary actions', 'full vertical step list above action']),
     );
     const fixed = document.createElement('div');
     fixed.innerHTML = `
       <div data-testid="setup-sidebar" class="hidden lg:block"><div data-testid="setup-step-list">steps</div></div>
-      <button data-testid="wizard-primary-action" class="bg-blue-600">Next</button>`;
+      <button data-testid="section-save-action" class="border bg-white">Save</button>
+      <button data-testid="wizard-primary-action" data-primary-action="true" class="bg-blue-600">Save &amp; continue</button>`;
     expect(wizardIssues(fixed)).toEqual([]);
   });
 });

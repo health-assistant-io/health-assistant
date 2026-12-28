@@ -41,7 +41,7 @@ export function LayerSwitcher() {
   return (
     <nav
       aria-label={t('nav.layer_switcher', 'Navigation layers')}
-      className="flex items-center gap-0.5 rounded-lg border border-gray-200 dark:border-dark-border bg-gray-50 dark:bg-dark-bg p-0.5"
+      className="flex shrink-0 items-center gap-0.5 rounded-lg border border-gray-200 dark:border-dark-border bg-gray-50 dark:bg-dark-bg p-0.5"
     >
       {layers.map((layer) => {
         const Icon = layer.icon;
@@ -57,14 +57,14 @@ export function LayerSwitcher() {
             onClick={() => {
               if (!active) navigate(getLayerTarget(layer.id));
             }}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--as-focus-ring)] ${
+            className={`inline-flex items-center gap-1.5 rounded-md px-1.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--as-focus-ring)] xl:px-2 ${
               active
                 ? 'bg-white dark:bg-dark-surface text-brand-navy dark:text-dark-text shadow-xs'
                 : 'text-muted-fg dark:text-dark-muted hover:text-gray-800 dark:hover:text-dark-text'
             }`}
           >
             <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden />
-            <span className="hidden md:inline">{label}</span>
+            <span className="hidden xl:inline">{label}</span>
           </button>
         );
       })}

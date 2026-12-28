@@ -53,6 +53,12 @@ function RoleSetupWizard() {
     }
   }, [t]);
 
+  const retryLoad = () => {
+    setLoading(true);
+    setError(null);
+    void loadChecklist();
+  };
+
   // Mark the wizard as active so the floating badge is available after
   // minimize. Clear entity context so the drawer shows role steps.
   useEffect(() => {
@@ -108,8 +114,24 @@ function RoleSetupWizard() {
   }
   if (error || !checklist || !activeStep) {
     return (
-      <div className="max-w-md mx-auto py-20 text-center">
+      <div className="max-w-md mx-auto py-20 text-center space-y-4">
         <p className="text-muted-fg dark:text-dark-muted">{error ?? t('common.not_found', 'Not found.')}</p>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <button
+            type="button"
+            onClick={retryLoad}
+            className="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700"
+          >
+            {t('common.retry', 'Retry')}
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/dashboard')}
+            className="px-4 py-2 rounded-xl text-sm font-semibold border border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface text-gray-700 dark:text-dark-text hover:bg-gray-50 dark:hover:bg-dark-border/50"
+          >
+            {t('common.back', 'Back')}
+          </button>
+        </div>
       </div>
     );
   }
@@ -172,6 +194,7 @@ function RoleSetupWizard() {
                   type="button"
                   onClick={goNext}
                   data-testid="wizard-primary-action"
+                  data-primary-action="true"
                   className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
                 >
                   {t('setup.next')} <ChevronRight className="w-4 h-4" aria-hidden="true" />
@@ -181,6 +204,7 @@ function RoleSetupWizard() {
                   type="button"
                   onClick={() => navigate('/dashboard')}
                   data-testid="wizard-primary-action"
+                  data-primary-action="true"
                   className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700"
                 >
                   <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> {t('setup.finish')}

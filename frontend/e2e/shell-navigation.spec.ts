@@ -142,11 +142,83 @@ async function setupIssues(page: Page): Promise<Issue[]> {
     if (footer && footer.scrollWidth > footer.clientWidth + 1) {
       issues.push('wizard footer horizontal overflow');
     }
-    const primaries = Array.from(document.querySelectorAll('[data-testid="wizard-primary-action"]'));
+    const primaries = Array.from(document.querySelectorAll('[data-primary-action]'));
     if (primaries.length !== 1) issues.push(`expected 1 primary action, found ${primaries.length}`);
+    const saveActions = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="section-save-action"]'));
+    if (saveActions.length > 1) issues.push(`expected at most 1 inline save action, found ${saveActions.length}`);
+    for (const save of saveActions) {
+      if (/\b(?:bg-blue-600|bg-green-700)\b/.test(save.className)) {
+        issues.push('inline save action uses primary fill');
+      }
+    }
     const status = document.querySelector('[data-testid="wizard-status"]');
     if (!status || status.getAttribute('role') !== 'status' || status.getAttribute('aria-live') !== 'polite') {
       issues.push('wizard status missing role=status/aria-live');
+    }
+    return issues;
+  });
+}
+
+async function focusedHeaderOverlapIssues(page: Page): Promise<Issue[]> {
+  return page.evaluate(() => {
+    const issues: string[] = [];
+    const header = document.querySelector('header') as HTMLElement | null;
+    if (!header) return ['missing header'];
+    const headerRect = header.getBoundingClientRect();
+    const titleContainer = header.querySelector('[data-testid="focused-header-title"]') as HTMLElement | null;
+    const title = titleContainer?.querySelector('p') as HTMLElement | null;
+    if (!titleContainer || !title) {
+      issues.push('missing focused header title');
+      return issues;
+    }
+    const titleStyle = getComputedStyle(title);
+    const titleRect = title.getBoundingClientRect();
+    if (
+      titleStyle.display === 'none'
+      || titleStyle.visibility === 'hidden'
+      || titleStyle.opacity === '0'
+      || titleRect.width <= 1
+      || titleRect.height <= 1
+    ) {
+      issues.push('focused header title not visible');
+    } else {
+      if (title.scrollWidth > title.clientWidth + 1) issues.push('focused header title clipped');
+      if (titleRect.left < headerRect.left - 1 || titleRect.right > headerRect.right + 1) {
+        issues.push('focused header title outside header');
+      }
+    }
+    const elements = [
+      ...Array.from(header.querySelectorAll<HTMLElement>(
+        'button, a, [role="button"], [data-testid="admin-header-tenant"], [data-testid="admin-header-role"], [data-testid="admin-header-scope"]',
+      )),
+      title,
+    ];
+    const labelFor = (el: HTMLElement) => el.getAttribute('data-testid')
+      || el.getAttribute('aria-label')
+      || el.tagName.toLowerCase();
+    const visible = elements
+      .map((el) => ({ el, label: labelFor(el), rect: el.getBoundingClientRect() }))
+      .filter(({ el, rect }) => {
+        if (rect.width <= 0 || rect.height <= 0) return false;
+        const style = getComputedStyle(el);
+        return style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0';
+      });
+    for (const item of visible) {
+      if (item.rect.left < headerRect.left - 1 || item.rect.right > headerRect.right + 1) {
+        issues.push(`focused header item clipped: ${item.label}`);
+      }
+    }
+    for (let i = 0; i < visible.length; i += 1) {
+      for (let j = i + 1; j < visible.length; j += 1) {
+        const a = visible[i]!;
+        const b = visible[j]!;
+        if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+        const overlapX = Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left);
+        const overlapY = Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top);
+        if (overlapX > 1.5 && overlapY > 1.5) {
+          issues.push(`focused header overlap: ${a.label} / ${b.label}`);
+        }
+      }
     }
     return issues;
   });
@@ -220,6 +292,52 @@ async function drawerContractIssues(page: Page, expectEscapeCloses: boolean): Pr
   return issues;
 }
 
+async function drawerFocusTrapAndRestoreIssues(
+  page: Page,
+  openerId: string,
+  dialogId: string,
+): Promise<Issue[]> {
+  const issues: Issue[] = [];
+  const focusableCount = await page.evaluate((id) => {
+    const dialog = document.getElementById(id);
+    if (!dialog) return 0;
+    const focusables = Array.from(dialog.querySelectorAll<HTMLElement>(
+      'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+    )).filter((el) => {
+      if (el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true') return false;
+      const rect = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      return rect.width > 0 && rect.height > 0 && style.display !== 'none' && style.visibility !== 'hidden';
+    });
+    (window as unknown as { __w1DrawerFocusables?: HTMLElement[] }).__w1DrawerFocusables = focusables;
+    return focusables.length;
+  }, dialogId);
+  if (focusableCount === 0) return ['no focusable target in dialog'];
+  await page.evaluate(() => {
+    const focusables = (window as unknown as { __w1DrawerFocusables?: HTMLElement[] }).__w1DrawerFocusables ?? [];
+    focusables[focusables.length - 1]?.focus();
+  });
+  await page.keyboard.press('Tab');
+  const trapped = await page.evaluate((id) => {
+    const dialog = document.getElementById(id);
+    return Boolean(dialog && document.activeElement && dialog.contains(document.activeElement));
+  }, dialogId);
+  if (!trapped) issues.push('focus escaped dialog (no trap)');
+
+  const opener = page.locator(`#${openerId}`);
+  await opener.focus();
+  await opener.click();
+  await page.waitForTimeout(50);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(50);
+  const restored = await page.evaluate(
+    (id) => document.activeElement === document.getElementById(id),
+    openerId,
+  );
+  if (!restored) issues.push('focus not restored to opener');
+  return issues;
+}
+
 async function mobileCreateIapIssues(page: Page): Promise<Issue[]> {
   return page.evaluate(() => {
     const issues: string[] = [];
@@ -262,11 +380,18 @@ test.describe('W1 shell navigation geometry', () => {
 
     // Focused settings/admin shells visibly render the page title.
     for (const route of ['/settings/general', '/admin/tenant/settings']) {
-      for (const vp of [{ width: 390, height: 844 }, { width: 1366, height: 768 }]) {
+      for (const vp of [
+        { width: 390, height: 844 },
+        { width: 640, height: 800 },
+        { width: 768, height: 1024 },
+        { width: 1024, height: 768 },
+        { width: 1366, height: 768 },
+      ]) {
         await page.setViewportSize(vp);
         await page.goto(route, { waitUntil: 'domcontentloaded' });
         await waitForMainHeading(page, `${route} @ ${vp.width}`);
         expect(await titleVisibilityIssues(page), `${route} focused title @ ${vp.width}`).toEqual([]);
+        expect(await focusedHeaderOverlapIssues(page), `${route} focused header overlap @ ${vp.width}`).toEqual([]);
       }
     }
   });
@@ -356,13 +481,24 @@ test.describe('W1 shell navigation geometry', () => {
     expect(process.env.HA_SYSTEM_PASSWORD, 'HA_SYSTEM_PASSWORD required').toBeTruthy();
     const ok = await loginSystemAdmin(context, request);
     expect(ok, 'system admin login required').toBe(true);
-    for (const vp of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1366, height: 768 }]) {
+    for (const vp of [
+      { width: 390, height: 844 },
+      { width: 768, height: 1024 },
+      { width: 1024, height: 768 },
+      { width: 1366, height: 768 },
+    ]) {
       await page.setViewportSize(vp);
       for (const route of ['/admin/system/settings', '/admin/tenant/settings']) {
         await page.goto(route, { waitUntil: 'domcontentloaded' });
         await waitForMainHeading(page, `${route} @ ${vp.width}`);
         expect(await titleVisibilityIssues(page), `${route} system title @ ${vp.width}`).toEqual([]);
         expect(await headerActionIssues(page), `${route} system header @ ${vp.width}`).toEqual([]);
+        expect(await focusedHeaderOverlapIssues(page), `${route} focused header overlap @ ${vp.width}`).toEqual([]);
+        if (vp.width >= 768) {
+          await expect(page.getByTestId('admin-header-tenant'), `${route} tenant badge @ ${vp.width}`).toBeVisible();
+          await expect(page.getByTestId('admin-header-role'), `${route} role badge @ ${vp.width}`).toBeVisible();
+          await expect(page.getByTestId('admin-header-scope'), `${route} scope badge @ ${vp.width}`).toBeVisible();
+        }
         expect(await page.locator('[data-testid="patient-select-trigger"]').count(), `${route} no patient select`).toBe(0);
         expect(await mobileCreateIapIssues(page)).toEqual([]);
       }
@@ -450,20 +586,48 @@ test.describe('W1 shell navigation @negative fixtures', () => {
       <div data-testid="setup-step-list">steps</div>
       <div data-testid="setup-compact-progress" style="height:30px">progress</div>
       <div data-testid="setup-footer" style="width:200px"><div style="width:600px;height:40px">overflow</div></div>
-      <button data-testid="wizard-primary-action">Next</button>
-      <button data-testid="wizard-primary-action">Finish</button>
+      <button data-testid="wizard-primary-action" data-primary-action="true">Next</button>
+      <button data-testid="wizard-primary-action" data-primary-action="true">Finish</button>
+      <button data-testid="section-save-action" class="bg-blue-600">Save</button>
       <div data-testid="wizard-status">status</div>
     </main></body></html>`);
     const issues = await setupIssues(page);
-    expect(issues).toEqual(expect.arrayContaining(['full vertical step list visible before action', 'wizard footer horizontal overflow', 'expected 1 primary action, found 2', 'wizard status missing role=status/aria-live']));
+    expect(issues).toEqual(expect.arrayContaining([
+      'full vertical step list visible before action',
+      'wizard footer horizontal overflow',
+      'expected 1 primary action, found 2',
+      'inline save action uses primary fill',
+      'wizard status missing role=status/aria-live',
+    ]));
     await page.setContent(`<!doctype html><html><body><main>
       <div data-testid="setup-sidebar" style="display:none">full list</div>
       <div data-testid="setup-compact-progress" style="height:30px">progress</div>
       <div data-testid="setup-footer" style="width:300px"><div style="width:200px;height:40px">fits</div></div>
-      <button data-testid="wizard-primary-action">Next</button>
+      <button data-testid="section-save-action" class="border bg-white">Save</button>
+      <button data-testid="wizard-primary-action" data-primary-action="true">Save &amp; continue</button>
       <div data-testid="wizard-status" role="status" aria-live="polite">status</div>
     </main></body></html>`);
     expect(await setupIssues(page)).toEqual([]);
+  });
+
+  test('@negative focused header overlap and clipped title fail the detector', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.setContent(`<!doctype html><html><body>
+      <header style="display:flex;align-items:center;position:relative;width:100%;height:48px">
+        <div data-testid="focused-header-title" style="width:120px;overflow:hidden"><p style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Very long focused settings title</p></div>
+        <button aria-label="Overlapping action" style="position:absolute;left:40px;top:8px;width:80px;height:32px">x</button>
+      </header>
+    </body></html>`);
+    const issues = await focusedHeaderOverlapIssues(page);
+    expect(issues.some((issue) => issue.includes('overlap'))).toBe(true);
+    expect(issues.some((issue) => issue.includes('clipped'))).toBe(true);
+    await page.setContent(`<!doctype html><html><body>
+      <header style="display:flex;align-items:center;justify-content:space-between;width:100%;height:48px">
+        <div data-testid="focused-header-title" style="min-width:0;flex:1"><p style="margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">General</p></div>
+        <button aria-label="Account" style="width:32px;height:32px;flex:none">x</button>
+      </header>
+    </body></html>`);
+    expect(await focusedHeaderOverlapIssues(page)).toEqual([]);
   });
 
   test('@negative drawer lacking aria-modal/name/Escape and active item below 768px fold fail the detector', async ({ page }) => {
@@ -479,6 +643,31 @@ test.describe('W1 shell navigation @negative fixtures', () => {
       });
     });
     expect(await drawerContractIssues(page, true)).toEqual([]);
+
+    await page.setContent(`<!doctype html><html><body>
+      <button id="drawer-opener">Open navigation</button>
+      <div id="drawer-dialog" role="dialog" aria-modal="true" aria-label="Main navigation" style="display:block">
+        <button id="drawer-first">Close</button>
+        <button id="drawer-last">Last</button>
+      </div>
+      <button id="outside">Outside</button>
+    </body></html>`);
+    await page.evaluate(() => {
+      const opener = document.getElementById('drawer-opener')!;
+      const drawer = document.getElementById('drawer-dialog')!;
+      opener.addEventListener('click', () => {
+        drawer.style.setProperty('display', 'block');
+        document.getElementById('drawer-first')?.focus();
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') drawer.style.setProperty('display', 'none');
+      });
+    });
+    const focusIssues = await drawerFocusTrapAndRestoreIssues(page, 'drawer-opener', 'drawer-dialog');
+    expect(focusIssues).toEqual(expect.arrayContaining([
+      'focus escaped dialog (no trap)',
+      'focus not restored to opener',
+    ]));
 
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.setContent(`<!doctype html><html><body>
