@@ -28,24 +28,26 @@ test.describe('W2 navigation and admin shell browser tests', () => {
       const nav = page.locator('#app-sidebar-nav');
       await expect(nav.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
       await expect(nav.getByText('Care Directory')).toBeVisible();
+      const careGroup = nav.locator('[data-as-nav-group-id="/care-directory"]');
+      const recordGroup = nav.locator('[data-as-nav-group-id="/patient-record"]');
       await expect.poll(async () => nav.locator('[data-as-nav-item][aria-expanded="true"]').count()).toBe(1);
-      const active = nav.locator('[data-as-nav-item][aria-expanded="true"]').first();
-      await expect(active).toContainText('Care Directory');
+      await expect(careGroup).toHaveAttribute('aria-expanded', 'true');
 
-      const record = nav.getByRole('button', { name: /Patient Record/ }).first();
-      await record.click();
+      await recordGroup.click();
       await expect.poll(async () => nav.locator('[data-as-nav-item][aria-expanded="true"]').count()).toBe(1);
-      await expect(nav.locator('[data-as-nav-item][aria-expanded="true"]').first()).toContainText('Patient Record');
-      await expect(active).toHaveAttribute('aria-expanded', 'false');
-      await expect(record).toBeFocused();
+      await expect(recordGroup).toHaveAttribute('aria-expanded', 'true');
+      await expect(careGroup).toHaveAttribute('aria-expanded', 'false');
+      await expect(recordGroup).toBeFocused();
 
-      await record.click();
+      await recordGroup.click();
       await expect.poll(async () => nav.locator('[data-as-nav-item][aria-expanded="true"]').count()).toBe(0);
+      await expect(recordGroup).toHaveAttribute('aria-expanded', 'false');
+      await expect(careGroup).toHaveAttribute('aria-expanded', 'false');
 
       await page.goto('/doctors', { waitUntil: 'domcontentloaded' });
       await expect(page.locator('main h1').first()).toBeVisible({ timeout: ROUTE_READY_TIMEOUT });
       await expect.poll(async () => nav.locator('[data-as-nav-item][aria-expanded="true"]').count()).toBe(1);
-      await expect(nav.locator('[data-as-nav-item][aria-expanded="true"]').first()).toContainText('Care Directory');
+      await expect(careGroup).toHaveAttribute('aria-expanded', 'true');
 
       const activeItem = nav.locator('[data-as-nav-item][aria-current="page"]').first();
       await expect(activeItem).toBeVisible();
@@ -66,13 +68,16 @@ test.describe('W2 navigation and admin shell browser tests', () => {
       await dialog.waitFor({ state: 'visible', timeout: ROUTE_READY_TIMEOUT });
       const nav = dialog.locator('#app-sidebar-nav');
       await expect(nav.getByText('Care Directory')).toBeVisible();
+      const careGroup = nav.locator('[data-as-nav-group-id="/care-directory"]');
+      const recordGroup = nav.locator('[data-as-nav-group-id="/patient-record"]');
       await expect.poll(async () => nav.locator('[data-as-nav-item][aria-expanded="true"]').count()).toBe(1);
-      await expect(nav.locator('[data-as-nav-item][aria-expanded="true"]').first()).toContainText('Care Directory');
+      await expect(careGroup).toHaveAttribute('aria-expanded', 'true');
 
-      await nav.getByRole('button', { name: /Patient Record/ }).first().click();
+      await recordGroup.click();
       await expect.poll(async () => nav.locator('[data-as-nav-item][aria-expanded="true"]').count()).toBe(1);
-      await expect(nav.locator('[data-as-nav-item][aria-expanded="true"]').first()).toContainText('Patient Record');
-      await expect(nav.locator('[data-as-nav-item][aria-expanded="true"]').first()).toBeFocused();
+      await expect(recordGroup).toHaveAttribute('aria-expanded', 'true');
+      await expect(careGroup).toHaveAttribute('aria-expanded', 'false');
+      await expect(recordGroup).toBeFocused();
 
       await page.keyboard.press('Escape');
       await dialog.waitFor({ state: 'detached', timeout: ROUTE_READY_TIMEOUT });
@@ -112,10 +117,13 @@ test.describe('W2 navigation and admin shell browser tests', () => {
     await page.getByTestId('settings-nav').getByRole('button', { name: /Security policy/ }).first().click();
     await expect.poll(() => new URL(page.url()).pathname).toBe('/admin/tenant/security');
     const layerNav = page.getByRole('navigation', { name: 'Navigation layers' });
-    await layerNav.getByRole('button', { name: 'App' }).click();
-    await expect.poll(() => new URL(page.url()).pathname).toBe('/patients');
-    await sidebarNav.getByRole('button', { name: /Tenant Settings/ }).first().click();
+    await layerNav.getByRole('button', { name: 'My Settings' }).click();
+    await expect.poll(() => new URL(page.url()).pathname).toBe('/settings/general');
+    await expect(page.getByRole('navigation', { name: 'Navigation layers' })).toBeVisible();
+    await page.getByRole('navigation', { name: 'Navigation layers' }).getByRole('button', { name: 'Tenant Settings' }).click();
     await expect.poll(() => new URL(page.url()).pathname).toBe('/admin/tenant/security');
+    await page.getByRole('navigation', { name: 'Navigation layers' }).getByRole('button', { name: 'App' }).click();
+    await expect.poll(() => new URL(page.url()).pathname).toBe('/patients');
   });
 
   test('@admin single back control per viewport targets the same fallback route', async ({ page, context, request }) => {
