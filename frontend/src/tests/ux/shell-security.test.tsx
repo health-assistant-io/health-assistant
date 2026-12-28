@@ -324,6 +324,8 @@ describe('W1 security — patient context and tenant switching', () => {
       // Global notification bell + account menu remain.
       expect(screen.getByRole('button', { name: en.common.notifications })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: new RegExp(en.common.account, 'i') })).toBeInTheDocument();
+      // Focused home link keeps an accessible name at tablet (icon-only brand).
+      expect(screen.getByRole('link', { name: en.common.app_name })).toHaveAttribute('href', '/');
       unmount();
       cleanup();
     }

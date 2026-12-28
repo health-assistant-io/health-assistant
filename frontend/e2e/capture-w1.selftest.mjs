@@ -9,16 +9,18 @@
  * the evidence path cannot silently lose its fail-closed checks.
  */
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { resolve, sep } from 'node:path';
 import { AssertionError } from 'node:assert';
 
 import { assertDemoMode, assertNoSecretsInRecord, loadArtifactPatterns } from './artifact-guard.mjs';
 
 const HERE = resolve(new URL('.', import.meta.url).pathname);
+const FRONTEND_ROOT = resolve(HERE, '..');
 const CAPTURE_SOURCE = resolve(HERE, 'capture-w1.capture.ts');
 const CONFIG_SOURCE = resolve(HERE, '..', 'playwright.w1-capture.config.ts');
 const DEMO_INSTANCE = 'neuronection_health_demo';
 const SYNTHETIC_MARKER = /^DEMO-\d+$/;
+const EXPECTED_EVIDENCE_REL = '../../../dev/projects/health-assistant/plans/evidence/ux-2026-12-22/0023-w1-2026-12-28';
 
 const failures = [];
 const check = (name, fn) => {
@@ -120,6 +122,19 @@ function runSelftest() {
   }
   for (const needle of ['assertDemoMode', 'DEMO-', 'maskedFields', 'dataset', 'assertW1Synthetic']) {
     if (!capture.includes(needle)) failures.push(`capture: missing ${needle}`);
+  }
+  if (!capture.includes(`'${EXPECTED_EVIDENCE_REL}'`)) {
+    failures.push('capture: DEFAULT_EVIDENCE_ROOT must use ../../../dev/... relative path');
+  }
+  if (capture.includes(`'../../dev/projects/health-assistant/plans/evidence/ux-2026-12-22/0023-w1-2026-12-28'`)) {
+    failures.push('capture: DEFAULT_EVIDENCE_ROOT must not use ../../dev (stray health-assistant/dev)');
+  }
+  const resolvedEvidence = resolve(FRONTEND_ROOT, EXPECTED_EVIDENCE_REL);
+  if (resolvedEvidence.includes(`${sep}health-assistant${sep}dev${sep}`)) {
+    failures.push('capture: DEFAULT_EVIDENCE_ROOT resolves inside health-assistant/dev');
+  }
+  if (!resolvedEvidence.includes(`${sep}dev${sep}projects${sep}health-assistant${sep}plans${sep}evidence${sep}ux-2026-12-22${sep}0023-w1-2026-12-28`)) {
+    failures.push('capture: DEFAULT_EVIDENCE_ROOT does not resolve into the family dev evidence directory');
   }
   if (/console\.(?:log|error)\(.*patient/i.test(capture)) failures.push('capture: patient value logging found');
   if (/storageState\s*:/.test(config)) failures.push('config: storageState dump found');

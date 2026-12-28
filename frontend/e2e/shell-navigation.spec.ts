@@ -12,6 +12,49 @@ import { loginDemo, loginSystemAdmin, measureMainOverflow } from './ux-helpers';
 
 type Issue = string;
 
+const ROUTE_READY_TIMEOUT = 20_000;
+
+async function waitForRouteReady(page: Page, selectors: string[], label: string) {
+  for (const selector of selectors) {
+    await expect(page.locator(selector).first(), `${label}: ${selector}`).toBeVisible({
+      timeout: ROUTE_READY_TIMEOUT,
+    });
+  }
+  await page.waitForLoadState('networkidle', { timeout: ROUTE_READY_TIMEOUT }).catch(() => undefined);
+  for (const selector of selectors) {
+    await expect(page.locator(selector).first(), `${label}: ${selector}`).toBeVisible({
+      timeout: ROUTE_READY_TIMEOUT,
+    });
+  }
+}
+
+async function waitForMainHeading(page: Page, label: string) {
+  await waitForRouteReady(page, ['main h1'], label);
+}
+
+async function waitForWizard(page: Page, label: string) {
+  await waitForRouteReady(
+    page,
+    ['[data-testid="setup-compact-progress"]', '[data-testid="wizard-primary-action"]'],
+    label,
+  );
+}
+
+async function waitForPatientDetail(page: Page, label: string) {
+  await waitForRouteReady(page, ['[data-testid="patient-detail-subheader"]'], label);
+}
+
+async function waitForOverflowToSettle(page: Page, timeout = 15_000) {
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    const overflow = await measureMainOverflow(page);
+    if (overflow.mainScrollWidth <= overflow.mainClientWidth + 1 || Date.now() >= deadline) {
+      return overflow;
+    }
+    await page.waitForTimeout(100);
+  }
+}
+
 async function titleVisibilityIssues(page: Page): Promise<Issue[]> {
   return page.evaluate(() => {
     const issues: string[] = [];
@@ -203,15 +246,16 @@ test.describe('W1 shell navigation geometry', () => {
       await page.setViewportSize(vp);
       for (const route of ['/patients', '/catalogs', '/dashboard']) {
         await page.goto(route, { waitUntil: 'domcontentloaded' });
-        await page.waitForTimeout(250);
+        await waitForMainHeading(page, `${route} @ ${vp.width}`);
+        const overflow = await waitForOverflowToSettle(page);
         expect(await titleVisibilityIssues(page), `${route} title @ ${vp.width}`).toEqual([]);
         expect(await headerActionIssues(page), `${route} header @ ${vp.width}`).toEqual([]);
-        const overflow = await measureMainOverflow(page);
         expect(overflow.mainScrollWidth, `${route} main overflow @ ${vp.width}`).toBeLessThanOrEqual(overflow.mainClientWidth + 1);
       }
       // Back affordance on a sub-page with showBackButton (patient detail).
       await page.goto(`/patients/${patientId}`, { waitUntil: 'domcontentloaded' });
-      await page.waitForTimeout(250);
+      await waitForPatientDetail(page, `/patients/${patientId} @ ${vp.width}`);
+      await waitForMainHeading(page, `/patients/${patientId} @ ${vp.width}`);
       expect(await backControlIssues(page), `phone back @ ${vp.width}`).toEqual([]);
       expect(await titleVisibilityIssues(page), `patient detail title @ ${vp.width}`).toEqual([]);
     }
@@ -221,7 +265,7 @@ test.describe('W1 shell navigation geometry', () => {
       for (const vp of [{ width: 390, height: 844 }, { width: 1366, height: 768 }]) {
         await page.setViewportSize(vp);
         await page.goto(route, { waitUntil: 'domcontentloaded' });
-        await page.waitForTimeout(250);
+        await waitForMainHeading(page, `${route} @ ${vp.width}`);
         expect(await titleVisibilityIssues(page), `${route} focused title @ ${vp.width}`).toEqual([]);
       }
     }
@@ -232,7 +276,7 @@ test.describe('W1 shell navigation geometry', () => {
     const patientId = String(auth.patient?.id ?? '');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(250);
+    await waitForMainHeading(page, '/dashboard drawer');
 
     const opener = page.locator('button[aria-controls="app-sidebar-nav"]').first();
     await opener.waitFor({ state: 'visible' });
@@ -276,9 +320,14 @@ test.describe('W1 shell navigation geometry', () => {
     // 768px-tall laptop: the active sidebar item stays inside the viewport.
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto(`/patients/${patientId}`, { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(300);
-    expect(await activeSidebarIssues(page), 'active item inside 768px viewport').toEqual([]);
-    const compact = await page.locator('#app-sidebar-nav nav').getAttribute('data-as-compact');
+    await waitForPatientDetail(page, `/patients/${patientId} laptop`);
+    await waitForMainHeading(page, `/patients/${patientId} laptop`);
+    await page
+      .locator('#app-sidebar-nav [data-as-nav-item][aria-current="page"]')
+      .first()
+      .waitFor({ state: 'visible', timeout: ROUTE_READY_TIMEOUT });
+    await expect.poll(async () => activeSidebarIssues(page), { timeout: 5_000 }).toEqual([]);
+    const compact = await page.locator('#app-sidebar-nav nav[data-as="sidebar-nav"]').getAttribute('data-as-compact');
     expect(compact).not.toBeNull();
   });
 
@@ -289,15 +338,15 @@ test.describe('W1 shell navigation geometry', () => {
       await page.setViewportSize(vp);
       for (const route of [`/patients/${patientId}/setup`, '/setup/wizard']) {
         await page.goto(route, { waitUntil: 'domcontentloaded' });
-        await page.waitForTimeout(350);
+        await waitForWizard(page, `${route} @ ${vp.width}`);
+        const overflow = await waitForOverflowToSettle(page);
         expect(await setupIssues(page), `${route} wizard issues @ ${vp.width}`).toEqual([]);
-        const overflow = await measureMainOverflow(page);
         expect(overflow.mainScrollWidth, `${route} overflow @ ${vp.width}`).toBeLessThanOrEqual(overflow.mainClientWidth + 1);
       }
     }
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/patients/${patientId}`, { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(300);
+    await waitForPatientDetail(page, `/patients/${patientId} compact`);
     expect(await patientChromeIssues(page)).toEqual([]);
     expect(await duplicateToolbarIssues(page)).toEqual([]);
   });
@@ -311,7 +360,7 @@ test.describe('W1 shell navigation geometry', () => {
       await page.setViewportSize(vp);
       for (const route of ['/admin/system/settings', '/admin/tenant/settings']) {
         await page.goto(route, { waitUntil: 'domcontentloaded' });
-        await page.waitForTimeout(280);
+        await waitForMainHeading(page, `${route} @ ${vp.width}`);
         expect(await titleVisibilityIssues(page), `${route} system title @ ${vp.width}`).toEqual([]);
         expect(await headerActionIssues(page), `${route} system header @ ${vp.width}`).toEqual([]);
         expect(await page.locator('[data-testid="patient-select-trigger"]').count(), `${route} no patient select`).toBe(0);
@@ -324,8 +373,9 @@ test.describe('W1 shell navigation geometry', () => {
     await loginDemo(context, request);
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(250);
+    await waitForMainHeading(page, '/dashboard popup');
     const trigger = page.locator('[data-testid="patient-select-trigger"]').first();
+    await trigger.waitFor({ state: 'visible', timeout: ROUTE_READY_TIMEOUT });
     await trigger.click();
     const dropdown = page.locator('.z-\\[var\\(--ha-z-dropdown\\)\\]').first();
     await dropdown.waitFor({ state: 'visible' });

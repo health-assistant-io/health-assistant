@@ -202,6 +202,7 @@ function Header({ focused = false }: HeaderProps) {
           </button>
           <Link
             to="/"
+            aria-label={t('common.app_name', 'Health Assistant')}
             className="hidden min-w-0 items-center gap-2 rounded-[var(--as-radius)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)] sm:inline-flex"
           >
             <img

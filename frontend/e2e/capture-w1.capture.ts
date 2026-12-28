@@ -42,7 +42,7 @@ const HERE = typeof __dirname === 'string' ? __dirname : process.cwd();
 const FRONTEND_ROOT = resolve(HERE, '..');
 const DEFAULT_EVIDENCE_ROOT = resolve(
   FRONTEND_ROOT,
-  '../../dev/projects/health-assistant/plans/evidence/ux-2026-12-22/0023-w1-2026-12-28',
+  '../../../dev/projects/health-assistant/plans/evidence/ux-2026-12-22/0023-w1-2026-12-28',
 );
 const DEMO_INSTANCE = 'neuronection_health_demo';
 const SYNTHETIC_MARKER = /^DEMO-\d+$/;
@@ -63,6 +63,8 @@ type CaptureScene = {
   path: string;
   system?: boolean;
   maxWidth?: number;
+  minWidth?: number;
+  readySelector?: string;
   prepare?: (page: Page) => Promise<void>;
 };
 
@@ -199,15 +201,28 @@ test('capture-w1 guarded shell/navigation/layout evidence', async ({ browser, co
         await p.waitForTimeout(120);
       },
     },
-    { name: 'wizard-patient-setup', path: `/patients/${patientId}/setup` },
-    { name: 'wizard-role-setup', path: '/setup/wizard' },
-    { name: 'patient-compact-chrome', path: `/patients/${patientId}` },
+    {
+      name: 'wizard-patient-setup',
+      path: `/patients/${patientId}/setup`,
+      readySelector: '[data-testid="setup-step-panel"]',
+    },
+    {
+      name: 'wizard-role-setup',
+      path: '/setup/wizard',
+      readySelector: '[data-testid="setup-step-panel"]',
+    },
+    {
+      name: 'patient-compact-chrome',
+      path: `/patients/${patientId}`,
+      readySelector: '[data-testid="patient-detail-subheader"]',
+    },
     {
       name: 'popup-patient-select',
       path: '/dashboard',
+      minWidth: 640,
       prepare: async (p) => {
-        const trigger = p.locator('[data-testid="patient-select-trigger"]').first();
-        await trigger.waitFor({ state: 'visible', timeout: 10_000 });
+        const trigger = p.locator('[data-testid="patient-select-trigger"]:visible').first();
+        await trigger.waitFor({ state: 'visible', timeout: 15_000 });
         await trigger.click();
         await p.waitForTimeout(150);
       },
@@ -239,6 +254,7 @@ test('capture-w1 guarded shell/navigation/layout evidence', async ({ browser, co
       for (const scene of scenes) {
         if (sceneFilter && !sceneFilter.test(scene.name)) continue;
         if (scene.maxWidth !== undefined && vp.width > scene.maxWidth) continue;
+        if (scene.minWidth !== undefined && vp.width < scene.minWidth) continue;
         const p = scene.system ? sysPage : page;
         await p.setViewportSize({ width: vp.width, height: vp.height });
         if (!loadedPages.has(p)) {
@@ -247,7 +263,12 @@ test('capture-w1 guarded shell/navigation/layout evidence', async ({ browser, co
         } else {
           await p.goto(scene.path, { waitUntil: 'domcontentloaded', timeout: 20_000 });
         }
-        await p.waitForTimeout(350);
+        const readySelector = scene.readySelector ?? 'main h1';
+        const readyLocator = p.locator(readySelector).first();
+        await readyLocator.waitFor({ state: 'visible', timeout: 20_000 });
+        await p.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => undefined);
+        await readyLocator.waitFor({ state: 'visible', timeout: 20_000 });
+        await p.waitForTimeout(200);
         await setDark(p, theme === 'dark');
         await p.waitForTimeout(120);
         if (scene.prepare) await scene.prepare(p);
