@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The mirror hydrates through the shared axios instance — stub it per-test.
 vi.mock('../../api/axios', () => ({
@@ -10,7 +10,23 @@ vi.mock('../../api/axios', () => ({
 }));
 
 import api from '../../api/axios';
-import { useAccessStore, type MeAccessPayload } from './accessSlice';
+import { ACCESS_HYDRATE_TIMEOUT_MS, useAccessStore, type MeAccessPayload } from './accessSlice';
+
+type RequestInterceptor = (config: Record<string, unknown>) => Record<string, unknown>;
+const requestInterceptor = vi.mocked(api.interceptors.request.use).mock.calls[0]?.[0] as unknown as
+  | RequestInterceptor
+  | undefined;
+
+function hydrateSignal(): AbortSignal | undefined {
+  const config = requestInterceptor?.({ url: '/me/access' }) as Record<string, unknown> | undefined;
+  return config?.signal as AbortSignal | undefined;
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((res) => { resolve = res; });
+  return { promise, resolve };
+}
 
 const PAYLOAD: MeAccessPayload = {
   user: { id: 'u1', email: 'user@local', full_name: 'User One', role: 'MANAGER' },
@@ -46,15 +62,7 @@ const PAYLOAD: MeAccessPayload = {
 };
 
 function resetStore() {
-  useAccessStore.setState({
-    permissions: new Set<string>(),
-    roles: [],
-    tenant: null,
-    patientGrants: [],
-    pendingGrants: [],
-    isHydrated: false,
-    hasError: false,
-  });
+  useAccessStore.getState().clear();
 }
 
 describe('accessSlice (/me/access mirror, ADR 0054)', () => {
@@ -64,10 +72,15 @@ describe('accessSlice (/me/access mirror, ADR 0054)', () => {
     vi.mocked(api.get).mockResolvedValue({ data: PAYLOAD });
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('hydrates permissions, roles, tenant and grants from /me/access', async () => {
     await useAccessStore.getState().hydrate();
 
     expect(api.get).toHaveBeenCalledWith('/me/access');
+    expect(hydrateSignal()).toBeUndefined();
     const state = useAccessStore.getState();
     expect(state.isHydrated).toBe(true);
     expect(state.hasError).toBe(false);
@@ -163,5 +176,100 @@ describe('accessSlice (/me/access mirror, ADR 0054)', () => {
     expect(state.tenant).toBeNull();
     expect(state.patientGrants).toEqual([]);
     expect(state.pendingGrants).toEqual([]);
+  });
+
+  it('timeout aborts the in-flight request, advances generation, fails closed and ignores the late response', async () => {
+    vi.useFakeTimers();
+    const late = deferred<{ data: MeAccessPayload }>();
+    vi.mocked(api.get).mockImplementation(() => late.promise as never);
+
+    const pending = useAccessStore.getState().hydrate();
+    const capturedSignal = hydrateSignal();
+    expect(capturedSignal).toBeDefined();
+    await vi.advanceTimersByTimeAsync(ACCESS_HYDRATE_TIMEOUT_MS);
+    await pending;
+
+    const failed = useAccessStore.getState();
+    expect(capturedSignal?.aborted).toBe(true);
+    expect(failed.isHydrated).toBe(true);
+    expect(failed.hasError).toBe(true);
+    expect(failed.permissions.size).toBe(0);
+    expect(failed.can('patient:read')).toBe(false);
+    expect(failed.tenant).toBeNull();
+
+    late.resolve({ data: PAYLOAD });
+    await Promise.resolve();
+    await Promise.resolve();
+    const afterLate = useAccessStore.getState();
+    expect(afterLate.permissions.size).toBe(0);
+    expect(afterLate.isHydrated).toBe(true);
+    expect(afterLate.hasError).toBe(true);
+    expect(afterLate.tenant).toBeNull();
+    expect(afterLate.can('patient:read')).toBe(false);
+  });
+
+  it('clear() aborts an in-flight hydrate and a deferred resolution leaves the mirror empty', async () => {
+    const late = deferred<{ data: MeAccessPayload }>();
+    vi.mocked(api.get).mockImplementation(() => late.promise as never);
+    const pending = useAccessStore.getState().hydrate();
+    const capturedSignal = hydrateSignal();
+    useAccessStore.getState().clear();
+    expect(capturedSignal?.aborted).toBe(true);
+
+    late.resolve({ data: PAYLOAD });
+    await pending;
+    const state = useAccessStore.getState();
+    expect(state.isHydrated).toBe(false);
+    expect(state.hasError).toBe(false);
+    expect(state.permissions.size).toBe(0);
+    expect(state.tenant).toBeNull();
+    expect(state.can('patient:read')).toBe(false);
+  });
+
+  it('Retry after timeout issues a fresh request and a stale response cannot overwrite the new hydrate', async () => {
+    vi.useFakeTimers();
+    const deferreds: Array<ReturnType<typeof deferred<{ data: MeAccessPayload }>>> = [];
+    vi.mocked(api.get).mockImplementation(() => {
+      const next = deferred<{ data: MeAccessPayload }>();
+      deferreds.push(next);
+      return next.promise as never;
+    });
+
+    const first = useAccessStore.getState().hydrate();
+    const firstSignal = hydrateSignal();
+    await vi.advanceTimersByTimeAsync(ACCESS_HYDRATE_TIMEOUT_MS);
+    await first;
+    expect(useAccessStore.getState().hasError).toBe(true);
+    expect(api.get).toHaveBeenCalledTimes(1);
+    expect(firstSignal?.aborted).toBe(true);
+
+    const retried = useAccessStore.getState().hydrate();
+    const retriedSignal = hydrateSignal();
+    expect(api.get).toHaveBeenCalledTimes(2);
+    expect(retriedSignal?.aborted).toBe(false);
+
+    deferreds[0]?.resolve({ data: { ...PAYLOAD, permissions: ['stale:read'], tenant: { id: 'old', name: 'Old' } } });
+    await Promise.resolve();
+    expect(useAccessStore.getState().hasError).toBe(true);
+    expect(useAccessStore.getState().can('stale:read')).toBe(false);
+
+    deferreds[1]?.resolve({ data: PAYLOAD });
+    await retried;
+    const fresh = useAccessStore.getState();
+    expect(fresh.hasError).toBe(false);
+    expect(fresh.isHydrated).toBe(true);
+    expect(fresh.tenant).toEqual({ id: 't1', name: 'Test Tenant' });
+    expect(fresh.can('stale:read')).toBe(false);
+    expect(fresh.can('patient:read')).toBe(true);
+  });
+
+  it('abortHydrate() fails closed with empty permissions', async () => {
+    await useAccessStore.getState().hydrate();
+    useAccessStore.getState().abortHydrate();
+    const state = useAccessStore.getState();
+    expect(state.isHydrated).toBe(true);
+    expect(state.hasError).toBe(true);
+    expect(state.permissions.size).toBe(0);
+    expect(state.can('patient:read')).toBe(false);
   });
 });

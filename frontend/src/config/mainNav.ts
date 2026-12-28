@@ -70,11 +70,11 @@ export const MAIN_NAV: MainNavItem[] = [
     path: '/care-directory',
     labelKey: 'common.care_directory',
     icon: Users,
-    roles: ['SYSTEM_ADMIN', 'ADMIN'],
+    roles: ['SYSTEM_ADMIN', 'ADMIN', 'MANAGER'],
     subItems: [
-      { path: '/patients', labelKey: 'common.patients', roles: ['SYSTEM_ADMIN', 'ADMIN'], permissions: ['patient:read'] },
-      { path: '/doctors', labelKey: 'common.doctors', roles: ['SYSTEM_ADMIN', 'ADMIN'], permissions: ['clinical:read'] },
-      { path: '/organizations', labelKey: 'common.organizations', roles: ['SYSTEM_ADMIN', 'ADMIN'], permissions: ['clinical:read'] },
+      { path: '/patients', labelKey: 'common.patients', roles: ['SYSTEM_ADMIN', 'ADMIN', 'MANAGER'], permissions: ['patient:read'] },
+      { path: '/doctors', labelKey: 'common.doctors', roles: ['SYSTEM_ADMIN', 'ADMIN', 'MANAGER'], permissions: ['clinical:read'] },
+      { path: '/organizations', labelKey: 'common.organizations', roles: ['SYSTEM_ADMIN', 'ADMIN', 'MANAGER'], permissions: ['clinical:read'] },
     ],
   },
 

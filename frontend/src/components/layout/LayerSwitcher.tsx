@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Building2, Globe, LayoutDashboard, UserCircle, type LucideIcon } from 'lucide-react';
-import { useAuthStore } from '../../store/slices/authSlice';
+import { selectSessionRole, useAuthStore } from '../../store/slices/authSlice';
+import { useAccessStore } from '../../store/slices/accessSlice';
 import { getLayerTarget, layerForPath, type NavigationLayer } from '../../config/focusedNav';
 
 interface LayerOption {
@@ -27,14 +28,43 @@ export function LayerSwitcher() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const role = useAuthStore((s) => s.user?.role);
+  const sessionRole = useAuthStore(selectSessionRole);
+  const isHydrated = useAccessStore((s) => s.isHydrated);
+  const hasError = useAccessStore((s) => s.hasError);
+  const permissions = useAccessStore((s) => s.permissions);
   const current = layerForPath(pathname);
 
+  if (!isHydrated) {
+    const pendingLabel = t('common.checking_access');
+    return (
+      <div
+        role="status"
+        aria-busy="true"
+        aria-label={pendingLabel}
+        data-testid="layer-switcher-pending"
+        className="flex min-h-[34px] min-w-[8.5rem] shrink-0 items-center gap-0.5 rounded-lg border border-gray-200 dark:border-dark-border bg-gray-50 dark:bg-dark-bg p-0.5"
+      >
+        <span className="sr-only">{pendingLabel}</span>
+        {Array.from({ length: 4 }).map((_, index) => (
+          <span
+            key={index}
+            aria-hidden="true"
+            className="inline-flex h-6 flex-1 items-center justify-center rounded-md bg-[var(--as-muted)]"
+          />
+        ))}
+      </div>
+    );
+  }
+
+  const canSettings = permissions.has('settings:read');
+  const tenantRole = sessionRole === 'SYSTEM_ADMIN' || sessionRole === 'ADMIN' || sessionRole === 'MANAGER';
   const layers = ALL_LAYERS.filter((layer) => {
     if (layer.id === 'tenant-settings') {
-      return role === 'SYSTEM_ADMIN' || role === 'ADMIN' || role === 'MANAGER';
+      return !hasError && canSettings && tenantRole;
     }
-    if (layer.id === 'system-settings') return role === 'SYSTEM_ADMIN';
+    if (layer.id === 'system-settings') {
+      return !hasError && canSettings && sessionRole === 'SYSTEM_ADMIN';
+    }
     return true;
   });
 

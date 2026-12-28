@@ -57,6 +57,9 @@ interface AccessState {
   /** The hydrate fetch failed (non-401) — everything stays denied. */
   hasError: boolean;
   hydrate: () => Promise<void>;
+  /** Timeout/retry seam: advance the generation, abort the in-flight
+   * fetch and leave the fail-closed empty state. */
+  abortHydrate: () => void;
   clear: () => void;
   can: (permission: string) => boolean;
   canAny: (...permissions: string[]) => boolean;
@@ -67,60 +70,138 @@ const EMPTY_PERMISSIONS: ReadonlySet<string> = new Set();
 
 const GRANT_RANK: Record<PatientGrant['permission'], number> = { read: 0, write: 1, admin: 2 };
 
+export const ACCESS_HYDRATE_TIMEOUT_MS = 15_000;
+
+let hydrateGeneration = 0;
 let hydrateInFlight: Promise<void> | null = null;
+let hydrateController: AbortController | null = null;
+
+let hydrateInterceptorInstalled = false;
+function installHydrateInterceptor(): void {
+  if (hydrateInterceptorInstalled) return;
+  hydrateInterceptorInstalled = true;
+  const requestInterceptors = (api as unknown as {
+    interceptors?: { request?: { use?: (handler: (config: Record<string, unknown>) => Record<string, unknown>) => unknown } };
+  })?.interceptors?.request;
+  if (typeof requestInterceptors?.use === 'function') {
+    requestInterceptors.use((config) => {
+      if (config?.url === '/me/access' && hydrateController) {
+        return { ...config, signal: hydrateController.signal };
+      }
+      return config;
+    });
+  }
+}
+installHydrateInterceptor();
+
+function emptyMirror() {
+  return {
+    permissions: EMPTY_PERMISSIONS as Set<string>,
+    roles: [],
+    tenant: null,
+    patientGrants: [],
+    pendingGrants: [],
+  };
+}
 
 export const useAccessStore = create<AccessState>((set, get) => ({
-  permissions: EMPTY_PERMISSIONS as Set<string>,
-  roles: [],
-  tenant: null,
-  patientGrants: [],
-  pendingGrants: [],
+  ...emptyMirror(),
   isHydrated: false,
   hasError: false,
 
-  hydrate: async () => {
+  hydrate: () => {
     if (hydrateInFlight) {
       return hydrateInFlight;
     }
-    hydrateInFlight = (async () => {
-      try {
-        const response = await api.get<MeAccessPayload>('/me/access');
-        const payload = response.data;
+    const generation = hydrateGeneration;
+    const controller = new AbortController();
+    hydrateController = controller;
+    const run = new Promise<void>((resolve) => {
+      let settled = false;
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        if (hydrateController === controller) {
+          hydrateController = null;
+          hydrateInFlight = null;
+        }
+        resolve();
+      };
+      timer = setTimeout(() => {
+        if (settled) return;
+        if (hydrateGeneration !== generation) {
+          finish();
+          return;
+        }
+        hydrateGeneration += 1;
+        controller.abort();
         set({
-          permissions: new Set(payload.permissions ?? []),
-          roles: payload.roles ?? [],
-          tenant: payload.tenant ?? null,
-          patientGrants: payload.patient_grants ?? [],
-          pendingGrants: payload.pending_grants ?? [],
-          isHydrated: true,
-          hasError: false,
-        });
-      } catch {
-        // Fail closed (401 rides the interceptor's refresh → /login path;
-        // anything else — 403, network — leaves every permission denied).
-        set({
-          permissions: EMPTY_PERMISSIONS as Set<string>,
-          roles: [],
-          tenant: null,
-          patientGrants: [],
-          pendingGrants: [],
+          ...emptyMirror(),
           isHydrated: true,
           hasError: true,
         });
-      } finally {
-        hydrateInFlight = null;
-      }
-    })();
-    return hydrateInFlight;
+        finish();
+      }, ACCESS_HYDRATE_TIMEOUT_MS);
+      api.get<MeAccessPayload>('/me/access')
+        .then((response) => {
+          if (settled) return;
+          if (hydrateGeneration !== generation) {
+            finish();
+            return;
+          }
+          const payload = response.data;
+          set({
+            permissions: new Set(payload.permissions ?? []),
+            roles: payload.roles ?? [],
+            tenant: payload.tenant ?? null,
+            patientGrants: payload.patient_grants ?? [],
+            pendingGrants: payload.pending_grants ?? [],
+            isHydrated: true,
+            hasError: false,
+          });
+          finish();
+        })
+        .catch(() => {
+          if (settled) return;
+          if (hydrateGeneration !== generation) {
+            finish();
+            return;
+          }
+          // Fail closed (401 rides the interceptor's refresh → /login path;
+          // anything else — 403, network — leaves every permission denied).
+          set({
+            ...emptyMirror(),
+            isHydrated: true,
+            hasError: true,
+          });
+          finish();
+        });
+    });
+    hydrateInFlight = run;
+    return run;
+  },
+
+  abortHydrate: () => {
+    hydrateGeneration += 1;
+    hydrateController?.abort();
+    hydrateController = null;
+    hydrateInFlight = null;
+    set({
+      ...emptyMirror(),
+      isHydrated: true,
+      hasError: true,
+    });
   },
 
   clear: () => {
+    hydrateGeneration += 1;
+    hydrateController?.abort();
+    hydrateController = null;
+    hydrateInFlight = null;
     set({
-      permissions: EMPTY_PERMISSIONS as Set<string>,
-      roles: [],
-      tenant: null,
-      patientGrants: [],
-      pendingGrants: [],
+      ...emptyMirror(),
       isHydrated: false,
       hasError: false,
     });

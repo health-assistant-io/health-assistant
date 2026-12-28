@@ -2536,6 +2536,7 @@
     "title": "Exporter et importer"
   },
   "settings": {
+    "nav_empty": "Aucune section de paramètres n’est disponible pour votre rôle.",
     "scope_banner": {
       "user": "Mes paramètres — vos préférences personnelles",
       "tenant": "Paramètres du locataire — valeurs par défaut pour tous dans ce locataire",
@@ -3031,6 +3032,8 @@
   "auth": {
     "sign_in_title": "Connectez-vous à votre compte",
     "checking": "Vérification de la session…",
+    "boot_error_title": "Nous n’avons pas pu confirmer votre session",
+    "boot_error_body": "Une erreur s’est produite lors du chargement de votre compte. Réessayez ou déconnectez-vous puis reconnectez-vous.",
     "email_label": "Adresse e-mail",
     "password_label": "Mot de passe",
     "signing_in": "Connexion en cours...",

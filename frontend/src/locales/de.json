@@ -2524,6 +2524,7 @@
     "title": "Export & Import"
   },
   "settings": {
+    "nav_empty": "Für Ihre Rolle sind keine Einstellungsbereiche verfügbar.",
     "scope_banner": {
       "user": "Meine Einstellungen — Ihre persönlichen Präferenzen",
       "tenant": "Mandanteneinstellungen — Standardwerte für alle in diesem Mandanten",
@@ -3019,6 +3020,8 @@
   "auth": {
     "sign_in_title": "Bei Ihrem Konto anmelden",
     "checking": "Sitzung wird überprüft…",
+    "boot_error_title": "Wir konnten Ihre Sitzung nicht bestätigen",
+    "boot_error_body": "Beim Laden Ihres Kontos ist ein Fehler aufgetreten. Versuchen Sie es erneut oder melden Sie sich ab und wieder an.",
     "email_label": "E-Mail-Adresse",
     "password_label": "Passwort",
     "signing_in": "Anmeldung läuft...",

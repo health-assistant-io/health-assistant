@@ -16,6 +16,7 @@ import { RequirePermission } from '../../components/auth/RequirePermission';
 import NoAccessPage from '../../pages/NoAccess/NoAccessPage';
 import { PatientSelect } from '../../components/patients';
 import Header from '../../components/layout/Header';
+import { LayerSwitcher } from '../../components/layout/LayerSwitcher';
 import { useAuthStore } from '../../store/slices/authSlice';
 import { useAccessStore } from '../../store/slices/accessSlice';
 import { usePatientStore } from '../../store/slices/patientSlice';
@@ -86,6 +87,16 @@ function seedStores(role = 'ADMIN') {
       role,
       tenant_id: 't1',
       settings: {},
+    },
+    claims: {
+      valid: true,
+      user_id: 'u1',
+      email: 'admin@example.test',
+      role,
+      tenant_id: 't1',
+      auth_mode: 'password',
+      switched: false,
+      original_tenant_id: null,
     },
     isAuthenticated: false,
     logout: vi.fn(async () => undefined),
@@ -189,11 +200,12 @@ describe('W1 security threat model — role/permission nav and denied routes', (
       );
     for (const role of ['USER', 'MANAGER']) {
       expect(pathsFor(role)).not.toContain('/admin/system/settings');
-      expect(pathsFor(role)).not.toContain('/patients');
     }
+    expect(pathsFor('USER')).not.toContain('/patients');
     expect(pathsFor('ADMIN')).toContain('/admin/tenant/settings');
     expect(pathsFor('ADMIN')).not.toContain('/admin/system/settings');
     expect(pathsFor('MANAGER')).toContain('/admin/tenant/settings');
+    expect(pathsFor('MANAGER')).toContain('/patients');
     expect(pathsFor('SYSTEM_ADMIN')).toContain('/admin/system/settings');
     expect(resolveActiveNavId('/admin/system/settings', '', undefined, 'USER')).toBeNull();
     expect(resolveActiveNavId('/admin/tenant/settings', '', undefined, 'MANAGER')).toBe('/admin/tenant/settings');
@@ -346,6 +358,41 @@ describe('W1 security — patient context and tenant switching', () => {
     await user.click(screen.getByRole('button', { name: new RegExp(en.common.account, 'i') }));
     expect(await screen.findByText(en.common.switch_patient_menu)).toBeInTheDocument();
     expect(readFileSync(join(SRC, 'components/layout/Header.tsx'), 'utf8')).toContain("t('common.switch_patient_menu'");
+  });
+
+  it('hydration negative: permission-gated layer buttons are withheld behind an aria-busy placeholder until hydrated', () => {
+    seedStores('ADMIN');
+    useAccessStore.setState({ isHydrated: false, permissions: new Set(), tenant: null } as never);
+    const { unmount } = renderWithProviders(<LayerSwitcher />, '/settings/general');
+    const pending = screen.getByTestId('layer-switcher-pending');
+    expect(pending).toHaveAttribute('role', 'status');
+    expect(pending).toHaveAttribute('aria-busy', 'true');
+    expect(pending).toHaveAttribute('aria-label', en.common.checking_access);
+    expect(pending.querySelectorAll('button').length).toBe(0);
+    expect(screen.queryByRole('button', { name: en.settings.tenant_title })).not.toBeInTheDocument();
+    unmount();
+
+    seedStores('MANAGER');
+    useAccessStore.setState({ permissions: new Set(['settings:read']) } as never);
+    renderWithProviders(<LayerSwitcher />, '/settings/general');
+    expect(screen.getByRole('button', { name: en.settings.tenant_title })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: en.settings.system_title })).not.toBeInTheDocument();
+  });
+
+  it('focused admin chrome is narrowed segment-safely to /admin/tenant and /admin/system', () => {
+    seedStores('ADMIN');
+    const legacy = renderWithProviders(<Header focused />, '/admin/audit');
+    expect(screen.queryByTestId('admin-header-context')).not.toBeInTheDocument();
+    legacy.unmount();
+    cleanup();
+
+    const tenant = renderWithProviders(<Header focused />, '/admin/tenant/settings');
+    expect(screen.getByTestId('admin-header-context')).toBeInTheDocument();
+    tenant.unmount();
+    cleanup();
+
+    renderWithProviders(<Header focused />, '/admin/system/tenants');
+    expect(screen.getByTestId('admin-header-context')).toBeInTheDocument();
   });
 });
 

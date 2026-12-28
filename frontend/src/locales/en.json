@@ -2247,6 +2247,7 @@
     "title": "Export & Import"
   },
   "settings": {
+    "nav_empty": "No settings sections are available for your role.",
     "scope_banner": {
       "user": "My Settings — your personal preferences",
       "tenant": "Tenant Settings — defaults for everyone in this tenant",
@@ -2742,6 +2743,8 @@
   "auth": {
     "sign_in_title": "Sign in to your account",
     "checking": "Checking session…",
+    "boot_error_title": "We couldn't confirm your session",
+    "boot_error_body": "Something went wrong while loading your account. Try again, or sign out and sign in again.",
     "email_label": "Email address",
     "password_label": "Password",
     "signing_in": "Signing in...",

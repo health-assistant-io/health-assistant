@@ -5,12 +5,17 @@ import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import '../../../i18n';
 import {
+  createLayerBoundaryTracker,
+  getAppReturnTarget,
+  getLastNonFocusedPath,
   getLayerTarget,
   isAdminDashboardPath,
   isFocusedChromePath,
   isFocusedSettingsPath,
+  isKnownAppPath,
   layerForPath,
   recordLayerPath,
+  recordNonFocusedPath,
   resetLastNonFocusedPath,
   resetLayerPaths,
 } from '../../../config/focusedNav';
@@ -56,11 +61,21 @@ function setSession(permissions: string[]) {
       tenant_id: 't1',
       settings: {},
     },
-  });
+    claims: {
+      valid: true,
+      user_id: 'u1',
+      email: 'admin@example.com',
+      role: 'SYSTEM_ADMIN',
+      tenant_id: 't1',
+      auth_mode: 'password',
+      switched: false,
+      original_tenant_id: null,
+    },
+  } as never);
   useAccessStore.setState({
     permissions: new Set(permissions),
     roles: [],
-    tenant: null,
+    tenant: { id: 't1', name: 'Clinic' },
     patientGrants: [],
     pendingGrants: [],
     isHydrated: true,
@@ -180,16 +195,97 @@ describe('focused settings navigation (plan 251 §2D)', () => {
 
     expect(getLayerTarget('app')).toBe('/dashboard');
     expect(getLayerTarget('tenant-settings')).toBe('/admin/tenant/settings');
+    expect(getAppReturnTarget()).toBe('/dashboard');
 
-    recordLayerPath('/patients/42?tab=labs');
+    recordLayerPath('/patients/42?tab=labs#fragment');
     recordLayerPath('/admin/tenant/users?q=ada');
     recordLayerPath('/admin/system/tenants');
     recordLayerPath('/admin/audit?action=x');
     recordLayerPath('/settings/security');
 
     expect(getLayerTarget('app')).toBe('/patients/42?tab=labs');
+    expect(getAppReturnTarget()).toBe('/patients/42?tab=labs');
     expect(getLayerTarget('tenant-settings')).toBe('/admin/tenant/users?q=ada');
     expect(getLayerTarget('system-settings')).toBe('/admin/system/tenants');
     expect(getLayerTarget('user-settings')).toBe('/settings/security');
+  });
+
+  it('returns to the last valid app-layer route from the SettingsShell back slot, else /dashboard', async () => {
+    const user = userEvent.setup();
+    resetLayerPaths();
+    renderApp('/patients');
+
+    await user.click(screen.getByRole('link', { name: 'Open personas settings' }));
+    expect(await screen.findByText('persona list')).toBeInTheDocument();
+    const backButtons = screen.getAllByRole('button', { name: 'Back' });
+    expect(backButtons).toHaveLength(1);
+    await user.click(backButtons[0]!);
+    expect(await screen.findByText('patients page')).toBeInTheDocument();
+    expect(getAppReturnTarget()).toBe('/patients');
+
+    resetLayerPaths();
+    recordLayerPath('/typo-does-not-exist');
+    expect(getAppReturnTarget()).toBe('/dashboard');
+  });
+
+  it('validates recorded layer paths and rejects unknown, legacy, encoded and unsafe targets', () => {
+    resetLayerPaths();
+    expect(isKnownAppPath('/patients/42')).toBe(true);
+    expect(isKnownAppPath('/settings/general')).toBe(false);
+    expect(isKnownAppPath('/typo-does-not-exist')).toBe(false);
+
+    const rejected = [
+      '//evil.example/x',
+      'https://evil.example/x',
+      'javascript:alert(1)',
+      '/patients/42\\evil',
+      '/patients/42\n',
+      '/patients/../settings/general',
+      '/patients/%2e%2e/settings',
+      '/patients%2f42',
+      '/patients%5c42',
+      '/patients%00',
+      '/patients%252f42',
+      '/admin/audit',
+      '/admin/anatomy-atlas',
+      '/no-access',
+      '/not-found',
+      '/login',
+      '/ux-matrix-route-not-found',
+      '/typo-does-not-exist',
+      '/settings/does-not-exist',
+      `/${'a'.repeat(2050)}`,
+    ];
+    for (const bad of rejected) {
+      recordLayerPath(bad);
+      expect(getAppReturnTarget(), bad).toBe('/dashboard');
+      expect(getLastNonFocusedPath(), bad).toBeNull();
+    }
+
+    recordLayerPath('/patients/42?tab=labs');
+    recordNonFocusedPath('/no-access');
+    recordNonFocusedPath('/patients/42/../evil');
+    expect(getLastNonFocusedPath()).toBe('/patients/42?tab=labs');
+    recordNonFocusedPath('/patients/99');
+    expect(getLastNonFocusedPath()).toBe('/patients/99');
+  });
+
+  it('tracks session/tenant/role boundaries, skipping initial mount and unknown-to-known hydration', () => {
+    const tracker = createLayerBoundaryTracker();
+    const base = {
+      tenantId: null as string | null,
+      role: null as string | null,
+      claimsSwitched: null as boolean | null,
+      accessTenantId: null as string | null,
+      storeSwitched: false as boolean | null,
+      scopedTenantId: null as string | null,
+    };
+    expect(tracker(base)).toBe(false);
+    expect(tracker({ ...base, tenantId: 't1', role: 'ADMIN', accessTenantId: 't1' })).toBe(false);
+    expect(tracker({ ...base, tenantId: 't1', role: 'MANAGER', accessTenantId: 't1' })).toBe(true);
+    expect(tracker({ ...base, tenantId: 't1', role: 'MANAGER', accessTenantId: 't1', storeSwitched: true, scopedTenantId: 't2' })).toBe(true);
+    expect(tracker({ ...base, tenantId: 't1', role: 'MANAGER', accessTenantId: 't1', storeSwitched: true, scopedTenantId: 't2' })).toBe(false);
+    expect(tracker({ ...base, tenantId: 't1', role: 'MANAGER', accessTenantId: 't1', storeSwitched: false, scopedTenantId: null })).toBe(true);
+    expect(tracker({ ...base, tenantId: null, role: 'MANAGER', accessTenantId: 't1', storeSwitched: false, scopedTenantId: null })).toBe(true);
   });
 });
