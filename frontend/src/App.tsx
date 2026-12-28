@@ -115,7 +115,7 @@ const ToolsConfig = lazy(() => import('./pages/Settings/ToolsConfig').then(m => 
 import { selectSessionRole, useAuthStore } from './store/slices/authSlice';
 import { useAccessStore } from './store/slices/accessSlice';
 import { useSettingsStore } from './store/slices/settingsSlice';
-import { createLayerBoundaryTracker, resetLayerPaths } from './config/focusedNav';
+import { applyLayerBoundaryUpdate, createLayerBoundaryTracker } from './config/focusedNav';
 import { getCurrentUser } from './services/userService';
 import { nativeNotificationService } from './services/nativeNotificationService';
 import { offlineService } from './services/offlineService';
@@ -210,7 +210,8 @@ function App() {
   const boundaryTracker = useRef<ReturnType<typeof createLayerBoundaryTracker> | null>(null);
   if (!boundaryTracker.current) boundaryTracker.current = createLayerBoundaryTracker();
   useEffect(() => {
-    const changed = boundaryTracker.current?.({
+    if (!boundaryTracker.current) return;
+    applyLayerBoundaryUpdate(boundaryTracker.current, {
       tenantId: sessionClaims?.tenant_id ?? null,
       role: sessionClaims?.role ?? null,
       claimsSwitched: sessionClaims?.switched ?? null,
@@ -218,7 +219,6 @@ function App() {
       storeSwitched: sessionClaims?.switched === true ? true : tenantSwitchSwitched,
       scopedTenantId,
     });
-    if (changed) resetLayerPaths();
   }, [
     sessionClaims?.tenant_id,
     sessionClaims?.role,

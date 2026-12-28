@@ -264,10 +264,44 @@ describe('focused settings navigation (plan 251 §2D)', () => {
 
     recordLayerPath('/patients/42?tab=labs');
     recordNonFocusedPath('/no-access');
-    recordNonFocusedPath('/patients/42/../evil');
     expect(getLastNonFocusedPath()).toBe('/patients/42?tab=labs');
+    recordNonFocusedPath('/patients/42/../evil');
+    expect(getLastNonFocusedPath()).toBeNull();
     recordNonFocusedPath('/patients/99');
     expect(getLastNonFocusedPath()).toBe('/patients/99');
+  });
+
+  it('ignores cross-layer redirect stubs and clears the app target on unknown app 404 routes', () => {
+    resetLayerPaths();
+    recordLayerPath('/patients/42');
+    recordLayerPath('/notifications/settings');
+    expect(getAppReturnTarget()).toBe('/patients/42');
+    expect(getLastNonFocusedPath()).toBe('/patients/42');
+
+    resetLayerPaths();
+    recordLayerPath('/notifications/settings');
+    expect(getAppReturnTarget()).toBe('/dashboard');
+    expect(getLastNonFocusedPath()).toBeNull();
+
+    resetLayerPaths();
+    recordLayerPath('/admin/system/tenants');
+    recordLayerPath('/admin/system/taxonomy');
+    expect(getLayerTarget('system-settings')).toBe('/admin/system/tenants');
+
+    resetLayerPaths();
+    recordLayerPath('/patients/42');
+    recordLayerPath('/typo-does-not-exist');
+    expect(getAppReturnTarget()).toBe('/dashboard');
+    expect(getLastNonFocusedPath()).toBeNull();
+
+    resetLayerPaths();
+    recordLayerPath('/patients/42');
+    recordLayerPath('/admin/audit?q=x');
+    expect(getAppReturnTarget()).toBe('/patients/42');
+    recordLayerPath('/no-access');
+    expect(getAppReturnTarget()).toBe('/patients/42');
+    recordLayerPath('/not-found');
+    expect(getAppReturnTarget()).toBe('/patients/42');
   });
 
   it('tracks session/tenant/role boundaries, skipping initial mount and unknown-to-known hydration', () => {

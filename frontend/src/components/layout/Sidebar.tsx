@@ -115,7 +115,7 @@ function Sidebar({ embedded = false }: SidebarProps) {
           aria-busy="true"
           aria-label={t('common.checking_access')}
           data-testid="sidebar-skeleton"
-          className={`flex h-full flex-col border-r border-[var(--as-border)] bg-[var(--as-surface)] p-3 ${embedded ? 'w-full' : effectiveCollapsed ? 'w-20' : 'w-64 sm:w-72 lg:w-64'}`}
+          className={`flex h-full min-w-0 flex-col border-r border-[var(--as-border)] bg-[var(--as-surface)] p-3 ${embedded ? 'w-full' : effectiveCollapsed ? 'w-20' : 'w-64 sm:w-72 lg:w-64'}`}
         >
           <span className="sr-only">{t('common.checking_access')}</span>
           <div className="mb-4 flex items-center gap-3 px-1">

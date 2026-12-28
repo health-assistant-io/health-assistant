@@ -11,9 +11,12 @@ import { I18nextProvider } from 'react-i18next';
 
 import i18n from '../../i18n';
 import en from '../../locales/en.json';
+import el from '../../locales/el.json';
+import de from '../../locales/de.json';
 import { MAIN_NAV, filterNavByRole } from '../../config/mainNav';
 import { userSettingsNav, tenantSettingsNav, systemSettingsNav, userSettingsHeader, tenantSettingsHeader, systemSettingsHeader } from '../../config/settingsNav';
 import {
+  applyLayerBoundaryUpdate,
   createLayerBoundaryTracker,
   getAppReturnTarget,
   getLayerTarget,
@@ -24,7 +27,7 @@ import { normalizeSessionRole, selectSessionRole, useAuthStore } from '../../sto
 import { useAccessStore } from '../../store/slices/accessSlice';
 import { usePatientStore } from '../../store/slices/patientSlice';
 import { useTenantStore } from '../../store/slices/tenantSlice';
-import { useTenantSwitchStore } from '../../store/slices/tenantSwitchSlice';
+import { performTenantSwitch, useTenantSwitchStore } from '../../store/slices/tenantSwitchSlice';
 import { useSettingsStore } from '../../store/slices/settingsSlice';
 import { useNotificationStore } from '../../store/notificationStore';
 import { useUIStore } from '../../store/slices/uiSlice';
@@ -66,6 +69,11 @@ vi.mock('../../services/tenantService', () => ({
   listTenants: tenantFx.listTenants,
   switchIntoTenant: tenantFx.switchIntoTenant,
   exitTenantSwitch: tenantFx.exitTenantSwitch,
+}));
+vi.mock('../../utils/auth', () => ({
+  validateSession: vi.fn(async () => null),
+  clearSessionState: vi.fn(async () => undefined),
+  clearAuthData: vi.fn(async () => undefined),
 }));
 vi.mock('../../services/offlineService', () => ({
   offlineService: { processQueue: vi.fn(async () => undefined) },
@@ -413,10 +421,6 @@ beforeEach(async () => {
     originalTenantId: null,
     scopedTenant: null,
     pendingRestore: false,
-    enterTenant: vi.fn(),
-    exitTenant: vi.fn(async () => undefined),
-    clear: vi.fn(),
-    syncFromToken: vi.fn(),
   } as never);
   useSettingsStore.setState({
     theme: 'light',
@@ -470,6 +474,18 @@ describe('UX-SHELL-22 session role source, header first paint and admin chrome n
     expect(selectSessionRole({ claims: { ...claimsFor('MANAGER'), role: 'MANAGER' } })).toBe('MANAGER');
     expect(selectSessionRole({ claims: { ...claimsFor('MANAGER'), role: 'PLATFORM' } })).toBeNull();
     expect(selectSessionRole({ claims: null })).toBeNull();
+  });
+
+  it('Header focused title carries a title tooltip', () => {
+    seedAccess({ role: 'ADMIN', permissions: ['settings:read'] });
+    useUIStore.setState({
+      pageHeaderConfig: { title: 'Tenant Settings' },
+    } as never);
+    renderWithProviders(<Header focused />, '/admin/tenant/settings');
+    const title = document.querySelector('[data-testid="focused-header-title"] p');
+    expect(title).not.toBeNull();
+    expect(title).toHaveTextContent('Tenant Settings');
+    expect(title).toHaveAttribute('title', 'Tenant Settings');
   });
 
   it('Header focused role badge and tenant come from claims + hydrated access tenant even before /me profile loads', async () => {
@@ -1111,6 +1127,53 @@ describe('UX-SHELL-22 legacy admin role x path matrix and delayed /me deep link'
     expect(app).toContain('scopedTenantId');
   });
 
+  it('layer memory resets through real performTenantSwitch/exitTenant boundary wiring', async () => {
+    const boundary = () => {
+      const auth = useAuthStore.getState();
+      const access = useAccessStore.getState();
+      const tenantSwitch = useTenantSwitchStore.getState();
+      return {
+        tenantId: auth.claims?.tenant_id ?? null,
+        role: auth.claims?.role ?? null,
+        claimsSwitched: auth.claims?.switched ?? null,
+        accessTenantId: access.tenant?.id ?? null,
+        storeSwitched: auth.claims?.switched === true ? true : tenantSwitch.switched,
+        scopedTenantId: tenantSwitch.scopedTenant?.id ?? null,
+      };
+    };
+    const originalHydrate = useAccessStore.getState().hydrate;
+    const hydrateSpy = vi.fn(async () => undefined);
+    useAccessStore.setState({ hydrate: hydrateSpy } as never);
+    try {
+      resetLayerPaths();
+      const tracker = createLayerBoundaryTracker();
+      expect(applyLayerBoundaryUpdate(tracker, boundary())).toBe(false);
+      recordLayerPath('/patients/42');
+      expect(getAppReturnTarget()).toBe('/patients/42');
+
+      tenantFx.switchIntoTenant.mockResolvedValueOnce({
+        tenant: { id: 't2', name: 'Second', slug: 'second', is_active: true, settings: {} },
+        original_tenant_id: 't1',
+      } as never);
+      await performTenantSwitch('t2');
+      expect(useTenantSwitchStore.getState().switched).toBe(true);
+      expect(applyLayerBoundaryUpdate(tracker, boundary())).toBe(true);
+      expect(getAppReturnTarget()).toBe('/dashboard');
+      expect(getLayerTarget('app')).toBe('/dashboard');
+
+      recordLayerPath('/patients/42');
+      expect(getAppReturnTarget()).toBe('/patients/42');
+      tenantFx.exitTenantSwitch.mockResolvedValueOnce(undefined as never);
+      await useTenantSwitchStore.getState().exitTenant();
+      expect(useTenantSwitchStore.getState().switched).toBe(false);
+      expect(applyLayerBoundaryUpdate(tracker, boundary())).toBe(true);
+      expect(getAppReturnTarget()).toBe('/dashboard');
+      expect(hydrateSpy).toHaveBeenCalled();
+    } finally {
+      useAccessStore.setState({ hydrate: originalHydrate } as never);
+    }
+  });
+
   it('layer memory resets after mocked performTenantSwitch/exitTenant and role changes', async () => {
     const tracker = createLayerBoundaryTracker();
     const snapshot = (overrides: Partial<Parameters<typeof tracker>[0]> = {}) => ({
@@ -1224,7 +1287,64 @@ describe('W2 source and diff guards plus negative fixtures', () => {
     expect(capture).toContain('account.email');
     expect(capture).toContain('account.name');
     expect(capture).toContain('skippedScenes');
+    expect(capture).toContain('sceneMeta');
+    expect(capture).toContain('unmasked email-like text detected');
     expect(capture).toContain('DEMO-');
+  });
+
+  it('renders localized back, checking-access and empty-nav labels in el and de without raw keys', async () => {
+    for (const [lang, locale] of [['el', el], ['de', de]] as const) {
+      await i18n.changeLanguage(lang);
+
+      seedAccess({ role: 'MANAGER', permissions: ['settings:read'], isHydrated: false });
+      const sidebar = renderWithProviders(<Sidebar />, '/dashboard');
+      const sidebarSkeleton = screen.getByTestId('sidebar-skeleton');
+      expect(sidebarSkeleton).toHaveAttribute('aria-label', locale.common.checking_access);
+      expect(sidebarSkeleton.textContent).toContain(locale.common.checking_access);
+      expect(sidebarSkeleton.className).toContain('min-w-0');
+      sidebar.unmount();
+      cleanup();
+
+      seedAccess({ role: 'MANAGER', permissions: ['settings:read'], isHydrated: false });
+      renderWithProviders(
+        <Routes>
+          <Route element={<SettingsShell nav={tenantSettingsNav} header={tenantSettingsHeader} />}>
+            <Route path="/admin/tenant/settings" element={<h1>General</h1>} />
+          </Route>
+        </Routes>,
+        '/admin/tenant/settings',
+      );
+      const shellSkeleton = screen.getByTestId('settings-shell-skeleton');
+      expect(shellSkeleton).toHaveAttribute('aria-label', locale.common.checking_access);
+      expect(shellSkeleton.textContent).toContain(locale.common.checking_access);
+      expect(shellSkeleton.className).toContain('min-w-0');
+      cleanup();
+
+      seedAccess({ role: 'MANAGER', permissions: ['settings:read'] });
+      renderWithProviders(
+        <Routes>
+          <Route element={<SettingsShell nav={systemSettingsNav} header={systemSettingsHeader} />}>
+            <Route path="/admin/system/settings" element={<h1>System general</h1>} />
+          </Route>
+        </Routes>,
+        '/admin/system/settings',
+      );
+      const empty = screen.getByTestId('settings-nav-empty');
+      expect(empty).toHaveTextContent(locale.settings.nav_empty);
+      const back = screen.getByRole('button', { name: locale.common.back });
+      expect(back).toHaveTextContent(locale.common.back);
+      expect(back.querySelector('span')?.className).toContain('min-w-0');
+      expect(back.querySelector('span')?.className).toContain('truncate');
+      expect(document.body.textContent).not.toContain('settings.nav_empty');
+      cleanup();
+
+      seedAccess({ role: 'ADMIN', permissions: ['settings:read'] });
+      renderWithProviders(<LayerSwitcher />, '/settings/general');
+      expect(screen.getByRole('button', { name: locale.settings.tenant_title })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: locale.settings.system_title })).not.toBeInTheDocument();
+      cleanup();
+    }
+    await i18n.changeLanguage('en');
   });
 
   it('negative fixtures: role exposure, wrong active item, layer return and raw-error leak are detected', () => {

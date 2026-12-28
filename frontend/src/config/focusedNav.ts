@@ -63,7 +63,6 @@ const APP_ROUTE_PATTERNS: RegExp[] = [
   /^\/allergies$/,
   /^\/allergies\/details\/[^/]+$/,
   /^\/notifications$/,
-  /^\/notifications\/settings$/,
   /^\/notifications\/[^/]+$/,
   /^\/analytics\/correlative$/,
   /^\/biomarkers$/,
@@ -157,8 +156,9 @@ const SYSTEM_ROUTE_PATTERNS: RegExp[] = [
   /^\/admin\/system\/seed-sources$/,
   /^\/admin\/system\/elevations$/,
   /^\/admin\/system\/anatomy-atlas$/,
-  /^\/admin\/system\/taxonomy$/,
 ];
+
+const IGNORED_APP_LAYER_PATHS = ['/notifications/settings'] as const;
 
 function matchesRouteList(pathname: string, patterns: RegExp[]): boolean {
   return patterns.some((pattern) => pattern.test(pathname));
@@ -166,6 +166,7 @@ function matchesRouteList(pathname: string, patterns: RegExp[]): boolean {
 
 export function isKnownAppPath(pathname: string): boolean {
   if (isFocusedSettingsPath(pathname)) return false;
+  if (IGNORED_APP_LAYER_PATHS.some((ignored) => matchesPrefix(pathname, ignored))) return false;
   return matchesRouteList(pathname, APP_ROUTE_PATTERNS);
 }
 
@@ -230,6 +231,7 @@ function normalizeLayerPath(input: string): { path: string; layer: NavigationLay
   if (pathname.includes('//')) return null;
   if (pathname.split('/').some((segment) => segment === '.' || segment === '..')) return null;
   if (FORBIDDEN_PATHS.some((forbidden) => matchesPrefix(pathname, forbidden))) return null;
+  if (IGNORED_APP_LAYER_PATHS.some((ignored) => matchesPrefix(pathname, ignored))) return null;
   if (pathname.startsWith('/admin/') && layerForPath(pathname) === 'app') return null;
   const layer = knownLayerForPath(pathname);
   if (!layer) return null;
@@ -239,12 +241,39 @@ function normalizeLayerPath(input: string): { path: string; layer: NavigationLay
 
 const lastLayerPaths: Partial<Record<NavigationLayer, string>> = {};
 
+function rawPathnameOf(input: string): string | null {
+  if (typeof input !== 'string' || !input.startsWith('/')) return null;
+  const withoutHash = input.split('#', 1)[0];
+  const withoutQuery = withoutHash.split('?', 1)[0];
+  try {
+    return decodeURIComponent(withoutQuery);
+  } catch {
+    return withoutQuery;
+  }
+}
+
+function shouldClearAppTarget(pathname: string | null): boolean {
+  if (!pathname) return false;
+  if (layerForPath(pathname) !== 'app') return false;
+  if (pathname.startsWith('/admin/')) return false;
+  if (FORBIDDEN_PATHS.some((forbidden) => matchesPrefix(pathname, forbidden))) return false;
+  if (IGNORED_APP_LAYER_PATHS.some((ignored) => matchesPrefix(pathname, ignored))) return false;
+  return true;
+}
+
 /** Record the latest route (path + search) for its layer. Only validated
  * internal routes of known app/settings layers are remembered; legacy admin
- * redirect paths, unknown 404 paths and external/encoded forms are ignored. */
+ * redirect paths, cross-layer redirect stubs and external/encoded forms are
+ * ignored. An unknown app-layer 404 clears the app-layer target so focused
+ * Back falls back to the dashboard. */
 export function recordLayerPath(pathWithSearch: string): void {
   const normalized = normalizeLayerPath(pathWithSearch);
-  if (!normalized) return;
+  if (!normalized) {
+    if (shouldClearAppTarget(rawPathnameOf(pathWithSearch))) {
+      delete lastLayerPaths.app;
+    }
+    return;
+  }
   lastLayerPaths[normalized.layer] = normalized.path;
 }
 
@@ -286,8 +315,13 @@ export function resetLastNonFocusedPath(): void {
 
 export function recordNonFocusedPath(path: string): void {
   const normalized = normalizeLayerPath(path);
-  if (!normalized || normalized.layer !== 'app') return;
-  lastLayerPaths.app = normalized.path;
+  if (normalized) {
+    if (normalized.layer === 'app') lastLayerPaths.app = normalized.path;
+    return;
+  }
+  if (shouldClearAppTarget(rawPathnameOf(path))) {
+    delete lastLayerPaths.app;
+  }
 }
 
 export interface LayerBoundarySnapshot {
@@ -325,4 +359,16 @@ export function createLayerBoundaryTracker(): (next: LayerBoundarySnapshot) => b
     previous = { ...next };
     return changed;
   };
+}
+
+/** Applies one session/tenant/role boundary snapshot through the tracker and
+ * resets layer memory when a known value changed. Shared by the App effect
+ * and boundary tests so the reset wiring is identical. */
+export function applyLayerBoundaryUpdate(
+  tracker: (next: LayerBoundarySnapshot) => boolean,
+  snapshot: LayerBoundarySnapshot,
+): boolean {
+  const changed = tracker(snapshot);
+  if (changed) resetLayerPaths();
+  return changed;
 }

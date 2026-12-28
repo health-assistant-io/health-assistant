@@ -19,10 +19,20 @@ export function selectSessionRole(state: { claims: SessionClaims | null }): User
 }
 
 let bootGeneration = 0;
+let cleanupInFlight: Promise<void> | null = null;
 
 export function invalidateBootGeneration(): number {
   bootGeneration += 1;
   return bootGeneration;
+}
+
+function runSerializedSessionCleanup(): Promise<void> {
+  if (cleanupInFlight) return cleanupInFlight;
+  const run = clearSessionState().finally(() => {
+    if (cleanupInFlight === run) cleanupInFlight = null;
+  });
+  cleanupInFlight = run;
+  return run;
 }
 
 interface User {
@@ -85,13 +95,17 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   initialize: async () => {
     const generation = ++bootGeneration;
+    if (cleanupInFlight) {
+      await cleanupInFlight;
+      if (generation !== bootGeneration) return;
+    }
     // Ask the server whether the cookie session is alive (one refresh
     // attempt is included). Claims ride along for the tenant-switch UI.
     const claims = await validateSession();
     if (generation !== bootGeneration) return;
     if (!claims) {
       useAccessStore.getState().clear();
-      await clearSessionState();
+      await runSerializedSessionCleanup();
       if (generation !== bootGeneration) return;
       resetLayerPaths();
       set({ claims: null, isAuthenticated: false, isDemoMode: false, isLoading: false });
@@ -139,7 +153,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     // bounce to /login, remount, re-check and redirect forever).
     bootGeneration += 1;
     useAccessStore.getState().clear();
-    await clearSessionState();
+    await runSerializedSessionCleanup();
     resetLayerPaths();
     set({
       user: null,
@@ -160,7 +174,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     } catch {
       // Session already gone / network down — local cleanup still runs.
     }
-    await clearSessionState();
+    await runSerializedSessionCleanup();
     // Use dynamic import to avoid circular dependency
     const { usePatientStore } = await import('./patientSlice');
     usePatientStore.getState().clearPatientContext();

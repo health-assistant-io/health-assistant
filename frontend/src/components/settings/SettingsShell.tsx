@@ -72,7 +72,7 @@ function SettingsShell({ nav, header }: SettingsShellProps) {
     );
     if (!activeNav) return;
     focusedOnMount.current = true;
-    activeNav.focus();
+    activeNav.focus({ preventScroll: true });
   }, [isHydrated, items.length, active]);
 
   const HeaderIcon = header?.icon;
@@ -88,7 +88,7 @@ function SettingsShell({ nav, header }: SettingsShellProps) {
   const backLabel = t('common.back');
   const goBack = () => navigate(getAppReturnTarget());
   const navAriaLabel = t('settings.nav_aria', 'Settings sections');
-  const navClassName = 'lg:top-0 lg:max-h-[calc(100vh-3.5rem)] lg:overflow-y-auto';
+  const navClassName = 'lg:top-0 lg:max-h-[calc(100vh-3.5rem)] lg:overflow-y-auto [&>[data-as=\'settings-shell-back\']]:sticky [&>[data-as=\'settings-shell-back\']]:top-0 [&>[data-as=\'settings-shell-back\']]:z-[var(--ha-z-control)] [&>[data-as=\'settings-shell-back\']]:bg-[var(--as-surface)]';
 
   if (!isHydrated) {
     return (
@@ -101,7 +101,7 @@ function SettingsShell({ nav, header }: SettingsShellProps) {
               role="status"
               aria-busy="true"
               aria-label={t('common.checking_access')}
-              className="min-w-0"
+              className="min-w-0 overflow-hidden"
             >
               <div data-as="settings-shell-navbox" className={navClassName}>
                 <p className="px-3 py-2 text-xs font-semibold text-[var(--as-muted-fg)]">

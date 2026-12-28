@@ -127,7 +127,13 @@ function runSelftest() {
       viewports: [390, 768, 1366, 1920, 2560],
       themes: ['light', 'dark'],
       scenes: ['nav-care-directory', 'drawer-care-directory', 'admin-tenant-audit-active', 'admin-system-tenants-active'],
-      skippedScenes: [],
+      sceneMeta: [
+        { name: 'nav-care-directory', route: '/patients', state: 'care-directory-expanded', bounds: { minWidth: 1024 }, system: false },
+        { name: 'drawer-care-directory', route: '/patients', state: 'drawer-open', bounds: { maxWidth: 1023 }, system: false },
+      ],
+      skippedScenes: [
+        { scene: 'nav-care-directory', route: '/patients', state: 'care-directory-expanded', viewport: 'phone-390', theme: 'light', reason: 'bounds' },
+      ],
       frontendUrlAllowedValue: secretEnv.HA_FRONTEND_URL,
     },
     { file: 'manifest.json', patterns, env: secretEnv },
@@ -167,6 +173,12 @@ function runSelftest() {
     'skippedScenes',
     'MASK_REQUIRED_SCENES',
     'assertEvidenceDirScanned',
+    'sceneMeta',
+    'care-directory-expanded',
+    'drawer-open',
+    'audit-active',
+    'tenants-active',
+    'unmasked email-like text detected',
   ]) {
     if (!capture.includes(needle)) failures.push(`capture: missing ${needle}`);
   }

@@ -225,7 +225,10 @@ function Header({ focused = false }: HeaderProps) {
               )}
               <div className="min-w-0 flex-1">
                 {pageHeaderConfig?.title && (
-                  <p className="truncate text-sm font-semibold leading-tight text-[var(--as-fg)]">
+                  <p
+                    className="truncate text-sm font-semibold leading-tight text-[var(--as-fg)]"
+                    title={pageHeaderConfig.title}
+                  >
                     {pageHeaderConfig.title}
                   </p>
                 )}

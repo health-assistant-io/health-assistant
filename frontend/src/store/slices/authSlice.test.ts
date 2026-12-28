@@ -285,6 +285,40 @@ describe('authSlice session role and boot generation (W2 UX-SHELL-22)', () => {
     expect(useAuthStore.getState().claims?.user_id).toBe('fresh');
   });
 
+  it('serializes dead-session cleanup so a retry waits and keeps its new session and permissions', async () => {
+    const cleanup = deferred<void>();
+    vi.mocked(clearSessionState).mockImplementationOnce(async () => {
+      await cleanup.promise;
+      accessMocks.clear();
+      localStorage.removeItem('ha-offline-draft-fixture');
+    });
+    localStorage.setItem('ha-offline-draft-fixture', 'old-session');
+    vi.mocked(validateSession)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ ...LIVE_CLAIMS, user_id: 'retry-user', role: 'MANAGER' });
+
+    const staleInit = useAuthStore.getState().initialize();
+    await vi.waitFor(() => expect(clearSessionState).toHaveBeenCalledTimes(1));
+    const retryInit = useAuthStore.getState().initialize();
+    await Promise.resolve();
+    expect(validateSession).toHaveBeenCalledTimes(1);
+
+    cleanup.resolve();
+    await staleInit;
+    await retryInit;
+
+    const state = useAuthStore.getState();
+    expect(state.isAuthenticated).toBe(true);
+    expect(state.claims?.user_id).toBe('retry-user');
+    expect(state.claims?.role).toBe('MANAGER');
+    expect(accessMocks.hydrate).toHaveBeenCalled();
+    expect(validateSession).toHaveBeenCalledTimes(2);
+    expect(clearSessionState).toHaveBeenCalledTimes(1);
+    const clearOrder = vi.mocked(accessMocks.clear).mock.invocationCallOrder[0];
+    const hydrateOrder = vi.mocked(accessMocks.hydrate).mock.invocationCallOrder[0];
+    expect(clearOrder).toBeLessThan(hydrateOrder);
+  });
+
   it('resets layer memory on initialize (valid/dead), resetSession, logout and login boundaries', async () => {
     vi.mocked(api.post).mockResolvedValue({ status: 200 });
     Object.defineProperty(window, 'location', {

@@ -82,6 +82,7 @@ const THEMES = ['light', 'dark'] as const;
 type CaptureScene = {
   name: string;
   path: string;
+  state: string;
   system?: boolean;
   maxWidth?: number;
   minWidth?: number;
@@ -298,26 +299,49 @@ async function maskSensitiveIdentity(page: Page, tokens: string[]): Promise<{ ma
 
     const leaks = new Set<string>();
     const isCovered = (el: Element | null): boolean => Boolean(el && el.closest('[data-w2-mask="true"]'));
+    const emailPattern = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+    let emailLeak = false;
+    const checkEmailValue = (value: string | null | undefined, covered: boolean) => {
+      if (!covered && typeof value === 'string' && emailPattern.test(value)) emailLeak = true;
+    };
     const verifyWalker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     while (verifyWalker.nextNode()) {
       const node = verifyWalker.currentNode as Text;
-      if (matches(node.nodeValue) && !isCovered(node.parentElement)) leaks.add('text');
+      const covered = isCovered(node.parentElement);
+      if (matches(node.nodeValue) && !covered) leaks.add('text');
+      checkEmailValue(node.nodeValue, covered);
     }
     for (const el of Array.from(document.body.querySelectorAll<HTMLElement>('*'))) {
+      const covered = isCovered(el);
       for (const attr of attrNames) {
-        if (el.hasAttribute(attr) && matches(el.getAttribute(attr)) && !isCovered(el)) leaks.add(`attr:${attr}`);
-      }
-      if (el.hasAttribute('value') && matches(el.getAttribute('value')) && !isCovered(el)) leaks.add('attr:value');
-      if (isInput(el) || isTextArea(el)) {
-        if (matches(el.value) && !isCovered(el)) leaks.add('form:value');
-      } else if (isSelect(el)) {
-        if (matches(el.value) && !isCovered(el)) leaks.add('form:select');
-        for (const option of Array.from(el.options)) {
-          if ((matches(option.text) || matches(option.value)) && !isCovered(el)) {
-            leaks.add('form:option');
-          }
+        if (el.hasAttribute(attr)) {
+          const value = el.getAttribute(attr);
+          if (matches(value) && !covered) leaks.add(`attr:${attr}`);
+          checkEmailValue(value, covered);
         }
       }
+      if (el.hasAttribute('value')) {
+        const value = el.getAttribute('value');
+        if (matches(value) && !covered) leaks.add('attr:value');
+        checkEmailValue(value, covered);
+      }
+      if (isInput(el) || isTextArea(el)) {
+        if (matches(el.value) && !covered) leaks.add('form:value');
+        checkEmailValue(el.value, covered);
+      } else if (isSelect(el)) {
+        if (matches(el.value) && !covered) leaks.add('form:select');
+        checkEmailValue(el.value, covered);
+        for (const option of Array.from(el.options)) {
+          if ((matches(option.text) || matches(option.value)) && !covered) {
+            leaks.add('form:option');
+          }
+          checkEmailValue(option.text, covered);
+          checkEmailValue(option.value, covered);
+        }
+      }
+    }
+    if (emailLeak) {
+      throw new Error('capture-w2: unmasked email-like text detected');
     }
     if (leaks.size > 0) {
       throw new Error(`capture-w2: unmasked identity detected (${leaks.size} surface(s))`);
@@ -389,6 +413,7 @@ test('capture-w2 guarded navigation/admin evidence', async ({ browser, context, 
     {
       name: 'nav-care-directory',
       path: '/patients',
+      state: 'care-directory-expanded',
       minWidth: 1024,
       readySelector: '#app-sidebar-nav [data-as-nav-item][aria-current="page"]',
       prepare: async (p) => {
@@ -401,6 +426,7 @@ test('capture-w2 guarded navigation/admin evidence', async ({ browser, context, 
     {
       name: 'drawer-care-directory',
       path: '/patients',
+      state: 'drawer-open',
       maxWidth: 1023,
       prepare: async (p) => {
         const opener = p.getByRole('button', { name: /open sidebar/i }).first();
@@ -417,6 +443,7 @@ test('capture-w2 guarded navigation/admin evidence', async ({ browser, context, 
     {
       name: 'admin-tenant-audit-active',
       path: '/admin/tenant/audit',
+      state: 'audit-active',
       viewports: ['phone-390', 'tablet-768', 'laptop-1366'],
       readySelector: 'main h1',
       prepare: async (p) => {
@@ -429,6 +456,7 @@ test('capture-w2 guarded navigation/admin evidence', async ({ browser, context, 
     {
       name: 'admin-system-tenants-active',
       path: '/admin/system/tenants',
+      state: 'tenants-active',
       system: true,
       viewports: ['phone-390', 'tablet-768', 'laptop-1366'],
       readySelector: 'main h1',
@@ -452,13 +480,22 @@ test('capture-w2 guarded navigation/admin evidence', async ({ browser, context, 
     path: string;
     sha256: string;
     scene: string;
+    route: string;
+    state: string;
     viewport: string;
     theme: string;
     masked: true;
     maskedFields: string[];
     maskedNodes: number;
   }> = [];
-  const skippedScenes: Array<{ scene: string; viewport: string; theme: string; reason: string }> = [];
+  const skippedScenes: Array<{
+    scene: string;
+    route: string;
+    state: string;
+    viewport: string;
+    theme: string;
+    reason: string;
+  }> = [];
   const scenesCaptured = new Set<string>();
 
   for (const vp of activeViewports) {
@@ -472,6 +509,8 @@ test('capture-w2 guarded navigation/admin evidence', async ({ browser, context, 
         if (outOfBounds) {
           skippedScenes.push({
             scene: scene.name,
+            route: scene.path,
+            state: scene.state,
             viewport: vp.name,
             theme,
             reason: 'bounds',
@@ -508,6 +547,8 @@ test('capture-w2 guarded navigation/admin evidence', async ({ browser, context, 
           path: `captures/${vp.name}-${theme}/${filename}`,
           sha256: sha256File(abs),
           scene: scene.name,
+          route: scene.path,
+          state: scene.state,
           viewport: vp.name,
           theme,
           masked: true,
@@ -534,6 +575,17 @@ test('capture-w2 guarded navigation/admin evidence', async ({ browser, context, 
     dataset,
     maskedFields: MASKED_FIELDS,
     scenes: [...scenesCaptured].sort(),
+    sceneMeta: scenes.map((scene) => ({
+      name: scene.name,
+      route: scene.path,
+      state: scene.state,
+      bounds: {
+        ...(scene.minWidth !== undefined ? { minWidth: scene.minWidth } : {}),
+        ...(scene.maxWidth !== undefined ? { maxWidth: scene.maxWidth } : {}),
+        ...(scene.viewports !== undefined ? { viewports: scene.viewports } : {}),
+      },
+      system: Boolean(scene.system),
+    })),
     skippedScenes,
     viewports: activeViewports,
     themes: THEMES,
@@ -588,4 +640,11 @@ test('capture-w2 masking prove selftest on synthetic fixture', async ({ page }) 
     'mrn-input',
   ]));
   expect(markedIds).not.toContain('non-matching');
+});
+
+test('capture-w2 unmasked email-like text fails closed', async ({ page }) => {
+  await page.setContent('<!doctype html><html><body><main><p id="unknown-email">unknown.person@example.test</p></main></body></html>');
+  await expect(maskSensitiveIdentity(page, ['Sentry Token'])).rejects.toThrow(
+    'capture-w2: unmasked email-like text detected',
+  );
 });

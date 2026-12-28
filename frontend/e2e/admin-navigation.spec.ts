@@ -128,15 +128,56 @@ test.describe('W2 navigation and admin shell browser tests', () => {
 
   test('@admin single back control per viewport targets the same fallback route', async ({ page, context, request }) => {
     await loginDemo(context, request);
-    for (const vp of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1366, height: 768 }]) {
-      await page.setViewportSize(vp);
-      await page.goto('/settings/general', { waitUntil: 'domcontentloaded' });
-      await expect(page.locator('main h1').first()).toBeVisible({ timeout: ROUTE_READY_TIMEOUT });
-      const issues = await singleBackIssues(page);
-      expect(issues, `back control @ ${vp.width}`).toEqual([]);
-      await page.locator('[data-as="settings-shell-back"]').first().click();
-      await expect.poll(() => new URL(page.url()).pathname).toBe('/dashboard');
+    for (const route of ['/settings/general', '/admin/tenant/audit']) {
+      for (const vp of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1366, height: 768 }]) {
+        await page.setViewportSize(vp);
+        await page.goto(route, { waitUntil: 'domcontentloaded' });
+        await expect(page.locator('main h1').first()).toBeVisible({ timeout: ROUTE_READY_TIMEOUT });
+        const issues = await singleBackIssues(page);
+        expect(issues, `back control ${route} @ ${vp.width}`).toEqual([]);
+        await page.locator('[data-as="settings-shell-back"]').first().click();
+        await expect.poll(() => new URL(page.url()).pathname).toBe('/dashboard');
+      }
     }
+  });
+
+  test('@admin @shell delayed /me keeps the admin route and header at first paint and populates the profile after resolve', async ({ page, context, request }) => {
+    await loginDemo(context, request);
+    let releaseMe!: () => void;
+    const meGate = new Promise<void>((resolve) => { releaseMe = resolve; });
+    let meRequests = 0;
+    await page.route('**/api/v1/me', async (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname.endsWith('/me')) {
+        meRequests += 1;
+        await meGate;
+      }
+      await route.fallback();
+    });
+
+    const settingsResponse = page
+      .waitForResponse((response) => response.url().includes('/settings/effective'), { timeout: ROUTE_READY_TIMEOUT })
+      .catch(() => null);
+
+    await page.goto('/admin/tenant/security', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('main h1').first()).toBeVisible({ timeout: ROUTE_READY_TIMEOUT });
+    await expect(page.getByTestId('settings-nav')).toBeVisible();
+    await expect(page.getByTestId('admin-header-context')).toBeVisible();
+    await expect(page.getByTestId('admin-header-role')).toBeVisible();
+    expect(meRequests).toBeGreaterThanOrEqual(1);
+    await settingsResponse;
+    await expect(page.getByTestId('settings-nav')).toBeVisible();
+    await expect.poll(() => new URL(page.url()).pathname).toBe('/admin/tenant/security');
+
+    const accountButton = page.getByRole('button', { name: /^Account/ }).first();
+    await expect(accountButton).toBeVisible();
+    await expect(accountButton).toHaveAccessibleName(/^Account$/);
+    releaseMe();
+    await expect(page.getByRole('button', { name: /^Account\s+\S+@\S+$/ }).first()).toBeVisible({
+      timeout: ROUTE_READY_TIMEOUT,
+    });
+    await expect(page.getByTestId('settings-nav')).toBeVisible();
+    await expect.poll(() => new URL(page.url()).pathname).toBe('/admin/tenant/security');
   });
 
   test('@system @admin system admin sees tenant and system layers with active system nav', async ({ page, context, request }) => {
@@ -183,7 +224,17 @@ async function singleBackIssues(page: Page): Promise<string[]> {
       const style = getComputedStyle(el);
       return rect.width > 0 && rect.height > 0 && style.display !== 'none' && style.visibility !== 'hidden';
     });
-    if (candidates.length !== 1) issues.push(`expected 1 back control, found ${candidates.length}`);
+    if (candidates.length !== 1) {
+      issues.push(`expected 1 back control, found ${candidates.length}`);
+      return issues;
+    }
+    const rect = candidates[0]!.getBoundingClientRect();
+    if (rect.top < -1 || rect.bottom > window.innerHeight + 1 || rect.left < -1 || rect.right > window.innerWidth + 1) {
+      issues.push(
+        `back control outside viewport (top ${Math.round(rect.top)}, bottom ${Math.round(rect.bottom)}, vh ${window.innerHeight})`,
+      );
+    }
+    if (rect.width <= 0 || rect.height <= 0) issues.push('back control has zero size');
     return issues;
   });
 }
