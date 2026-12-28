@@ -22,8 +22,8 @@
     "dist"
   ],
   "devDependencies": {
-    "@types/node": "^24.13.4",
-    "typescript": "^7.0.1"
+    "@types/node": "^24.19.5",
+    "typescript": "^7.1.2"
   },
   "engines": {
     "node": ">=24"
