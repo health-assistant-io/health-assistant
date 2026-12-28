@@ -63,11 +63,17 @@ describe('main navigation structure', () => {
     const dirPaths = directory?.subItems?.map((s) => s.path) ?? [];
     expect(dirPaths).toEqual(['/patients', '/doctors', '/organizations']);
 
-    for (const role of ['USER', 'MANAGER']) {
-      expect(
-        filterNavByRole(MAIN_NAV, role).some((i) => i.path === '/care-directory'),
-      ).toBe(false);
-    }
+    expect(
+      filterNavByRole(MAIN_NAV, 'USER').some((i) => i.path === '/care-directory'),
+    ).toBe(false);
+    const managerDirectory = filterNavByRole(MAIN_NAV, 'MANAGER').find(
+      (i) => i.path === '/care-directory',
+    );
+    expect(managerDirectory?.subItems?.map((s) => s.path)).toEqual([
+      '/patients',
+      '/doctors',
+      '/organizations',
+    ]);
   });
 
   it('keeps the section divider only on the first surviving item', () => {

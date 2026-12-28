@@ -2512,6 +2512,7 @@
     "title": "导出与导入"
   },
   "settings": {
+    "nav_empty": "您的角色没有可用的设置分区。",
     "scope_banner": {
       "user": "我的设置 — 您的个人偏好",
       "tenant": "租户设置 — 此租户所有成员的默认值",
@@ -3007,6 +3008,8 @@
   "auth": {
     "sign_in_title": "登录您的账户",
     "checking": "正在检查会话……",
+    "boot_error_title": "无法确认您的会话",
+    "boot_error_body": "加载账户时出现问题。请重试，或退出后重新登录。",
     "email_label": "电子邮箱",
     "password_label": "密码",
     "signing_in": "正在登录……",

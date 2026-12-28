@@ -107,6 +107,16 @@ function seedSession(role = 'ADMIN', permissions: string[] = ['patient:read', 's
       tenant_id: 't1',
       settings: {},
     },
+    claims: {
+      valid: true,
+      user_id: 'u1',
+      email: 'admin@example.test',
+      role,
+      tenant_id: 't1',
+      auth_mode: 'password',
+      switched: false,
+      original_tenant_id: null,
+    },
   } as never);
   useAccessStore.setState({
     permissions: new Set(permissions),

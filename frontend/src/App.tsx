@@ -1,5 +1,5 @@
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { lazy } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 // Register the unified instance adapters once at app entry (side-effect import).
@@ -112,8 +112,10 @@ const NoAccessPage = lazy(() => import('./pages/NoAccess/NoAccessPage'));
 const AIConfig = lazy(() => import('./pages/Settings/AIConfig').then(m => ({ default: m.AIConfig })));
 const DataCost = lazy(() => import('./pages/Settings/DataCost').then(m => ({ default: m.DataCost })));
 const ToolsConfig = lazy(() => import('./pages/Settings/ToolsConfig').then(m => ({ default: m.ToolsConfig })));
-import { useAuthStore } from './store/slices/authSlice';
+import { selectSessionRole, useAuthStore } from './store/slices/authSlice';
+import { useAccessStore } from './store/slices/accessSlice';
 import { useSettingsStore } from './store/slices/settingsSlice';
+import { applyLayerBoundaryUpdate, createLayerBoundaryTracker } from './config/focusedNav';
 import { getCurrentUser } from './services/userService';
 import { nativeNotificationService } from './services/nativeNotificationService';
 import { offlineService } from './services/offlineService';
@@ -126,6 +128,7 @@ function App() {
   // shared AuthGate via `SessionGate` below; the store flag only drives
   // the claim-sync / profile-load effects.
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const sessionRole = useAuthStore(selectSessionRole);
   const { user, updateUser, logout } = useAuthStore();
   const theme = useSettingsStore(state => state.theme);
   const loadSettings = useSettingsStore(state => state.loadSettings);
@@ -194,12 +197,36 @@ function App() {
   // store's `claims`) is the source of truth; the persisted store can get
   // out of sync if localStorage was partially cleared.
   const syncTenantSwitch = useTenantSwitchStore((s) => s.syncFromToken);
+  const tenantSwitchSwitched = useTenantSwitchStore((s) => s.switched);
+  const scopedTenantId = useTenantSwitchStore((s) => s.scopedTenant?.id ?? null);
+  const accessTenantId = useAccessStore((s) => s.tenant?.id ?? null);
   const sessionClaims = useAuthStore((s) => s.claims);
   useEffect(() => {
     if (isAuthenticated && sessionClaims) {
       syncTenantSwitch(sessionClaims);
     }
   }, [isAuthenticated, sessionClaims, syncTenantSwitch]);
+
+  const boundaryTracker = useRef<ReturnType<typeof createLayerBoundaryTracker> | null>(null);
+  if (!boundaryTracker.current) boundaryTracker.current = createLayerBoundaryTracker();
+  useEffect(() => {
+    if (!boundaryTracker.current) return;
+    applyLayerBoundaryUpdate(boundaryTracker.current, {
+      tenantId: sessionClaims?.tenant_id ?? null,
+      role: sessionClaims?.role ?? null,
+      claimsSwitched: sessionClaims?.switched ?? null,
+      accessTenantId,
+      storeSwitched: sessionClaims?.switched === true ? true : tenantSwitchSwitched,
+      scopedTenantId,
+    });
+  }, [
+    sessionClaims?.tenant_id,
+    sessionClaims?.role,
+    sessionClaims?.switched,
+    accessTenantId,
+    tenantSwitchSwitched,
+    scopedTenantId,
+  ]);
 
   useEffect(() => {
     if (isAuthenticated && !user) {
@@ -300,7 +327,7 @@ function App() {
           <Route path="/organizations/:organizationId" element={<OrganizationDetail />} />
           
           {/* System Administration (System Admin Only) */}
-          {user?.role === 'SYSTEM_ADMIN' && (
+          {sessionRole === 'SYSTEM_ADMIN' && (
             <>
               {/* Catalog workspace moved to /catalogs (all users, Phase C).
                   Stale admin bookmarks redirect there. */}
@@ -333,7 +360,7 @@ function App() {
           )}
 
           {/* Tenant Management (Admin & System Admin) */}
-          {(user?.role === 'ADMIN' || user?.role === 'MANAGER' || user?.role === 'SYSTEM_ADMIN') && (
+          {(sessionRole === 'ADMIN' || sessionRole === 'MANAGER' || sessionRole === 'SYSTEM_ADMIN') && (
             <>
               {/* Legacy audit URL redirects into the Tenant Settings shell. */}
               <Route path="/admin/audit" element={<RedirectWithSearch to="/admin/tenant/audit" />} />

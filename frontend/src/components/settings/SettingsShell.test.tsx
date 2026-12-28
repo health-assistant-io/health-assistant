@@ -62,7 +62,17 @@ describe('SettingsShell nav permission gate', () => {
         tenant_id: 'tenant-1',
         settings: {},
       },
-    });
+      claims: {
+        valid: true,
+        user_id: 'user-1',
+        email: 'user@example.com',
+        role: 'USER',
+        tenant_id: 'tenant-1',
+        auth_mode: 'password',
+        switched: false,
+        original_tenant_id: null,
+      },
+    } as never);
   });
 
   it('shows Export & Import to a user holding export:patient', () => {
@@ -90,7 +100,17 @@ describe('SettingsShell tenant/system nav filtering and sections', () => {
         tenant_id: 'tenant-1',
         settings: {},
       },
-    });
+      claims: {
+        valid: true,
+        user_id: 'manager-1',
+        email: 'manager@example.com',
+        role: 'MANAGER',
+        tenant_id: 'tenant-1',
+        auth_mode: 'password',
+        switched: false,
+        original_tenant_id: null,
+      },
+    } as never);
     useAccessStore.setState({
       permissions: new Set(['settings:read', 'persona:read']),
       roles: [],

@@ -1,11 +1,11 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SidebarNav, type NavItem } from '@neuronection/assistant-ui';
 import { useUIStore } from '../../store/slices/uiSlice';
 import { usePatientStore } from '../../store/slices/patientSlice';
-import { useAuthStore } from '../../store/slices/authSlice';
+import { selectSessionRole, useAuthStore } from '../../store/slices/authSlice';
 import { useIsTablet, useIsShortViewport, useMediaQuery } from '../../hooks/useMediaQuery';
 import CreateMenu from '../ui/CreateMenu';
 import { Breadcrumbs } from '../ui/Breadcrumbs';
@@ -35,15 +35,17 @@ function Sidebar({ embedded = false }: SidebarProps) {
   const compact = isShort || is768Height;
   const toggleSidebarCollapse = useUIStore(state => state.toggleSidebarCollapse);
   const { currentPatient } = usePatientStore();
-  const user = useAuthStore(state => state.user);
-  const can = useAccessStore((s) => s.can);
+  const sessionRole = useAuthStore(selectSessionRole);
+  const isHydrated = useAccessStore((s) => s.isHydrated);
+  const permissions = useAccessStore((s) => s.permissions);
+  const can = useCallback((permission: string) => permissions.has(permission), [permissions]);
   const pageHeaderConfig = useUIStore(state => state.pageHeaderConfig);
   const rootRef = useRef<HTMLDivElement>(null);
   const [expandedIds, setExpandedIds] = useState<string[]>([]);
 
   const items = useMemo<NavItem[]>(
     () =>
-      filterNavByRole(MAIN_NAV, user?.role, can).map((item) => ({
+      filterNavByRole(MAIN_NAV, sessionRole ?? undefined, can).map((item) => ({
         id: item.path,
         label: t(item.labelKey),
         icon: item.icon,
@@ -53,14 +55,14 @@ function Sidebar({ embedded = false }: SidebarProps) {
           section: sub.section ? t(sub.section) : undefined,
         })),
       })),
-    [t, user?.role, can, currentPatient?.id],
+    [t, sessionRole, can, currentPatient?.id],
   );
 
   const activeId = resolveActiveNavId(
     location.pathname,
     location.search,
     currentPatient?.id,
-    user?.role,
+    sessionRole ?? undefined,
     can,
   );
 
@@ -96,6 +98,40 @@ function Sidebar({ embedded = false }: SidebarProps) {
     });
   }, [activeId, expandedIds, location.pathname]);
 
+  const handleExpandedIdsChange = useCallback((next: string[]) => {
+    setExpandedIds((current) => {
+      if (next.length === 0) return [];
+      const opened = next.find((id) => !current.includes(id));
+      if (opened) return [opened];
+      return next.slice(-1);
+    });
+  }, []);
+
+  if (!isHydrated) {
+    return (
+      <div id="app-sidebar-nav" ref={rootRef} className="contents">
+        <div
+          role="status"
+          aria-busy="true"
+          aria-label={t('common.checking_access')}
+          data-testid="sidebar-skeleton"
+          className={`flex h-full min-w-0 flex-col border-r border-[var(--as-border)] bg-[var(--as-surface)] p-3 ${embedded ? 'w-full' : effectiveCollapsed ? 'w-20' : 'w-64 sm:w-72 lg:w-64'}`}
+        >
+          <span className="sr-only">{t('common.checking_access')}</span>
+          <div className="mb-4 flex items-center gap-3 px-1">
+            <span className="h-9 w-9 shrink-0 rounded-lg bg-[var(--as-muted)]" aria-hidden="true" />
+            {!effectiveCollapsed && <span className="h-4 w-28 rounded bg-[var(--as-muted)]" aria-hidden="true" />}
+          </div>
+          <div className="flex flex-col gap-2" aria-hidden="true">
+            {Array.from({ length: 6 }).map((_, index) => (
+              <span key={index} className="block h-8 w-full rounded-[var(--as-radius)] bg-[var(--as-muted)]" />
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div id="app-sidebar-nav" ref={rootRef} className="contents">
       <SidebarNav
@@ -106,7 +142,7 @@ function Sidebar({ embedded = false }: SidebarProps) {
         onCollapsedChange={() => toggleSidebarCollapse()}
         collapsible
         expandedIds={expandedIds}
-        onExpandedIdsChange={setExpandedIds}
+        onExpandedIdsChange={handleExpandedIdsChange}
         labels={{
           navAria: t('nav.primary', 'Main navigation'),
           expand: t('nav.expand_sidebar', 'Expand Sidebar'),

@@ -1,7 +1,8 @@
 import { useEffect, ReactElement, cloneElement, isValidElement } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useAuthStore } from '../../store/slices/authSlice';
+import { selectSessionRole, useAuthStore } from '../../store/slices/authSlice';
+import { useAccessStore } from '../../store/slices/accessSlice';
 import { usePatientStore } from '../../store/slices/patientSlice';
 import { useSettingsStore } from '../../store/slices/settingsSlice';
 import { useTenantStore } from '../../store/slices/tenantSlice';
@@ -17,6 +18,7 @@ import { Breadcrumbs } from '../ui/Breadcrumbs';
 import { LayerSwitcher } from './LayerSwitcher';
 import { useUIStore } from '../../store/slices/uiSlice';
 import { useTenantSwitchStore } from '../../store/slices/tenantSwitchSlice';
+import { matchesPrefix } from '../../config/focusedNav';
 import { uiLocaleOptions } from '../../lib/uiLanguages';
 
 interface HeaderProps {
@@ -27,7 +29,9 @@ interface HeaderProps {
 
 function Header({ focused = false }: HeaderProps) {
   const { t } = useTranslation();
-  const { user, logout } = useAuthStore();
+  const user = useAuthStore((state) => state.user);
+  const logout = useAuthStore((state) => state.logout);
+  const sessionRole = useAuthStore(selectSessionRole);
   const navigate = useNavigate();
   const location = useLocation();
   const isMobile = useIsMobile();
@@ -40,7 +44,7 @@ function Header({ focused = false }: HeaderProps) {
   const { language, setLanguage, theme, setTheme } = useSettingsStore();
   const loadCurrentTenant = useTenantStore((s) => s.loadCurrentTenant);
   const clearTenant = useTenantStore((s) => s.clear);
-  const currentTenant = useTenantStore((s) => s.currentTenant);
+  const accessTenant = useAccessStore((s) => s.tenant);
 
   const sidebarOpen = useUIStore(state => state.sidebarOpen);
   const toggleSidebar = useUIStore(state => state.toggleSidebar);
@@ -149,9 +153,9 @@ function Header({ focused = false }: HeaderProps) {
         : { label: t('common.status_synced'), tone: 'success' };
 
   const roleBadgeLabel =
-    user?.role === 'SYSTEM_ADMIN' ? t('common.role_system_admin') :
-    user?.role === 'ADMIN' ? t('common.role_admin') :
-    user?.role === 'MANAGER' ? t('common.role_manager') :
+    sessionRole === 'SYSTEM_ADMIN' ? t('common.role_system_admin') :
+    sessionRole === 'ADMIN' ? t('common.role_admin') :
+    sessionRole === 'MANAGER' ? t('common.role_manager') :
     t('common.role_user');
 
   const menuItems: UserMenuItem[] = [
@@ -163,7 +167,8 @@ function Header({ focused = false }: HeaderProps) {
     { id: '/about', label: t('common.about'), icon: Info },
   ];
 
-  const isAdminChrome = focused && location.pathname.startsWith('/admin/');
+  const isAdminChrome = focused
+    && (matchesPrefix(location.pathname, '/admin/tenant') || matchesPrefix(location.pathname, '/admin/system'));
   const scopeLabel = location.pathname.startsWith('/admin/system')
     ? t('settings.system_title')
     : location.pathname.startsWith('/admin/tenant')
@@ -171,7 +176,7 @@ function Header({ focused = false }: HeaderProps) {
       : t('settings.user_header');
   const tenantDisplayName = switched
     ? (scopedTenant?.name ?? '—')
-    : (currentTenant?.name ?? (user?.role === 'SYSTEM_ADMIN' ? t('common.system_admin') : '—'));
+    : (accessTenant?.name ?? (sessionRole === 'SYSTEM_ADMIN' ? t('common.system_admin') : '—'));
 
   const userMenuSwitcher = (
     <div className="flex flex-col gap-2">
@@ -191,15 +196,6 @@ function Header({ focused = false }: HeaderProps) {
     return (
       <header className="sticky top-0 z-[var(--ha-z-header)] flex min-w-0 items-center justify-between gap-2 border-b border-[var(--as-border)] bg-[var(--as-surface)] px-2 py-2 shadow-xs safe-top sm:gap-3 sm:px-4 md:px-6">
         <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2 xl:gap-3">
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            aria-label={t('common.back')}
-            title={t('common.back')}
-            className="inline-flex size-9 min-h-6 min-w-6 shrink-0 items-center justify-center rounded-[var(--as-radius)] text-[var(--as-muted-fg)] transition-colors hover:bg-[var(--as-secondary)] hover:text-[var(--as-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)] sm:hidden"
-          >
-            <ArrowLeft className="size-5" aria-hidden="true" />
-          </button>
           <Link
             to="/"
             aria-label={t('common.app_name', 'Health Assistant')}
@@ -229,7 +225,10 @@ function Header({ focused = false }: HeaderProps) {
               )}
               <div className="min-w-0 flex-1">
                 {pageHeaderConfig?.title && (
-                  <p className="truncate text-sm font-semibold leading-tight text-[var(--as-fg)]">
+                  <p
+                    className="truncate text-sm font-semibold leading-tight text-[var(--as-fg)]"
+                    title={pageHeaderConfig.title}
+                  >
                     {pageHeaderConfig.title}
                   </p>
                 )}
@@ -270,7 +269,7 @@ function Header({ focused = false }: HeaderProps) {
           )}
           <NotificationBell />
           <UserMenu
-            user={isDesktop ? { email: user?.email, role: user?.role } : { role: user?.role }}
+            user={isDesktop ? { email: user?.email, role: sessionRole ?? undefined } : { role: sessionRole ?? undefined }}
             roleBadge={roleBadgeLabel}
             labels={{ openMenu: isDesktop && user?.email ? `${t('common.account')} ${user.email}` : t('common.account'), account: t('common.account') }}
             switcher={userMenuSwitcher}
@@ -463,7 +462,7 @@ function Header({ focused = false }: HeaderProps) {
           <NotificationBell />
 
           <UserMenu
-            user={isDesktop ? { email: user?.email, role: user?.role } : { role: user?.role }}
+            user={isDesktop ? { email: user?.email, role: sessionRole ?? undefined } : { role: sessionRole ?? undefined }}
             roleBadge={roleBadgeLabel}
             labels={{ openMenu: isDesktop && user?.email ? `${t('common.account')} ${user.email}` : t('common.account'), account: t('common.account') }}
             switcher={userMenuSwitcher}

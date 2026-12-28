@@ -2536,6 +2536,7 @@
     "title": "Exportar e importar"
   },
   "settings": {
+    "nav_empty": "No hay secciones de configuración disponibles para su rol.",
     "scope_banner": {
       "user": "Mi configuración — tus preferencias personales",
       "tenant": "Configuración del inquilino — valores predeterminados para todos en este inquilino",
@@ -3031,6 +3032,8 @@
   "auth": {
     "sign_in_title": "Inicie sesión en su cuenta",
     "checking": "Comprobando la sesión…",
+    "boot_error_title": "No pudimos confirmar su sesión",
+    "boot_error_body": "Algo salió mal al cargar su cuenta. Inténtelo de nuevo o cierre sesión y vuelva a iniciarla.",
     "email_label": "Correo electrónico",
     "password_label": "Contraseña",
     "signing_in": "Iniciando sesión...",
