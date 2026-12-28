@@ -194,7 +194,14 @@ export function resolveActiveNavId(
   for (const item of filterNavByRole(MAIN_NAV, role, can)) {
     if (item.subItems) {
       const active = item.subItems.find(isSubActive);
-      if (active) return resolveSubPath(active.path, currentPatientId);
+      if (active) {
+        const resolved = resolveSubPath(active.path, currentPatientId);
+        if (active.dynamicPath === 'patient-detail') {
+          const contextual = pathname.match(/^\/patients\/[^/]+\/(access|setup)(?:\/|$)/);
+          if (contextual) return `${resolved}/${contextual[1]}`;
+        }
+        return resolved;
+      }
       continue;
     }
     if (item.path === '/dashboard') {

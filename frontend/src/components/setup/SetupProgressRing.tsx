@@ -9,6 +9,8 @@ interface SetupProgressRingProps {
   stroke?: number;
   /** Optional center label override (defaults to the percentage). */
   label?: string;
+  /** Accessible name for the progressbar (defaults to the percentage label). */
+  ariaLabel?: string;
   className?: string;
 }
 
@@ -28,6 +30,7 @@ export const SetupProgressRing: React.FC<SetupProgressRingProps> = ({
   size = 64,
   stroke = 6,
   label,
+  ariaLabel,
   className = '',
 }) => {
   const ratio = Math.max(0, Math.min(1, value));
@@ -37,10 +40,19 @@ export const SetupProgressRing: React.FC<SetupProgressRingProps> = ({
   const pct = Math.round(ratio * 100);
   const done = ratio >= 1;
   const center = size / 2;
+  const display = label ?? `${pct}%`;
 
   return (
-    <div className={`relative inline-flex items-center justify-center ${className}`} style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="-rotate-90">
+    <div
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={pct}
+      aria-label={ariaLabel ?? display}
+      className={`relative inline-flex shrink-0 items-center justify-center ${className}`}
+      style={{ width: size, height: size }}
+    >
+      <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
         <circle
           cx={center}
           cy={center}
@@ -65,10 +77,11 @@ export const SetupProgressRing: React.FC<SetupProgressRingProps> = ({
         />
       </svg>
       <span
-        className="absolute text-[11px] font-bold text-brand-navy dark:text-dark-text tabular-nums"
+        aria-hidden="true"
+        className="absolute text-[11px] font-bold text-brand-navy tabular-nums dark:text-dark-text"
         style={{ fontSize: Math.max(10, size / 5) }}
       >
-        {label ?? `${pct}%`}
+        {display}
       </span>
     </div>
   );

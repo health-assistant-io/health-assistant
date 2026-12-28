@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageHeader, type BreadcrumbItem } from '../ui/PageHeader';
 import { SetupProgressRing } from './SetupProgressRing';
 import { SetupStepList, type SetupStepListView } from './SetupStepList';
+import { StepStatusBadge } from './StepStatusBadge';
 
 interface SetupLayoutProps {
   /** Localised wizard title (e.g. "Patient setup"). */
@@ -25,8 +26,9 @@ interface SetupLayoutProps {
 /**
  * Two-pane wizard shell shared by the patient setup wizard and the role
  * wizard. Left: a `Stepper` + completion ring. Right: the active step
- * panel (passed as children). Responsive: collapses to a single pane on
- * mobile with a back button.
+ * panel (passed as children). Responsive: below lg the full step list moves
+ * out of the content flow and a compact one-line progress replaces it, with
+ * the active step panel first.
  *
  * The shell owns no data; the parent wizard page fetches the checklist +
  * patient, manages active-step state, and renders the step panel via
@@ -45,26 +47,37 @@ export const SetupLayout: React.FC<SetupLayoutProps> = ({
   footer,
 }) => {
   const { t } = useTranslation();
+  const stepPanelRef = useRef<HTMLElement>(null);
+  const activeIndex = Math.max(0, steps.findIndex((step) => step.id === activeStepId));
+  const activeStep = steps[activeIndex];
+  const totalSteps = Math.max(1, steps.length);
+  const percent = Math.round(completion * 100);
+
+  useEffect(() => {
+    stepPanelRef.current?.focus({ preventScroll: true });
+  }, []);
+
   return (
     <>
       <PageHeader title={title} breadcrumbs={breadcrumbs} />
 
-      <div className="max-w-6xl mx-auto px-4 pb-16">
-        <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-6">
-          {/* Left pane: progress + stepper (sticky on desktop) */}
-          <aside className="lg:sticky lg:top-24 lg:self-start space-y-4">
-            <div className="rounded-2xl bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border p-4 shadow-xs">
-              <div className="flex items-center gap-3">
+      <div className="mx-auto w-full min-w-0 max-w-6xl px-2 pb-16 sm:px-4">
+        <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[320px_1fr]">
+          {/* Left pane: progress + full step list (desktop two-pane only;
+              hidden below lg so the active step panel stays first on phones). */}
+          <aside className="hidden min-w-0 space-y-4 lg:sticky lg:top-24 lg:block lg:self-start" data-testid="setup-sidebar">
+            <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-xs dark:border-dark-border dark:bg-dark-surface">
+              <div className="flex min-w-0 items-center gap-3">
                 <SetupProgressRing value={completion} size={56} />
-                <div>
+                <div className="min-w-0">
                   <p className="text-sm font-semibold text-brand-navy dark:text-dark-text">
-                    {t('setup.progress_complete', { percent: Math.round(completion * 100) })}
+                    {t('setup.progress_complete', { percent })}
                   </p>
                   <p className="text-xs text-muted-fg dark:text-dark-muted">{t('setup.required_steps')}</p>
                 </div>
               </div>
             </div>
-            <div className="rounded-2xl bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border p-3 shadow-xs">
+            <div className="min-w-0 rounded-2xl border border-gray-100 bg-white p-3 shadow-xs dark:border-dark-border dark:bg-dark-surface">
               <SetupStepList
                 steps={steps}
                 activeStepId={activeStepId}
@@ -75,10 +88,44 @@ export const SetupLayout: React.FC<SetupLayoutProps> = ({
           </aside>
 
           {/* Right pane: active step panel */}
-          <section className="rounded-2xl bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border p-6 shadow-xs min-h-[400px]">
+          <section
+            ref={stepPanelRef}
+            tabIndex={-1}
+            aria-label={title}
+            data-testid="setup-step-panel"
+            className="min-h-[400px] min-w-0 rounded-2xl border border-gray-100 bg-white p-4 shadow-xs focus:outline-none dark:border-dark-border dark:bg-dark-surface sm:p-6"
+          >
+            {/* Phone/tablet compact one-line progress (desktop keeps the aside) */}
+            <div
+              data-testid="setup-compact-progress"
+              role="status"
+              aria-live="polite"
+              className="mb-4 flex min-w-0 items-center gap-2.5 rounded-xl border border-gray-100 bg-gray-50 px-3 py-2 dark:border-dark-border dark:bg-dark-bg/40 lg:hidden"
+            >
+              <SetupProgressRing value={completion} size={28} stroke={4} />
+              <StepStatusBadge
+                completed={Boolean(activeStep?.completed)}
+                optional={Boolean(activeStep?.optional)}
+                compact
+              />
+              <p className="min-w-0 flex-1 truncate text-xs font-semibold text-brand-navy dark:text-dark-text">
+                {t('setup.step_progress', {
+                  current: activeIndex + 1,
+                  total: totalSteps,
+                  step: activeStep?.title ?? '',
+                })}
+              </p>
+              <span className="shrink-0 text-[11px] font-bold tabular-nums text-muted-fg dark:text-dark-muted">
+                {percent}%
+              </span>
+            </div>
+
             {children}
             {footer && (
-              <div className="mt-8 pt-6 border-t border-gray-100 dark:border-dark-border flex items-center justify-between gap-3">
+              <div
+                data-testid="setup-footer"
+                className="mt-6 flex min-w-0 flex-col gap-3 border-t border-gray-100 pt-4 dark:border-dark-border sm:mt-8 sm:pt-6"
+              >
                 {footer}
               </div>
             )}

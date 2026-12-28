@@ -221,7 +221,8 @@
     "unit": "Μονάδα",
     "another_patient": "άλλος ασθενής",
     "viewing_other_patient": "Προβολή εγγραφής για {{name}}",
-    "switch_patient": "Μετάβαση σε αυτόν τον ασθενή"
+    "switch_patient": "Μετάβαση σε αυτόν τον ασθενή",
+    "switch_patient_menu": "Αλλαγή ασθενή"
   },
   "nav": {
     "close_sidebar": "Κλείσιμο πλευρικής στήλης",
@@ -230,7 +231,8 @@
     "primary": "Κύρια πλοήγηση",
     "layer_app": "Εφαρμογή",
     "layer_switcher": "Επίπεδα πλοήγησης",
-    "open_sidebar": "Άνοιγμα πλευρικής γραμμής"
+    "open_sidebar": "Άνοιγμα πλευρικής γραμμής",
+    "open_group": "Άνοιγμα ομάδας πλοήγησης"
   },
   "footer": {
     "part_of": "Μέρος του",
@@ -373,7 +375,6 @@
     "delete_permanently": "Μόνιμη Διαγραφή",
     "failed_delete": "Αποτυχία διαγραφής ασθενούς.",
     "patient_not_found": "Ο ασθενής δεν βρέθηκε",
-    "patient_id": "ID Ασθενούς",
     "add_visit": "Προσθήκη Επίσκεψης",
     "personal_info": "Προσωπικές Πληροφορίες",
     "unknown": "Άγνωστο",
@@ -2246,6 +2247,11 @@
     "title": "Εξαγωγή & Εισαγωγή"
   },
   "settings": {
+    "scope_banner": {
+      "user": "Οι Ρυθμίσεις μου — οι προσωπικές σας προτιμήσεις",
+      "tenant": "Ρυθμίσεις Μισθωτή — προεπιλογές για όλους σε αυτόν τον μισθωτή",
+      "system": "Ρυθμίσεις Συστήματος — διαμόρφωση για όλο το σύστημα"
+    },
     "nav_profile": "Προφίλ",
     "nav_security": "Ασφάλεια",
     "nav_ai": "Ρύθμιση AI",
@@ -3351,6 +3357,7 @@
     "manual_undo": "Σήμανση ως μη ολοκληρωμένο",
     "manually_completed_hint": "Μηχανικά σημειωμένο ως ολοκληρωμένο",
     "progress_complete": "{{percent}}% ολοκληρωμένο",
+    "step_progress": "Βήμα {{current}} από {{total}} · {{step}}",
     "required_steps": "απαιτούμενα βήματα",
     "step_done": "{{done}}/{{total}} ολοκληρωμένα",
     "completed": "ολοκληρωμένο",

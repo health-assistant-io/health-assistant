@@ -145,51 +145,66 @@ function PatientSetupWizard() {
       groupLabel={t('setup.patient.group_label')}
       completion={checklist.completion}
       footer={
-        <>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={goPrevious}
-              disabled={currentIndex <= 0}
-              className="inline-flex items-center gap-1 px-3 py-2 text-sm font-semibold text-gray-600 dark:text-dark-muted rounded-xl hover:bg-gray-50 dark:hover:bg-dark-border/50 disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <ChevronLeft className="w-4 h-4" /> {t('setup.previous')}
-            </button>
-            {/* Minimize to popup badge */}
-            <button
-              type="button"
-              onClick={minimizeToPopup}
-              title={t('setup.minimize', 'Minimize')}
-              className="inline-flex items-center justify-center w-9 h-9 text-muted-fg hover:text-gray-600 dark:hover:text-dark-text rounded-xl hover:bg-gray-50 dark:hover:bg-dark-border/50"
-            >
-              <PanelRightClose className="w-4 h-4" />
-            </button>
-          </div>
-          <div className="flex items-center gap-2">
+        <div className="flex w-full min-w-0 flex-col gap-2" data-testid="wizard-footer">
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="wizard-status"
+            className="min-w-0 text-xs font-semibold leading-snug text-green-700 dark:text-green-400"
+          >
             {allComplete && (
-              <span className="inline-flex items-center gap-1 text-sm text-green-700 dark:text-green-400">
-                <CheckCircle2 className="w-4 h-4" /> {t('setup.all_complete')}
+              <span className="inline-flex min-w-0 items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 break-words">{t('setup.all_complete')}</span>
               </span>
             )}
-            {currentIndex < patientSteps.length - 1 ? (
-              <button
-                type="button"
-                onClick={goNext}
-                className="inline-flex items-center gap-1 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700"
-              >
-                {t('setup.next')} <ChevronRight className="w-4 h-4" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => navigate(`/patients/${patientId}`)}
-                className="inline-flex items-center gap-1 px-4 py-2 bg-green-700 text-white rounded-xl text-sm font-semibold hover:bg-green-700"
-              >
-                <CheckCircle2 className="w-4 h-4" /> {t('setup.finish')}
-              </button>
-            )}
           </div>
-        </>
+          <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1 sm:gap-2">
+              <button
+                type="button"
+                onClick={goPrevious}
+                disabled={currentIndex <= 0}
+                aria-label={t('setup.previous')}
+                className="inline-flex min-h-9 min-w-6 items-center gap-1 rounded-xl px-2 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 dark:text-dark-muted dark:hover:bg-dark-border/50 sm:px-3"
+              >
+                <ChevronLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">{t('setup.previous')}</span>
+              </button>
+              {/* Minimize to popup badge */}
+              <button
+                type="button"
+                onClick={minimizeToPopup}
+                aria-label={t('setup.minimize', 'Minimize')}
+                title={t('setup.minimize', 'Minimize')}
+                className="inline-flex size-9 min-h-6 min-w-6 items-center justify-center rounded-xl text-muted-fg hover:bg-gray-50 hover:text-gray-600 dark:hover:bg-dark-border/50 dark:hover:text-dark-text"
+              >
+                <PanelRightClose className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="flex min-w-0 items-center gap-2">
+              {currentIndex < patientSteps.length - 1 ? (
+                <button
+                  type="button"
+                  onClick={goNext}
+                  data-testid="wizard-primary-action"
+                  className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                >
+                  {t('setup.next')} <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => navigate(`/patients/${patientId}`)}
+                  data-testid="wizard-primary-action"
+                  className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700"
+                >
+                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> {t('setup.finish')}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
       }
     >
       <StepRenderer

@@ -764,7 +764,7 @@ const ExaminationDetail = () => {
                       <ChevronDown className={`w-4 h-4 transition-transform ${isActionsDropdownOpen ? 'rotate-180' : ''}`} />
                     </button>
                     {isActionsDropdownOpen && (
-                      <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-2xl shadow-2xl z-110 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+                      <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-2xl shadow-2xl z-[var(--ha-z-dropdown)] overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
                         {/* Add Results */}
                         <div className="p-2">
                           <button

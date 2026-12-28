@@ -155,6 +155,23 @@ describe('resolveActiveNavId', () => {
     expect(resolveActiveNavId('/organizations', '', undefined, 'ADMIN')).toBe('/organizations');
   });
 
+  it('deselects Overview on patient Access and Setup sub-routes and resolves their contextual ids', () => {
+    const overviewId = resolveSubPath('/patient-info', 42);
+    const accessId = resolveActiveNavId('/patients/42/access', '', 42, 'ADMIN');
+    const setupId = resolveActiveNavId('/patients/42/setup', '', 42, 'ADMIN');
+
+    expect(accessId).toBe('/patients/42/access');
+    expect(setupId).toBe('/patients/42/setup');
+    expect(accessId).not.toBe(overviewId);
+    expect(setupId).not.toBe(overviewId);
+    // Negative stale-overview fixture: an Overview active id would equal the
+    // detail path, which must never happen on Access or Setup.
+    expect(overviewId).toBe('/patients/42');
+    expect(resolveActiveNavId('/setup/wizard', '', 42, 'ADMIN')).toBeNull();
+    expect(resolveActiveNavId('/patients/42/access', '', 42, 'ADMIN')).not.toBe(overviewId);
+    expect(resolveActiveNavId('/patients/42/setup', '', 42, 'ADMIN')).not.toBe(overviewId);
+  });
+
   it('matches the catalogs workspace leaf regardless of type param', () => {
     expect(resolveActiveNavId('/catalogs', '')).toBe('/catalogs');
     expect(resolveActiveNavId('/catalogs', '?type=biomarker')).toBe('/catalogs');

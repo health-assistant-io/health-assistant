@@ -40,6 +40,21 @@ const LEVEL_LABEL_KEY: Record<SettingLevel, string> = {
   user: 'settings.level_user',
 };
 
+const SCOPE_BANNER: Record<SettingLevel, { key: string; fallback: string }> = {
+  system: {
+    key: 'settings.scope_banner.system',
+    fallback: 'System Settings — instance-wide configuration',
+  },
+  tenant: {
+    key: 'settings.scope_banner.tenant',
+    fallback: 'Tenant Settings — defaults for everyone in this tenant',
+  },
+  user: {
+    key: 'settings.scope_banner.user',
+    fallback: 'My Settings — your personal preferences',
+  },
+};
+
 /**
  * Categories whose USER-facing editing surface is a dedicated page. The
  * tiered definitions stay the storage/registry contract (admins still set the
@@ -225,9 +240,21 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     }
   };
 
+  const scopeBanner = SCOPE_BANNER[level];
+  const scopeBannerNode = (
+    <div
+      data-testid="settings-scope-banner"
+      role="note"
+      className="flex min-w-0 items-center gap-2 rounded-xl border border-[var(--as-border)] bg-[var(--as-surface)] px-3 py-2 text-xs font-semibold text-muted-fg dark:text-dark-muted"
+    >
+      <span className="min-w-0 break-words">{t(scopeBanner.key, scopeBanner.fallback)}</span>
+    </div>
+  );
+
   if (loading && definitions.length === 0) {
     return (
       <div className="space-y-6">
+        {scopeBannerNode}
         <PageHeader title={title} subtitle={subtitle} icon={icon} />
         <LoadingState variant="section" />
       </div>
@@ -237,6 +264,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   if (error && definitions.length === 0) {
     return (
       <div className="space-y-6">
+        {scopeBannerNode}
         <PageHeader title={title} subtitle={subtitle} icon={icon} />
         <div className="bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-red-100 dark:border-red-900/30 p-8 flex items-start gap-3">
           <AlertCircle className="w-5 h-5 text-red-700 dark:text-red-400 shrink-0 mt-0.5" />
@@ -272,6 +300,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
   return (
     <div className="space-y-6">
+      {scopeBannerNode}
       <PageHeader title={title} subtitle={subtitle} icon={icon} />
 
       {level === 'user' &&

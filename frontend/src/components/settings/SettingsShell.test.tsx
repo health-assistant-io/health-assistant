@@ -35,6 +35,23 @@ function renderShell() {
   );
 }
 
+describe('SettingsShell focused scope label (UX-ADM-T-32)', () => {
+  it('renders the phone/focused scope label from the header prop', () => {
+    render(
+      <MemoryRouter initialEntries={['/settings/general']}>
+        <Routes>
+          <Route
+            element={<SettingsShell nav={userSettingsNav} header={{ icon: userSettingsNav[0].icon, titleKey: 'settings.user_header', titleFallback: 'My Settings' }} />}
+          >
+            <Route path="/settings/general" element={<div>general</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId('settings-shell-scope')).toHaveTextContent('My Settings');
+  });
+});
+
 describe('SettingsShell nav permission gate', () => {
   beforeEach(() => {
     useAuthStore.setState({

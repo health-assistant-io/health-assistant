@@ -224,6 +224,25 @@ describe('SettingsPanel — language row reflects the running UI language', () =
   });
 });
 
+describe('SettingsPanel — focused scope banner (UX-ADM-T-32)', () => {
+  it('renders the level scope banner with localized copy for user, tenant and system', async () => {
+    await i18n.changeLanguage('en');
+    mockAllDefinitions();
+    const cases: Array<[ComponentProps<typeof SettingsPanel>['level'], RegExp]> = [
+      ['user', /My Settings — your personal preferences/],
+      ['tenant', /Tenant Settings — defaults for everyone in this tenant/],
+      ['system', /System Settings — instance-wide configuration/],
+    ];
+    for (const [level, text] of cases) {
+      const { unmount } = renderPanel({ level, title: 'Scope test' });
+      const banner = await screen.findByTestId('settings-scope-banner');
+      expect(banner).toHaveTextContent(text);
+      expect(banner).toHaveAttribute('role', 'note');
+      unmount();
+    }
+  });
+});
+
 describe('SettingsPanel — page key filters', () => {
   it('onlyKeys renders exactly the requested definitions', async () => {
     await i18n.changeLanguage('en');
