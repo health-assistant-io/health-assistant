@@ -221,7 +221,8 @@
     "unit": "Einheit",
     "another_patient": "ein anderer Patient",
     "viewing_other_patient": "Datensatz wird für {{name}} angezeigt",
-    "switch_patient": "Zu diesem Patienten wechseln"
+    "switch_patient": "Zu diesem Patienten wechseln",
+    "switch_patient_menu": "Patient wechseln"
   },
   "ai_chat": {
     "hitl": {
@@ -1042,7 +1043,8 @@
     "primary": "Hauptnavigation",
     "layer_app": "App",
     "layer_switcher": "Navigationsebenen",
-    "open_sidebar": "Seitenleiste öffnen"
+    "open_sidebar": "Seitenleiste öffnen",
+    "open_group": "Navigationsgruppe öffnen"
   },
   "sponsor": {
     "title": "Hilf Health Assistant zu wachsen"
@@ -1172,7 +1174,6 @@
     "delete_permanently": "Dauerhaft löschen",
     "failed_delete": "Patient konnte nicht gelöscht werden.",
     "patient_not_found": "Patient nicht gefunden",
-    "patient_id": "Patienten-ID",
     "add_visit": "Besuch hinzufügen",
     "active_on_day": "An diesem Tag aktiv",
     "click_to_view": "Zum Anzeigen klicken",
@@ -2523,6 +2524,11 @@
     "title": "Export & Import"
   },
   "settings": {
+    "scope_banner": {
+      "user": "Meine Einstellungen — Ihre persönlichen Präferenzen",
+      "tenant": "Mandanteneinstellungen — Standardwerte für alle in diesem Mandanten",
+      "system": "Systemeinstellungen — instanzweite Konfiguration"
+    },
     "nav_profile": "Profil",
     "nav_security": "Sicherheit",
     "nav_ai": "KI-Konfiguration",
@@ -3578,6 +3584,7 @@
       "group_label": "Dein Konto"
     },
     "next": "Weiter",
+    "save_and_continue": "Speichern und weiter",
     "previous": "Zurück",
     "finish": "Fertigstellen",
     "open_wizard": "Einrichtungsassistent öffnen",
@@ -3628,6 +3635,7 @@
     "manual_undo": "Als nicht erledigt markieren",
     "manually_completed_hint": "Manuell als erledigt markiert",
     "progress_complete": "{{percent}}% abgeschlossen",
+    "step_progress": "Schritt {{current}} von {{total}} · {{step}}",
     "required_steps": "erforderliche Schritte",
     "step_done": "{{done}}/{{total}} erledigt",
     "completed": "abgeschlossen",

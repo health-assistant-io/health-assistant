@@ -40,6 +40,16 @@
 
   --as-z-modal: 1000;
   --as-z-popover: 1050;
+
+  --ha-z-control: 50;
+  --ha-z-sticky: 450;
+  --ha-z-header: 500;
+  --ha-z-dropdown: 600;
+  --ha-z-overlay: 900;
+  --ha-z-sidebar: 950;
+  --ha-z-modal: 1000;
+  --ha-z-popover: 1050;
+  --ha-z-toast: 1200;
 }
 
 .dark {
@@ -79,4 +89,14 @@
 
   --as-z-modal: 1000;
   --as-z-popover: 1050;
+
+  --ha-z-control: 50;
+  --ha-z-sticky: 450;
+  --ha-z-header: 500;
+  --ha-z-dropdown: 600;
+  --ha-z-overlay: 900;
+  --ha-z-sidebar: 950;
+  --ha-z-modal: 1000;
+  --ha-z-popover: 1050;
+  --ha-z-toast: 1200;
 }

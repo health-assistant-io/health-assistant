@@ -364,7 +364,8 @@
     "unit": "Unité",
     "another_patient": "un autre patient",
     "viewing_other_patient": "Consultation de l'enregistrement de {{name}}",
-    "switch_patient": "Basculer vers ce patient"
+    "switch_patient": "Basculer vers ce patient",
+    "switch_patient_menu": "Changer de patient"
   },
   "ai_chat": {
     "hitl": {
@@ -1054,7 +1055,8 @@
     "primary": "Navigation principale",
     "layer_app": "Application",
     "layer_switcher": "Niveaux de navigation",
-    "open_sidebar": "Ouvrir la barre latérale"
+    "open_sidebar": "Ouvrir la barre latérale",
+    "open_group": "Ouvrir le groupe de navigation"
   },
   "sponsor": {
     "title": "Aidez Health Assistant à se développer"
@@ -1184,7 +1186,6 @@
     "delete_permanently": "Supprimer définitivement",
     "failed_delete": "Échec de la suppression du patient.",
     "patient_not_found": "Patient introuvable",
-    "patient_id": "Identifiant du patient",
     "add_visit": "Ajouter une visite",
     "personal_info": "Informations personnelles",
     "unknown": "Inconnu",
@@ -2535,6 +2536,11 @@
     "title": "Exporter et importer"
   },
   "settings": {
+    "scope_banner": {
+      "user": "Mes paramètres — vos préférences personnelles",
+      "tenant": "Paramètres du locataire — valeurs par défaut pour tous dans ce locataire",
+      "system": "Paramètres système — configuration à l’échelle de l’instance"
+    },
     "nav_profile": "Profil",
     "nav_security": "Sécurité",
     "nav_ai": "Configuration de l’IA",
@@ -3590,6 +3596,7 @@
       "group_label": "Votre compte"
     },
     "next": "Suivant",
+    "save_and_continue": "Enregistrer et continuer",
     "previous": "Précédent",
     "finish": "Terminer",
     "open_wizard": "Ouvrir l’assistant de configuration",
@@ -3640,6 +3647,7 @@
     "manual_undo": "Marquer comme non terminé",
     "manually_completed_hint": "Marqué manuellement comme terminé",
     "progress_complete": "{{percent}}% terminé",
+    "step_progress": "Étape {{current}} sur {{total}} · {{step}}",
     "required_steps": "étapes obligatoires",
     "step_done": "{{done}}/{{total}} terminés",
     "completed": "terminé",

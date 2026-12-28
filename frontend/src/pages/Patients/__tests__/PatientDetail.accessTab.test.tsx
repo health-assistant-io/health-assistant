@@ -121,6 +121,20 @@ describe('PatientDetail Access tab routing (plan D phase 2 UI)', () => {
     expect(screen.queryByTestId('allergy-summary')).not.toBeInTheDocument();
   });
 
+  it('renders the compact phone sub-header with tabs/actions and MRN/age identity chips without a separate toolbar', async () => {
+    renderAt('/patients/p1');
+
+    await screen.findByTestId('allergy-summary');
+    const subheader = screen.getByTestId('patient-detail-subheader');
+    expect(subheader).toBeInTheDocument();
+    expect(subheader).toContainElement(screen.getByRole('tablist', { name: 'a11y.patient_tabs' }));
+    expect(subheader).toContainElement(screen.getByTestId('patient-edit-action'));
+    expect(subheader).toContainElement(screen.getByTestId('patient-delete-action'));
+    expect(screen.getByTestId('patient-identity-chips')).toBeInTheDocument();
+    expect(screen.queryByText(/Patient ID/)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+  });
+
   it('switches between the tabs', async () => {
     const user = userEvent.setup();
     renderAt('/patients/p1');

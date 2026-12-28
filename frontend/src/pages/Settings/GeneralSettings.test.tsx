@@ -139,7 +139,7 @@ afterEach(() => {
 });
 
 describe('General settings page — user page subset', () => {
-  it('renders language, units, theme and date format', async () => {
+  it('renders language, units, theme and date format with the focused scope banner', async () => {
     mockDefinitions();
     renderPage(<GeneralSettings />);
 
@@ -147,6 +147,10 @@ describe('General settings page — user page subset', () => {
     expect(screen.getByText('Unit system')).toBeInTheDocument();
     expect(screen.getByText('Theme')).toBeInTheDocument();
     expect(screen.getByText('Date format')).toBeInTheDocument();
+    expect(screen.getByTestId('settings-scope-banner')).toHaveTextContent(
+      'My Settings — your personal preferences',
+    );
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });
 
   it('does not render the visualization keys', async () => {

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import api from '../../api/axios';
+import { usePatientStore } from './patientSlice';
 
 describe('tenantSwitchSlice', () => {
   beforeEach(() => {
@@ -69,6 +70,72 @@ describe('tenantSwitchSlice', () => {
     // State is still cleared — the stale banner must not linger.
     expect(useTenantSwitchStore.getState().switched).toBe(false);
     expect(localStorage.getItem('accessToken')).toBeNull();
+  });
+
+  it('exitTenant clears patient context synchronously before awaiting the exit API', async () => {
+    const syntheticPatient = {
+      id: 'p-stale',
+      name: { given: ['Synthetic'], family: 'Demo' },
+      gender: 'unknown',
+      mrn: 'DEMO-0001',
+      birth_date: '1990-01-01',
+    };
+    usePatientStore.setState({ currentPatient: syntheticPatient, patients: [syntheticPatient] });
+    let seenAtCall: { current: unknown; count: number } | null = null;
+    let resolvePost: (value: unknown) => void = () => {};
+    api.post = vi.fn(() => {
+      const state = usePatientStore.getState();
+      seenAtCall = { current: state.currentPatient, count: state.patients.length };
+      return new Promise((resolve) => {
+        resolvePost = resolve;
+      });
+    }) as any;
+
+    const { useTenantSwitchStore } = await import('./tenantSwitchSlice');
+    useTenantSwitchStore.getState().enterTenant(
+      { id: 't1', name: 'Acme', slug: 'acme', is_active: true, settings: {} } as any,
+      'orig-tenant'
+    );
+
+    const pending = useTenantSwitchStore.getState().exitTenant();
+    // Before the API resolves, the patient context is already cleared.
+    expect(seenAtCall).toEqual({ current: null, count: 0 });
+    expect(usePatientStore.getState().currentPatient).toBeNull();
+    expect(usePatientStore.getState().patients).toEqual([]);
+
+    resolvePost({
+      status: 200,
+      data: { token_type: 'bearer', expires_in: 3600, scoped_tenant_id: 'orig', original_tenant_id: 'orig', tenant: { id: 'orig', name: 'Orig' } },
+    });
+    await pending;
+    expect(usePatientStore.getState().currentPatient).toBeNull();
+  });
+
+  it('exitTenant clears patient context on rejection/catch/finally too', async () => {
+    const syntheticPatient = {
+      id: 'p-stale',
+      name: { given: ['Synthetic'], family: 'Demo' },
+      gender: 'unknown',
+      mrn: 'DEMO-0002',
+      birth_date: '1991-02-02',
+    };
+    usePatientStore.setState({ currentPatient: syntheticPatient, patients: [syntheticPatient] });
+    api.post = vi.fn(async () => {
+      // Even if something repopulated patient state during the failed request,
+      // the catch/finally path must clear it again.
+      usePatientStore.setState({ currentPatient: syntheticPatient, patients: [syntheticPatient] });
+      throw new Error('network down');
+    }) as any;
+
+    const { useTenantSwitchStore } = await import('./tenantSwitchSlice');
+    useTenantSwitchStore.getState().enterTenant(
+      { id: 't1', name: 'Acme', slug: 'acme', is_active: true, settings: {} } as any,
+      'orig-tenant'
+    );
+
+    await expect(useTenantSwitchStore.getState().exitTenant()).rejects.toBeDefined();
+    expect(usePatientStore.getState().currentPatient).toBeNull();
+    expect(usePatientStore.getState().patients).toEqual([]);
   });
 
   it('syncFromToken syncs switched state from session claims', async () => {

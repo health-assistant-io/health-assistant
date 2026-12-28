@@ -72,6 +72,8 @@ function SettingsShell({ nav, header }: SettingsShellProps) {
     activeNav?.focus();
   }, []);
 
+  const HeaderIcon = header?.icon;
+
   return (
     <div ref={rootRef} className="contents">
       <LibrarySettingsShell
@@ -87,6 +89,15 @@ function SettingsShell({ nav, header }: SettingsShellProps) {
             : undefined
         }
       >
+        {header && (
+          <div
+            data-testid="settings-shell-scope"
+            className="mb-3 flex min-w-0 items-center gap-2 text-xs font-bold uppercase tracking-wide text-muted-fg dark:text-dark-muted md:hidden"
+          >
+            {HeaderIcon && <HeaderIcon className="size-4 shrink-0" aria-hidden="true" />}
+            <span className="min-w-0 truncate">{t(header.titleKey, header.titleFallback)}</span>
+          </div>
+        )}
         <Outlet />
       </LibrarySettingsShell>
     </div>

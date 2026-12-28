@@ -367,7 +367,7 @@ export default function NotificationManagement() {
             >
               {tab.label}
               {tab.count !== undefined && tab.count > 0 && (
-                <span className="inline-flex items-center justify-center bg-red-500 text-white rounded-full text-[10px] w-4 h-4">
+                <span className="inline-flex items-center justify-center bg-red-600 text-white rounded-full text-[10px] w-4 h-4">
                   {tab.count > 9 ? '9+' : tab.count}
                 </span>
               )}
@@ -556,7 +556,7 @@ function InboxList({
     return (
       <div className="py-20 text-center bg-white dark:bg-dark-surface rounded-2xl border-2 border-dashed border-gray-100 dark:border-dark-border">
         <InboxIcon className="w-12 h-12 text-gray-200 mx-auto mb-4" />
-        <p className="text-gray-400">{t('notifications.empty')}</p>
+        <p className="text-gray-500 dark:text-dark-muted">{t('notifications.empty')}</p>
       </div>
     );
   }

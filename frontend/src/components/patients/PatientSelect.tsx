@@ -66,6 +66,7 @@ export const PatientSelect: React.FC<Props> = ({
       <div 
         className={containerClasses}
         onClick={() => setIsOpen(!isOpen)}
+        data-testid="patient-select-trigger"
       >
         {showIcon && (
           <div className="w-8 h-8 bg-blue-50 dark:bg-blue-900/30 rounded-lg flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0 shadow-xs border border-blue-100/20">
@@ -92,8 +93,8 @@ export const PatientSelect: React.FC<Props> = ({
       </div>
 
       {isOpen && (
-        <div className={`absolute z-600 w-72 mt-2 bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-2xl shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 ${align === 'right' ? 'right-0' : 'left-0'}`}>
-          <div className="p-3 border-b border-gray-50 dark:border-dark-border sticky top-0 bg-white/95 dark:bg-dark-surface/95 backdrop-blur-md z-10">
+        <div className={`absolute z-[var(--ha-z-dropdown)] w-72 mt-2 bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-2xl shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 ${align === 'right' ? 'right-0' : 'left-0'}`}>
+          <div className="p-3 border-b border-gray-50 dark:border-dark-border sticky top-0 bg-white/95 dark:bg-dark-surface/95 backdrop-blur-md z-[var(--ha-z-sticky)]">
             <div className="flex items-center justify-between mb-2 px-1">
               <span className="text-[10px] font-black text-muted-fg uppercase tracking-widest">{t('common.patients')}</span>
               <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 px-2 py-0.5 rounded-full">{patients.length} {t('common.total', { defaultValue: 'Total' })}</span>

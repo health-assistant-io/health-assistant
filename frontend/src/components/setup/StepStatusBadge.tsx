@@ -30,6 +30,7 @@ export const StepStatusBadge: React.FC<StepStatusBadgeProps> = ({
         className={`inline-flex items-center justify-center rounded-full bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 ${
           compact ? 'w-5 h-5' : 'w-6 h-6'
         }`}
+        role="img"
         aria-label={t('setup.completed')}
       >
         <Check className={compact ? 'w-3 h-3' : 'w-4 h-4'} strokeWidth={3} />
@@ -42,6 +43,7 @@ export const StepStatusBadge: React.FC<StepStatusBadgeProps> = ({
         className={`inline-flex items-center justify-center rounded-full border border-gray-200 text-muted-fg dark:border-dark-border dark:text-dark-muted/60 ${
           compact ? 'w-5 h-5' : 'w-6 h-6'
         }`}
+        role="img"
         aria-label={t('setup.optional')}
         title={t('setup.optional')}
       >
@@ -54,6 +56,7 @@ export const StepStatusBadge: React.FC<StepStatusBadgeProps> = ({
       className={`inline-flex items-center justify-center rounded-full border-2 border-blue-200 bg-blue-50 text-blue-600 dark:border-blue-900/50 dark:bg-blue-900/20 dark:text-blue-300 ${
         compact ? 'w-5 h-5' : 'w-6 h-6'
       }`}
+      role="img"
       aria-label={t('setup.to_do')}
     >
       {compact ? (

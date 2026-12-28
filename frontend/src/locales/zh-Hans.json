@@ -221,7 +221,8 @@
     "unit": "单位",
     "another_patient": "另一位患者",
     "viewing_other_patient": "正在查看 {{name}} 的记录",
-    "switch_patient": "切换到此患者"
+    "switch_patient": "切换到此患者",
+    "switch_patient_menu": "切换患者"
   },
   "ai_chat": {
     "hitl": {
@@ -1124,7 +1125,8 @@
     "primary": "主导航",
     "layer_app": "应用",
     "layer_switcher": "导航层级",
-    "open_sidebar": "打开侧边栏"
+    "open_sidebar": "打开侧边栏",
+    "open_group": "打开导航分组"
   },
   "patients": {
     "directory": "患者列表",
@@ -1175,7 +1177,6 @@
     "delete_permanently": "永久删除",
     "failed_delete": "删除患者失败。",
     "patient_not_found": "未找到患者",
-    "patient_id": "患者 ID",
     "add_visit": "添加就诊记录",
     "personal_info": "个人信息",
     "unknown": "未知",
@@ -2511,6 +2512,11 @@
     "title": "导出与导入"
   },
   "settings": {
+    "scope_banner": {
+      "user": "我的设置 — 您的个人偏好",
+      "tenant": "租户设置 — 此租户所有成员的默认值",
+      "system": "系统设置 — 实例级配置"
+    },
     "nav_profile": "个人资料",
     "nav_security": "安全",
     "nav_ai": "AI 配置",
@@ -3525,6 +3531,7 @@
       "group_label": "您的账户"
     },
     "next": "下一步",
+    "save_and_continue": "保存并继续",
     "previous": "上一步",
     "finish": "完成",
     "open_wizard": "打开设置向导",
@@ -3616,6 +3623,7 @@
     "open_full_wizard": "打开完整向导",
     "derived_hint": "此步骤会自动勾选。",
     "progress_complete": "已完成 {{percent}}%",
+    "step_progress": "第 {{current}} 步，共 {{total}} 步 · {{step}}",
     "required_steps": "必填步骤",
     "step_done": "已完成 {{done}}/{{total}}",
     "completed": "已完成",

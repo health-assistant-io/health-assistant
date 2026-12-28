@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, CheckCircle2, PanelRightClose } from 'lucide-react';
@@ -12,6 +12,7 @@ import { StepRenderer } from '../../components/setup/steps/StepRenderer';
 import { ManualCompleteToggle } from '../../components/setup/steps/ManualCompleteToggle';
 import type { SetupStepListView } from '../../components/setup/SetupStepList';
 import { resolveSection } from '../../components/setup/sections/registry';
+import { InlineSectionSaveContext, type InlineSaveHandler } from '../../components/setup/sections/_shared';
 import { useUIStore } from '../../store/slices/uiSlice';
 
 /**
@@ -38,6 +39,26 @@ function PatientSetupWizard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeStepId, setActiveStepId] = useState<string>('');
+  const [pendingAdvance, setPendingAdvance] = useState(false);
+  const inlineSaveRef = useRef<InlineSaveHandler | null>(null);
+  const pendingAdvanceRef = useRef(false);
+  const saveAttemptRef = useRef(0);
+
+  const registerSave = useCallback((handler: InlineSaveHandler | null) => {
+    inlineSaveRef.current = handler;
+  }, []);
+  const inlineSaveContext = useMemo(() => ({ registerSave }), [registerSave]);
+
+  const resetPendingAdvance = useCallback(() => {
+    pendingAdvanceRef.current = false;
+    saveAttemptRef.current += 1;
+    setPendingAdvance(false);
+  }, []);
+
+  useEffect(() => {
+    if (!activeStepId) return;
+    resetPendingAdvance();
+  }, [activeStepId, resetPendingAdvance]);
 
   // Load patient + checklist in parallel.
   const loadAll = useCallback(async () => {
@@ -56,6 +77,12 @@ function PatientSetupWizard() {
       setLoading(false);
     }
   }, [patientId, t]);
+
+  const retryLoad = () => {
+    setLoading(true);
+    setError(null);
+    void loadAll();
+  };
 
   useEffect(() => {
     loadAll();
@@ -104,12 +131,59 @@ function PatientSetupWizard() {
 
   const currentIndex = patientSteps.findIndex((s) => s.id === activeStepId);
   const goNext = () => {
+    resetPendingAdvance();
     if (currentIndex < patientSteps.length - 1) {
       setActiveStepId(patientSteps[currentIndex + 1].id);
     }
   };
   const goPrevious = () => {
-    if (currentIndex > 0) setActiveStepId(patientSteps[currentIndex - 1].id);
+    resetPendingAdvance();
+    if (currentIndex > 0) {
+      setActiveStepId(patientSteps[currentIndex - 1].id);
+    }
+  };
+  const selectStep = (stepId: string) => {
+    resetPendingAdvance();
+    setActiveStepId(stepId);
+  };
+
+  const activeSection = activeStep ? resolveSection(activeStep) : null;
+  const isInlineSaveStep = activeStep?.kind === 'inline_form' && activeSection !== null;
+
+  const handleInlineSaved = () => {
+    void loadAll();
+    if (pendingAdvanceRef.current) {
+      goNext();
+    }
+  };
+
+  const triggerInlineSaveAndContinue = () => {
+    if (pendingAdvanceRef.current) return;
+    const saveHandler = inlineSaveRef.current;
+    if (!saveHandler) {
+      goNext();
+      return;
+    }
+    pendingAdvanceRef.current = true;
+    setPendingAdvance(true);
+    const attemptId = saveAttemptRef.current + 1;
+    saveAttemptRef.current = attemptId;
+    const clearPendingIfSameAttempt = () => {
+      if (saveAttemptRef.current === attemptId && pendingAdvanceRef.current) {
+        pendingAdvanceRef.current = false;
+        setPendingAdvance(false);
+      }
+    };
+    try {
+      Promise.resolve(saveHandler())
+        .catch((err) => {
+          console.error('Failed to save inline step', err);
+        })
+        .finally(clearPendingIfSameAttempt);
+    } catch (err) {
+      console.error('Failed to save inline step', err);
+      clearPendingIfSameAttempt();
+    }
   };
 
   if (loading) {
@@ -117,14 +191,24 @@ function PatientSetupWizard() {
   }
   if (error || !patient || !checklist || !activeStep) {
     return (
-      <div className="max-w-md mx-auto py-20 text-center">
+      <div className="max-w-md mx-auto py-20 text-center space-y-4">
         <p className="text-muted-fg dark:text-dark-muted">{error ?? t('common.not_found', 'Not found.')}</p>
-        <button
-          onClick={() => navigate(`/patients/${patientId}`)}
-          className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold"
-        >
-          {t('common.back', 'Back')}
-        </button>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <button
+            type="button"
+            onClick={retryLoad}
+            className="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700"
+          >
+            {t('common.retry', 'Retry')}
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate(`/patients/${patientId}`)}
+            className="px-4 py-2 rounded-xl text-sm font-semibold border border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface text-gray-700 dark:text-dark-text hover:bg-gray-50 dark:hover:bg-dark-border/50"
+          >
+            {t('common.back', 'Back')}
+          </button>
+        </div>
       </div>
     );
   }
@@ -141,72 +225,104 @@ function PatientSetupWizard() {
       ]}
       steps={stepperSteps}
       activeStepId={activeStepId}
-      onSelectStep={setActiveStepId}
+      onSelectStep={selectStep}
       groupLabel={t('setup.patient.group_label')}
       completion={checklist.completion}
       footer={
-        <>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={goPrevious}
-              disabled={currentIndex <= 0}
-              className="inline-flex items-center gap-1 px-3 py-2 text-sm font-semibold text-gray-600 dark:text-dark-muted rounded-xl hover:bg-gray-50 dark:hover:bg-dark-border/50 disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <ChevronLeft className="w-4 h-4" /> {t('setup.previous')}
-            </button>
-            {/* Minimize to popup badge */}
-            <button
-              type="button"
-              onClick={minimizeToPopup}
-              title={t('setup.minimize', 'Minimize')}
-              className="inline-flex items-center justify-center w-9 h-9 text-muted-fg hover:text-gray-600 dark:hover:text-dark-text rounded-xl hover:bg-gray-50 dark:hover:bg-dark-border/50"
-            >
-              <PanelRightClose className="w-4 h-4" />
-            </button>
-          </div>
-          <div className="flex items-center gap-2">
+        <div className="flex w-full min-w-0 flex-col gap-2" data-testid="wizard-footer">
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="wizard-status"
+            className="min-w-0 text-xs font-semibold leading-snug text-green-700 dark:text-green-400"
+          >
             {allComplete && (
-              <span className="inline-flex items-center gap-1 text-sm text-green-700 dark:text-green-400">
-                <CheckCircle2 className="w-4 h-4" /> {t('setup.all_complete')}
+              <span className="inline-flex min-w-0 items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 break-words">{t('setup.all_complete')}</span>
               </span>
             )}
-            {currentIndex < patientSteps.length - 1 ? (
-              <button
-                type="button"
-                onClick={goNext}
-                className="inline-flex items-center gap-1 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700"
-              >
-                {t('setup.next')} <ChevronRight className="w-4 h-4" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => navigate(`/patients/${patientId}`)}
-                className="inline-flex items-center gap-1 px-4 py-2 bg-green-700 text-white rounded-xl text-sm font-semibold hover:bg-green-700"
-              >
-                <CheckCircle2 className="w-4 h-4" /> {t('setup.finish')}
-              </button>
-            )}
           </div>
-        </>
+          <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1 sm:gap-2">
+              <button
+                type="button"
+                onClick={goPrevious}
+                disabled={currentIndex <= 0}
+                aria-label={t('setup.previous')}
+                className="inline-flex min-h-9 min-w-6 items-center gap-1 rounded-xl px-2 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 dark:text-dark-muted dark:hover:bg-dark-border/50 sm:px-3"
+              >
+                <ChevronLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">{t('setup.previous')}</span>
+              </button>
+              {/* Minimize to popup badge */}
+              <button
+                type="button"
+                onClick={minimizeToPopup}
+                aria-label={t('setup.minimize', 'Minimize')}
+                title={t('setup.minimize', 'Minimize')}
+                className="inline-flex size-9 min-h-6 min-w-6 items-center justify-center rounded-xl text-muted-fg hover:bg-gray-50 hover:text-gray-600 dark:hover:bg-dark-border/50 dark:hover:text-dark-text"
+              >
+                <PanelRightClose className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="flex min-w-0 items-center gap-2">
+              {currentIndex < patientSteps.length - 1 ? (
+                isInlineSaveStep ? (
+                  <button
+                    type="button"
+                    onClick={triggerInlineSaveAndContinue}
+                    disabled={pendingAdvance}
+                    data-testid="wizard-primary-action"
+                    data-primary-action="true"
+                    className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {t('setup.save_and_continue')} <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={goNext}
+                    data-testid="wizard-primary-action"
+                    data-primary-action="true"
+                    className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                  >
+                    {t('setup.next')} <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                )
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => navigate(`/patients/${patientId}`)}
+                  data-testid="wizard-primary-action"
+                  data-primary-action="true"
+                  className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700"
+                >
+                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> {t('setup.finish')}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
       }
     >
-      <StepRenderer
-        step={activeStep}
-        title={stepTitle}
-        onNavigate={(route) => {
-          navigate(route);
-          setSetupDrawerEntity('patient', patientId);
-          setSetupDrawerOpen(true);
-        }}
-        renderInlineForm={(step) => {
-          const entry = resolveSection(step);
-          if (!entry) return null;
-          const { Component, field } = entry;
-          return <Component patient={patient} activeField={field} onSaved={loadAll} />;
-        }}
-      />
+      <InlineSectionSaveContext.Provider value={inlineSaveContext}>
+        <StepRenderer
+          step={activeStep}
+          title={stepTitle}
+          onNavigate={(route) => {
+            navigate(route);
+            setSetupDrawerEntity('patient', patientId);
+            setSetupDrawerOpen(true);
+          }}
+          renderInlineForm={(step) => {
+            const entry = resolveSection(step);
+            if (!entry) return null;
+            const { Component, field } = entry;
+            return <Component patient={patient} activeField={field} onSaved={handleInlineSaved} />;
+          }}
+        />
+      </InlineSectionSaveContext.Provider>
 
       <div className="pt-2 border-t border-gray-100 dark:border-dark-border mt-2">
         <ManualCompleteToggle

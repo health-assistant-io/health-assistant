@@ -40,7 +40,7 @@ export const SetupStepList: React.FC<SetupStepListProps> = ({
 }) => {
   const { t } = useTranslation();
   return (
-    <nav className="space-y-1" aria-label={t('common.setup_steps')}>
+    <nav className="space-y-1" aria-label={t('common.setup_steps')} data-testid="setup-step-list">
       {groupLabel && (
         <p className="px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-fg dark:text-dark-muted">
           {groupLabel}

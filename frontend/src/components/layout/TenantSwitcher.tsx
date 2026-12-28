@@ -6,7 +6,6 @@ import { useNavigate } from 'react-router-dom';
 import { useTenantStore } from '../../store/slices/tenantSlice';
 import { useAuthStore } from '../../store/slices/authSlice';
 import { useTenantSwitchStore, performTenantSwitch } from '../../store/slices/tenantSwitchSlice';
-import { usePatientStore } from '../../store/slices/patientSlice';
 import type { Tenant } from '../../services/tenantService';
 
 interface Props {
@@ -19,7 +18,6 @@ export const TenantSwitcher: React.FC<Props> = ({ className = '' }) => {
   const { user } = useAuthStore();
   const { currentTenant, tenants, loadTenants, setCurrentTenant, isLoadingList } = useTenantStore();
   const { switched, scopedTenant, exitTenant } = useTenantSwitchStore();
-  const clearPatientContext = usePatientStore((s) => s.clearPatientContext);
 
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -82,7 +80,6 @@ export const TenantSwitcher: React.FC<Props> = ({ className = '' }) => {
 
       await performTenantSwitch(tenant.id);
       setCurrentTenant(tenant);
-      clearPatientContext();
       toast.success(
         t('common.tenant_switched_to', { defaultValue: 'Switched to {{name}}', name: tenant.name }),
       );
@@ -106,7 +103,6 @@ export const TenantSwitcher: React.FC<Props> = ({ className = '' }) => {
       window.location.href = '/login';
       return;
     }
-    clearPatientContext();
     setIsOpen(false);
     navigate('/', { replace: true });
     toast.success(t('common.tenant_exited', { defaultValue: 'Exited tenant view' }));
@@ -153,9 +149,9 @@ export const TenantSwitcher: React.FC<Props> = ({ className = '' }) => {
       </div>
 
       {isOpen && (
-        <div className="absolute right-0 z-600 w-80 mt-2 bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-2xl shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+        <div className="absolute right-0 z-[var(--ha-z-dropdown)] w-80 mt-2 bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-2xl shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
           {/* Search header */}
-          <div className="p-3 border-b border-gray-50 dark:border-dark-border sticky top-0 bg-white/95 dark:bg-dark-surface/95 backdrop-blur-md z-10">
+          <div className="p-3 border-b border-gray-50 dark:border-dark-border sticky top-0 bg-white/95 dark:bg-dark-surface/95 backdrop-blur-md z-[var(--ha-z-sticky)]">
             <div className="flex items-center justify-between mb-2 px-1">
               <span className="text-[10px] font-black text-muted-fg uppercase tracking-widest">
                 {t('common.tenants', { defaultValue: 'Tenants' })}

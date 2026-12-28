@@ -36,11 +36,12 @@ function Header({ focused = false }: HeaderProps) {
   // instead of being starved into a sliver by low-value chrome. Full identity
   // (name/email) stays in the menu panel; email returns to the trigger at lg+.
   const isDesktop = useIsDesktop();
-  const { setPatients, setCurrentPatient } = usePatientStore();
+  const { setPatients, setCurrentPatient, clearPatientContext } = usePatientStore();
   const { language, setLanguage, theme, setTheme } = useSettingsStore();
   const loadCurrentTenant = useTenantStore((s) => s.loadCurrentTenant);
   const clearTenant = useTenantStore((s) => s.clear);
-  
+  const currentTenant = useTenantStore((s) => s.currentTenant);
+
   const sidebarOpen = useUIStore(state => state.sidebarOpen);
   const toggleSidebar = useUIStore(state => state.toggleSidebar);
   const toggleAIDrawer = useUIStore(state => state.toggleAIDrawer);
@@ -54,7 +55,7 @@ function Header({ focused = false }: HeaderProps) {
     if (pageHeaderConfig?.title) return pageHeaderConfig.title;
     const path = location.pathname;
     if (path === '/' || path === '/dashboard') return t('common.dashboard');
-    return 'Health Assistant';
+    return t('common.app_name', 'Health Assistant');
   };
 
   // Load the current tenant's display name whenever the user changes
@@ -69,6 +70,7 @@ function Header({ focused = false }: HeaderProps) {
   }, [user?.tenant_id, loadCurrentTenant, clearTenant]);
 
   const switched = useTenantSwitchStore((s) => s.switched);
+  const scopedTenant = useTenantSwitchStore((s) => s.scopedTenant);
 
   useEffect(() => {
     const fetchPatients = async () => {
@@ -78,14 +80,14 @@ function Header({ focused = false }: HeaderProps) {
         const response = await listPatients(undefined, 100);
         const items = response.items || [];
         setPatients(items);
-        
+
         // Refresh or auto-select patient
         if (items.length > 0) {
           const current = usePatientStore.getState().currentPatient;
-          
+
           // Logic 1: If current user is linked to a patient, that patient MUST be the context
           const linkedPatient = items.find((p: any) => p.user_id === user?.id);
-          
+
           if (linkedPatient) {
             if (!current || current.id !== linkedPatient.id) {
               setCurrentPatient(linkedPatient);
@@ -104,13 +106,13 @@ function Header({ focused = false }: HeaderProps) {
           if (!current && (items.length === 1 || window.__HA_SCREENSHOT_CAPTURE__)) {
             setCurrentPatient(items[0]);
           }
-          
+
           // Update existing currentPatient data if it was already correct
           if (current) {
             const latest = items.find(p => p.id === current.id);
             if (latest) {
               // Update if there are meaningful differences
-              if (latest.mrn !== current.mrn || 
+              if (latest.mrn !== current.mrn ||
                   latest.birth_date !== current.birth_date ||
                   JSON.stringify(latest.name) !== JSON.stringify(current.name)) {
                 setCurrentPatient(latest);
@@ -123,11 +125,15 @@ function Header({ focused = false }: HeaderProps) {
         }
       } catch (error) {
         console.error("Failed to fetch patients for header dropdown:", error);
+        // Tenant boundary fail-closed: a failed/offline patient fetch must not
+        // leave a stale patient context from another tenant in memory. This is
+        // an in-memory clear only — queued offline drafts/outbox stay intact.
+        clearPatientContext();
       }
     };
-    
+
     fetchPatients();
-  }, [user?.tenant_id, setPatients, setCurrentPatient, switched]); // Re-fetch when user tenant or switched status changes
+  }, [user?.tenant_id, setPatients, setCurrentPatient, clearPatientContext, switched]); // Re-fetch when user tenant or switched status changes
 
   // Sync pill state (offline flag + Dexie outbox queue) — the same
   // signals the standalone SyncIndicator renders, mapped to the shared
@@ -157,13 +163,47 @@ function Header({ focused = false }: HeaderProps) {
     { id: '/about', label: t('common.about'), icon: Info },
   ];
 
+  const isAdminChrome = focused && location.pathname.startsWith('/admin/');
+  const scopeLabel = location.pathname.startsWith('/admin/system')
+    ? t('settings.system_title')
+    : location.pathname.startsWith('/admin/tenant')
+      ? t('settings.tenant_title')
+      : t('settings.user_header');
+  const tenantDisplayName = switched
+    ? (scopedTenant?.name ?? '—')
+    : (currentTenant?.name ?? (user?.role === 'SYSTEM_ADMIN' ? t('common.system_admin') : '—'));
+
+  const userMenuSwitcher = (
+    <div className="flex flex-col gap-2">
+      <TenantSwitcher className="w-full" />
+      {!isAdminChrome && (
+        <div className="space-y-1 sm:hidden">
+          <p className="px-1 text-[11px] font-semibold text-muted-fg dark:text-dark-muted">
+            {t('common.switch_patient_menu', 'Switch patient')}
+          </p>
+          <PatientSelect className="border-none bg-transparent shadow-none" align="right" />
+        </div>
+      )}
+    </div>
+  );
+
   if (focused) {
     return (
-      <header className="sticky top-0 z-500 flex items-center justify-between gap-3 border-b border-[var(--as-border)] bg-[var(--as-surface)] px-4 py-2 shadow-xs safe-top md:px-6">
-        <div className="flex min-w-0 items-center gap-3">
+      <header className="sticky top-0 z-[var(--ha-z-header)] flex min-w-0 items-center justify-between gap-2 border-b border-[var(--as-border)] bg-[var(--as-surface)] px-2 py-2 shadow-xs safe-top sm:gap-3 sm:px-4 md:px-6">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2 xl:gap-3">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            aria-label={t('common.back')}
+            title={t('common.back')}
+            className="inline-flex size-9 min-h-6 min-w-6 shrink-0 items-center justify-center rounded-[var(--as-radius)] text-[var(--as-muted-fg)] transition-colors hover:bg-[var(--as-secondary)] hover:text-[var(--as-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)] sm:hidden"
+          >
+            <ArrowLeft className="size-5" aria-hidden="true" />
+          </button>
           <Link
             to="/"
-            className="flex min-w-0 items-center gap-2 rounded-[var(--as-radius)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+            aria-label={t('common.app_name', 'Health Assistant')}
+            className="hidden min-w-0 items-center gap-2 rounded-[var(--as-radius)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)] sm:inline-flex"
           >
             <img
               src="/icon.png"
@@ -171,26 +211,69 @@ function Header({ focused = false }: HeaderProps) {
               alt=""
               aria-hidden="true"
             />
-            <span className="truncate text-sm font-semibold text-[var(--as-fg)]">
+            <span className="hidden truncate text-sm font-semibold text-[var(--as-fg)] 2xl:inline">
               {t('common.app_name', 'Health Assistant')}
             </span>
           </Link>
-          <LayerSwitcher />
-        </div>
-        <div className="flex items-center gap-2 md:gap-3">
-          <div className="hidden sm:flex">
-            <PatientSelect />
+          <div className="hidden min-w-0 sm:flex">
+            <LayerSwitcher />
           </div>
+          {(pageHeaderConfig?.title || focused) && (
+            <div className="flex min-w-0 flex-1 items-center gap-2" data-testid="focused-header-title">
+              {pageHeaderConfig?.icon && (
+                <span className="hidden size-7 shrink-0 items-center justify-center overflow-hidden rounded-[var(--as-radius)] bg-[var(--as-primary-tint)] text-[var(--as-primary)] sm:inline-flex [&>svg]:size-4" aria-hidden="true">
+                  {isValidElement(pageHeaderConfig.icon) && pageHeaderConfig.icon.type === 'img'
+                    ? pageHeaderConfig.icon
+                    : cloneElement(pageHeaderConfig.icon as ReactElement, { className: 'size-4' })}
+                </span>
+              )}
+              <div className="min-w-0 flex-1">
+                {pageHeaderConfig?.title && (
+                  <p className="truncate text-sm font-semibold leading-tight text-[var(--as-fg)]">
+                    {pageHeaderConfig.title}
+                  </p>
+                )}
+                {pageHeaderConfig?.subtitle && (
+                  <div className="hidden truncate text-[11px] leading-tight text-[var(--as-muted-fg)] sm:block">
+                    {pageHeaderConfig.subtitle}
+                  </div>
+                )}
+                {pageHeaderConfig?.breadcrumbs && pageHeaderConfig.breadcrumbs.length > 0 && (
+                  <div className="hidden lg:block" data-testid="focused-header-breadcrumbs">
+                    <Breadcrumbs
+                      items={pageHeaderConfig.breadcrumbs}
+                      currentLabel={pageHeaderConfig.title}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-2 xl:gap-3">
+          {isAdminChrome ? (
+            <div className="hidden min-w-0 items-center gap-1 md:flex md:gap-1.5 xl:gap-2" data-testid="admin-header-context">
+              <span className="min-w-0 max-w-[4.5rem] truncate text-xs font-bold text-[var(--as-fg)] lg:max-w-[10rem] 2xl:max-w-[12rem]" data-testid="admin-header-tenant">
+                {tenantDisplayName}
+              </span>
+              <span className="inline-flex shrink-0 items-center rounded-full border border-[var(--as-border)] bg-[var(--as-background,var(--as-surface))] px-2 py-0.5 text-[10px] font-semibold text-[var(--as-muted-fg)]" data-testid="admin-header-role">
+                {roleBadgeLabel}
+              </span>
+              <span className="inline-flex shrink-0 items-center rounded-full bg-[var(--as-primary-tint)] px-2 py-0.5 text-[10px] font-bold text-[var(--as-primary-on-tint)]" data-testid="admin-header-scope">
+                {scopeLabel}
+              </span>
+            </div>
+          ) : (
+            <div className="hidden min-w-0 sm:flex sm:max-w-[9rem] md:max-w-[11rem] lg:max-w-none">
+              <PatientSelect />
+            </div>
+          )}
           <NotificationBell />
           <UserMenu
             user={isDesktop ? { email: user?.email, role: user?.role } : { role: user?.role }}
             roleBadge={roleBadgeLabel}
             labels={{ openMenu: isDesktop && user?.email ? `${t('common.account')} ${user.email}` : t('common.account'), account: t('common.account') }}
-            switcher={
-              <div className="flex flex-col gap-2">
-                <TenantSwitcher className="w-full" />
-              </div>
-            }
+            switcher={userMenuSwitcher}
             status={menuStatus}
             language={language}
             onLanguageChange={setLanguage}
@@ -215,8 +298,8 @@ function Header({ focused = false }: HeaderProps) {
   }
 
   return (
-    <header className="bg-white dark:bg-dark-surface border-b border-gray-100 dark:border-dark-border px-4 md:px-6 py-2 md:py-2.5 safe-top flex items-center justify-between z-500 sticky top-0 shadow-xs transition-all duration-300">
-      <div className="flex items-center space-x-2 md:space-x-4 min-w-0">
+    <header className="bg-white dark:bg-dark-surface border-b border-gray-100 dark:border-dark-border px-2 sm:px-4 md:px-6 py-2 md:py-2.5 safe-top flex min-w-0 items-center justify-between gap-2 z-[var(--ha-z-header)] sticky top-0 shadow-xs transition-all duration-300 motion-reduce:transition-none">
+      <div className="flex items-center space-x-1 sm:space-x-2 md:space-x-4 min-w-0">
         {/* Mobile/Tablet Sidebar Toggle */}
         <button
           type="button"
@@ -224,17 +307,32 @@ function Header({ focused = false }: HeaderProps) {
           aria-label={sidebarOpen ? t('nav.close_sidebar') : t('nav.open_sidebar')}
           aria-expanded={sidebarOpen}
           aria-controls="app-sidebar-nav"
-          className="lg:hidden p-2 -ml-2 text-muted-fg hover:text-gray-600 dark:text-dark-muted dark:hover:text-dark-text transition-colors shrink-0"
+          className="lg:hidden p-2 -ml-2 text-muted-fg hover:text-gray-600 dark:text-dark-muted dark:hover:text-dark-text transition-colors shrink-0 inline-flex min-h-6 min-w-6 items-center justify-center"
         >
           {sidebarOpen ? <X className="h-6 w-6" aria-hidden="true" /> : <Menu className="h-6 w-6" aria-hidden="true" />}
         </button>
 
+        {/* Phone back affordance when the page declares one (WCAG 2.5.8 ≥24×24). */}
+        {pageHeaderConfig?.showBackButton && (
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            title={t('common.back')}
+            aria-label={t('common.back')}
+            data-testid="phone-back-button"
+            className="sm:hidden inline-flex size-9 min-h-6 min-w-6 shrink-0 items-center justify-center rounded-xl text-muted-fg hover:text-blue-600 dark:hover:text-blue-400 transition-colors hover:bg-gray-50 dark:hover:bg-dark-surface"
+          >
+            <ArrowLeft className="w-5 h-5" aria-hidden="true" />
+          </button>
+        )}
+
         {/* Dynamic Header Section (Title/Icon/Back) — hidden on phones where
-            there is no room for a title; truncates (never wraps) from sm up. */}
+            the page's own PageHeader renders the visible title; truncates
+            (never wraps) from sm up. */}
         <div className="hidden sm:flex items-center bg-gray-50/50 dark:bg-dark-bg/30 p-1.5 pr-3 sm:pr-4 rounded-2xl border border-gray-100/50 dark:border-dark-border/20 backdrop-blur-xs shadow-xs min-w-0 sm:min-w-32 max-w-sm sm:max-w-md">
           {pageHeaderConfig?.showBackButton && (
             <>
-              <button 
+              <button
                 type="button"
                 onClick={() => navigate(-1)}
                 className="hidden sm:flex w-9 h-9 items-center justify-center text-muted-fg hover:text-blue-600 dark:hover:text-blue-400 transition-all hover:bg-white dark:hover:bg-dark-surface rounded-xl active:scale-90 group/back ml-0.5 shrink-0"
@@ -260,8 +358,8 @@ function Header({ focused = false }: HeaderProps) {
             <div className="flex flex-col min-w-0">
               {pageHeaderConfig?.breadcrumbs && (
                 <div className="hidden lg:block">
-                  <Breadcrumbs 
-                    items={pageHeaderConfig.breadcrumbs} 
+                  <Breadcrumbs
+                    items={pageHeaderConfig.breadcrumbs}
                     currentLabel={pageHeaderConfig.title}
                   />
                 </div>
@@ -270,7 +368,7 @@ function Header({ focused = false }: HeaderProps) {
                 {getPageTitle()}
               </p>
               {pageHeaderConfig?.subtitle && (
-                <div className="hidden md:block truncate text-muted-fg dark:text-dark-muted text-[9px] font-bold uppercase tracking-[0.2em] mt-1 leading-normal" title={typeof pageHeaderConfig.subtitle === 'string' ? pageHeaderConfig.subtitle : undefined}>
+                <div className="hidden sm:block truncate text-muted-fg dark:text-dark-muted text-[9px] font-bold uppercase tracking-[0.2em] mt-1 leading-normal [&_[data-patient-age-chip]]:hidden" title={typeof pageHeaderConfig.subtitle === 'string' ? pageHeaderConfig.subtitle : undefined}>
                   {pageHeaderConfig.subtitle}
                 </div>
               )}
@@ -280,11 +378,11 @@ function Header({ focused = false }: HeaderProps) {
       </div>
 
       {/* Right Section: Global Tools ONLY (Actions moved to Toolbar) */}
-      <div className="flex items-center space-x-2 md:space-x-4">
+      <div className="flex min-w-0 shrink-0 items-center space-x-1 sm:space-x-2 md:space-x-4">
         {/* Mobile Search Toggle */}
         <button
           type="button"
-          className={`md:hidden p-2 transition-colors relative ${pageSearchTerm && !isSearchLauncherOpen ? 'text-blue-600 dark:text-blue-400' : 'text-muted-fg hover:text-fg'}`}
+          className={`md:hidden p-2 transition-colors relative inline-flex min-h-6 min-w-6 items-center justify-center ${pageSearchTerm && !isSearchLauncherOpen ? 'text-blue-600 dark:text-blue-400' : 'text-muted-fg hover:text-fg'}`}
           onClick={() => useUIStore.getState().setSearchLauncherOpen(true)}
           aria-label={t('common.search')}
           title={t('common.search')}
@@ -348,10 +446,10 @@ function Header({ focused = false }: HeaderProps) {
             )}
           </div>
 
-          <button 
+          <button
             type="button"
             onClick={() => isMobile ? navigate('/ai-assistant') : toggleAIDrawer()}
-            className="relative p-2 text-indigo-600 hover:text-indigo-600 dark:text-indigo-400 dark:hover:text-indigo-400 transition-all hover:scale-110 active:scale-95"
+            className="relative p-2 text-indigo-600 hover:text-indigo-600 dark:text-indigo-400 dark:hover:text-indigo-400 transition-all hover:scale-110 active:scale-95 inline-flex min-h-6 min-w-6 items-center justify-center"
             title={t('common.ai_assistant')}
             aria-label={t('common.ai_assistant')}
           >
@@ -368,16 +466,7 @@ function Header({ focused = false }: HeaderProps) {
             user={isDesktop ? { email: user?.email, role: user?.role } : { role: user?.role }}
             roleBadge={roleBadgeLabel}
             labels={{ openMenu: isDesktop && user?.email ? `${t('common.account')} ${user.email}` : t('common.account'), account: t('common.account') }}
-            switcher={
-              <div className="flex flex-col gap-2">
-                {/* Tenant Switcher — always in the user menu */}
-                <TenantSwitcher className="w-full" />
-                {/* Mobile/Compact Patient Selector in Menu */}
-                <div className="sm:hidden">
-                  <PatientSelect className="border-none bg-transparent shadow-none" align="right" />
-                </div>
-              </div>
-            }
+            switcher={userMenuSwitcher}
             status={menuStatus}
             language={language}
             onLanguageChange={setLanguage}

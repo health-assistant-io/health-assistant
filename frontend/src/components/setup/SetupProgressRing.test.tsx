@@ -33,4 +33,12 @@ describe('SetupProgressRing', () => {
     expect(screen.getByText('Done')).toBeInTheDocument();
     expect(screen.queryByText('30%')).not.toBeInTheDocument();
   });
+
+  it('exposes progressbar semantics and remembers the accessible name', () => {
+    render(<SetupProgressRing value={0.42} ariaLabel="Setup completion" />);
+    const bar = screen.getByRole('progressbar', { name: 'Setup completion' });
+    expect(bar).toHaveAttribute('aria-valuemin', '0');
+    expect(bar).toHaveAttribute('aria-valuemax', '100');
+    expect(bar).toHaveAttribute('aria-valuenow', '42');
+  });
 });

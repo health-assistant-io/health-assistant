@@ -984,22 +984,32 @@ afterEach(() => {
 });
 
 describe('W2 headings and landmarks', () => {
-  it('PageHeader renders the sole sr-only h1 and heading={false} suppresses it', () => {
-    const { rerender } = renderWithProviders(<PageHeader title="Dashboard" />);
+  it('PageHeader implements the responsive/focused single-h1 visibility matrix and heading={false} suppresses it', () => {
+    // Phone <sm and focused shells render the h1 visibly; desktop non-focused
+    // keeps it accessible (sr-only) because the Header shows the page title.
+    renderWithProviders(<PageHeader title="Dashboard" />, '/dashboard');
     const h1s = screen.getAllByRole('heading', { level: 1 });
     expect(h1s).toHaveLength(1);
     expect(h1s[0]).toHaveTextContent('Dashboard');
-    expect(h1s[0].className).toContain('sr-only');
+    expect(h1s[0].className).toContain('sm:sr-only');
+    expect(h1s[0].classList.contains('sr-only')).toBe(false);
+    expect(h1s[0].closest('[data-page-header-visibility]')?.getAttribute('data-page-header-visibility')).toBe('responsive');
+    cleanup();
 
-    rerender(
-      <I18nextProvider i18n={i18n}>
-        <MemoryRouter>
-          <main>
-            <PageHeader title="Dashboard" heading={false} />
-            <h1>Owned by page</h1>
-          </main>
-        </MemoryRouter>
-      </I18nextProvider>,
+    const focused = renderWithProviders(<PageHeader title="General" />, '/settings/general');
+    const focusedH1 = focused.container.querySelector('h1');
+    expect(focusedH1).not.toBeNull();
+    expect(focusedH1).toHaveTextContent('General');
+    expect(focusedH1!.className).not.toContain('sr-only');
+    expect(focusedH1!.closest('[data-page-header-visibility]')?.getAttribute('data-page-header-visibility')).toBe('focused');
+    cleanup();
+
+    renderWithProviders(
+      <>
+        <PageHeader title="Dashboard" heading={false} />
+        <h1>Owned by page</h1>
+      </>,
+      '/dashboard',
     );
     const headings = screen.getAllByRole('heading', { level: 1 });
     expect(headings).toHaveLength(1);

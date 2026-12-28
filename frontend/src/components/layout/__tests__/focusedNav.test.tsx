@@ -137,6 +137,7 @@ describe('focused settings navigation (plan 251 §2D)', () => {
     ).not.toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Navigation layers' })).toBeInTheDocument();
     expect(screen.getByTestId('settings-nav')).toBeInTheDocument();
+    expect(screen.getByTestId('settings-shell-scope')).toHaveTextContent('My Settings');
     expect(screen.getByTestId('app-header')).toHaveAttribute('data-focused', 'true');
 
     await waitFor(() =>

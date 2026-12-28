@@ -221,7 +221,8 @@
     "unit": "Unit",
     "another_patient": "another patient",
     "viewing_other_patient": "Viewing record for {{name}}",
-    "switch_patient": "Switch to this patient"
+    "switch_patient": "Switch to this patient",
+    "switch_patient_menu": "Switch patient"
   },
   "nav": {
     "close_sidebar": "Close sidebar",
@@ -230,7 +231,8 @@
     "primary": "Main navigation",
     "layer_app": "App",
     "layer_switcher": "Navigation layers",
-    "open_sidebar": "Open sidebar"
+    "open_sidebar": "Open sidebar",
+    "open_group": "Open navigation group"
   },
   "footer": {
     "part_of": "Part of",
@@ -373,7 +375,6 @@
     "delete_permanently": "Delete Permanently",
     "failed_delete": "Failed to delete patient.",
     "patient_not_found": "Patient not found",
-    "patient_id": "Patient ID",
     "add_visit": "Add Visit",
     "personal_info": "Personal Information",
     "unknown": "Unknown",
@@ -2246,6 +2247,11 @@
     "title": "Export & Import"
   },
   "settings": {
+    "scope_banner": {
+      "user": "My Settings — your personal preferences",
+      "tenant": "Tenant Settings — defaults for everyone in this tenant",
+      "system": "System Settings — instance-wide configuration"
+    },
     "nav_profile": "Profile",
     "nav_security": "Security",
     "nav_ai": "AI Configuration",
@@ -3260,6 +3266,7 @@
       "group_label": "Your account"
     },
     "next": "Next",
+    "save_and_continue": "Save & continue",
     "previous": "Previous",
     "finish": "Finish",
     "open_wizard": "Open setup wizard",
@@ -3351,6 +3358,7 @@
     "manual_undo": "Mark as not done",
     "manually_completed_hint": "Marked manually as complete",
     "progress_complete": "{{percent}}% complete",
+    "step_progress": "Step {{current}} of {{total}} · {{step}}",
     "required_steps": "required steps",
     "step_done": "{{done}}/{{total}} done",
     "completed": "completed",

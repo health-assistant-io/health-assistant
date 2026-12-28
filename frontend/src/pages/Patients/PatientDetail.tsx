@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { getPatient, deletePatient } from '../../services/patientService';
 import { Patient } from '../../types/patient';
-import { Edit2, Trash2, Fingerprint, User } from 'lucide-react';
+import { Edit2, Trash2, User } from 'lucide-react';
 import { useUIStore } from '../../store/slices/uiSlice';
 import { usePatientStore } from '../../store/slices/patientSlice';
 import { AllergySummary } from '../../components/patients/AllergySummary';
@@ -15,7 +15,6 @@ import ClinicalEventSummary from '../../components/patients/ClinicalEventSummary
 import ScheduleSummary from '../../components/patients/ScheduleSummary';
 import { formatAge } from '../../utils/dateUtils';
 import { PageHeader } from '../../components/ui/PageHeader';
-import { StickyToolbar } from '../../components/ui/StickyToolbar';
 import { DatePicker } from '../../components/ui/DatePicker';
 import { FormModal } from '../../components/ui/FormModal';
 import { SetupChecklistCard } from '../../components/setup/SetupChecklistCard';
@@ -136,9 +135,13 @@ function PatientDetail() {
       <PageHeader
         title={`${patient.name?.given?.join(' ') ?? ''} ${patient.name?.family ?? ''}`.trim()}
         subtitle={
-          <div className="flex items-center">
-            <Fingerprint className="w-3 h-3 mr-1" />
-            {t('patients.patient_id')}: {patient.id}
+          <div className="flex flex-wrap items-center gap-1.5" data-testid="patient-identity-chips">
+            <span className="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-semibold text-muted-fg dark:border-dark-border dark:bg-dark-bg dark:text-dark-muted">
+              {t('patients.mrn')}: {patient.mrn || '—'}
+            </span>
+            <span data-patient-age-chip className="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-semibold text-muted-fg dark:border-dark-border dark:bg-dark-bg dark:text-dark-muted">
+              {formatAge(patient.birth_date)}
+            </span>
           </div>
         }
         icon={<User className="size-5" />}
@@ -149,33 +152,61 @@ function PatientDetail() {
       />
 
       <div
-        role="tablist"
-        aria-label={t('a11y.patient_tabs')}
-        className="flex items-center gap-1 p-1 bg-gray-50 dark:bg-dark-bg rounded-2xl border border-gray-100 dark:border-dark-border w-fit"
+        data-testid="patient-detail-subheader"
+        className="flex min-w-0 flex-wrap items-center justify-between gap-2"
       >
-        {PATIENT_DETAIL_TABS.map((tabItem, index) => (
+        <div
+          role="tablist"
+          aria-label={t('a11y.patient_tabs')}
+          className="flex max-w-full min-w-0 items-center gap-1 overflow-x-auto rounded-2xl border border-gray-100 bg-gray-50 p-1 dark:border-dark-border dark:bg-dark-bg"
+        >
+          {PATIENT_DETAIL_TABS.map((tabItem, index) => (
+            <button
+              key={tabItem.id}
+              ref={(el) => {
+                tabRefs.current[tabItem.id] = el;
+              }}
+              type="button"
+              id={`patient-tab-${tabItem.id}`}
+              role="tab"
+              aria-selected={tab === tabItem.id}
+              aria-controls="patient-tabpanel"
+              tabIndex={tab === tabItem.id ? 0 : -1}
+              onClick={() => navigateToTab(tabItem.id)}
+              onKeyDown={(event) => handleTabKeyDown(event, index)}
+              className={`shrink-0 rounded-xl px-3 py-2 text-xs font-black uppercase tracking-widest transition-all sm:px-4 ${
+                tab === tabItem.id
+                  ? 'bg-white dark:bg-dark-surface text-blue-600 dark:text-blue-400 shadow-xs'
+                  : 'text-muted-fg hover:text-gray-600 dark:hover:text-dark-text'
+              }`}
+            >
+              {t(tabItem.labelKey, tabItem.fallback)}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2">
           <button
-            key={tabItem.id}
-            ref={(el) => {
-              tabRefs.current[tabItem.id] = el;
-            }}
             type="button"
-            id={`patient-tab-${tabItem.id}`}
-            role="tab"
-            aria-selected={tab === tabItem.id}
-            aria-controls="patient-tabpanel"
-            tabIndex={tab === tabItem.id ? 0 : -1}
-            onClick={() => navigateToTab(tabItem.id)}
-            onKeyDown={(event) => handleTabKeyDown(event, index)}
-            className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
-              tab === tabItem.id
-                ? 'bg-white dark:bg-dark-surface text-blue-600 dark:text-blue-400 shadow-xs'
-                : 'text-muted-fg hover:text-gray-600 dark:hover:text-dark-text'
-            }`}
+            onClick={handleOpenEditModal}
+            aria-label={t('patients.edit_profile')}
+            data-testid="patient-edit-action"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-gray-200 px-2.5 py-2 text-xs font-bold text-gray-700 transition-all hover:bg-gray-50 active:scale-95 dark:border-dark-border dark:text-dark-text dark:hover:bg-dark-surface sm:px-4 sm:py-2.5"
           >
-            {t(tabItem.labelKey, tabItem.fallback)}
+            <Edit2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">{t('patients.edit_profile')}</span>
           </button>
-        ))}
+          <button
+            type="button"
+            onClick={handleDeletePatient}
+            data-testid="patient-delete-action"
+            className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl border border-transparent p-2 text-muted-fg transition-colors hover:border-red-100 hover:bg-red-50 hover:text-red-600 active:scale-95 dark:hover:border-red-900/40 dark:hover:bg-red-900/20"
+            title={t('patients.delete_patient')}
+            aria-label={t('patients.delete_patient')}
+          >
+            <Trash2 className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
       <div
@@ -188,29 +219,6 @@ function PatientDetail() {
         <PatientAccessPanel patient={patient} />
       ) : (
         <>
-        <StickyToolbar
-        actions={
-          <>
-            <button 
-              onClick={handleOpenEditModal}
-              className="flex items-center space-x-2 px-4 py-2.5 border border-gray-200 dark:border-dark-border text-gray-700 dark:text-dark-text rounded-xl hover:bg-gray-50 dark:hover:bg-dark-surface transition-all font-bold active:scale-95"
-            >
-              <Edit2 className="w-4 h-4" />
-              <span>{t('patients.edit_profile')}</span>
-            </button>
-            <button 
-              type="button"
-              onClick={handleDeletePatient}
-              className="p-2.5 text-muted-fg hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-colors border border-transparent hover:border-red-100 dark:hover:border-red-900/40 active:scale-95"
-              title={t('patients.delete_patient')}
-              aria-label={t('patients.delete_patient')}
-            >
-              <Trash2 className="w-5 h-5" aria-hidden="true" />
-            </button>
-          </>
-        }
-      />
-
       <div className="grid grid-cols-1 2xl:grid-cols-4 gap-8 items-start">
         {/* Main Content Area: Content & Summaries */}
         <div className="2xl:col-span-3 order-2 2xl:order-1 space-y-8 min-w-0">
