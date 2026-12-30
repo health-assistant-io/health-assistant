@@ -34,6 +34,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A medication's schedule is shown as it was saved.** The medication API did
+  not translate the stored FHIR timing back, so every medication read as "1x
+  daily" and saving the edit form overwrote the real schedule. The calendars
+  now space doses by the period instead of the dose count, and match weekdays
+  in every UI language.
 - **Telemetry biomarker history now shows on the detail page and dashboard.**
   The detail page defaulted every telemetry metric to the last 24 hours, so a
   device whose last reading was older than a day opened to "No historical data

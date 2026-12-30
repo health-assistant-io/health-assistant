@@ -139,3 +139,57 @@ def schedule_of(timing: dict[str, Any] | None) -> Cadence:
 
     return Cadence(kind="unsupported", reason=f"unsupported period unit {unit!r}")
 
+
+#: FHIR ``periodUnit`` spellings (and this app's one-letter ones) -> form unit.
+_FORM_UNITS = {
+    **dict.fromkeys(_DAY_UNITS, "day"),
+    **dict.fromkeys(_WEEK_UNITS, "week"),
+    **dict.fromkeys(("m", "mo", "month", "months"), "month"),
+    **dict.fromkeys(("h", "hour", "hours"), "hour"),
+}
+
+
+def _whole_or_none(value: Any) -> int | None:
+    """A positive whole number, or ``None`` when the stored value is not one."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return int(number) if number > 0 and number.is_integer() else None
+
+
+def form_timing(timing: dict[str, Any]) -> dict[str, Any]:
+    """The stored FHIR Timing in the flat shape the medication API speaks.
+
+    Inverse of the mapping the medication service applies on write. Without it
+    the response model finds none of its keys in ``{"repeat": {...}}`` and
+    reports its defaults, so every medication reads back as "once daily".
+
+    ``type`` is not stored; it is derived from the schedule. A dict without a
+    ``repeat`` block is already flat and is returned unchanged.
+    """
+    repeat = repeat_of(timing)
+    if not repeat:
+        return timing
+
+    unit = str(repeat.get("periodUnit") or "d").strip().lower()
+    unit = _FORM_UNITS.get(unit, unit)
+    period = _whole_or_none(repeat.get("period", 1))
+    days = days_of_week(timing)
+    if days:
+        kind = "specific_days"
+    elif period == 1 and unit in ("day", "week"):
+        kind = "daily" if unit == "day" else "weekly"
+    else:
+        kind = "interval"
+
+    return {
+        "type": kind,
+        "frequency": _whole_or_none(repeat.get("frequency", 1)),
+        "period": period,
+        "period_unit": unit,
+        "days_of_week": days,
+        # FHIR ``time`` carries seconds; the form's clock is HH:MM.
+        "time_of_day": [value[:5] for value in times_of_day(timing)],
+        "as_needed": is_as_needed(timing),
+    }
