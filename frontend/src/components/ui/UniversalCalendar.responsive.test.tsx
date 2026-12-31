@@ -5,6 +5,12 @@ import { addDays, startOfDay, subDays } from 'date-fns';
 import en from '../../locales/en.json';
 import type { CalendarEvent } from '../../types/calendar';
 
+// The "This month" view needs an upcoming event inside the current month;
+// freeze the clock mid-month so the test does not fail on the last days of a
+// month when today + 2 rolls into the next one.
+vi.useFakeTimers({ toFake: ['Date'] });
+vi.setSystemTime(new Date(2026, 5, 15, 12, 0, 0));
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => {
     const resolve = (key: string, fallback?: unknown): string => {

@@ -1,6 +1,7 @@
 import { format, parseISO, startOfDay, addDays, isSameDay } from 'date-fns';
 import { MedicationRecord } from '../services/medicationService';
 import { isActiveMedication } from './medicationStatus';
+import { isDoseDay } from './medicationTiming';
 import { AllergyIntolerance } from '../services/allergyService';
 import { ClinicalEvent as ClinicalEventModel, ClinicalEventStatus, ScheduleKind, RecurrenceFrequency } from '../services/clinicalEventService';
 import { CalendarEvent } from '../types/calendar';
@@ -57,31 +58,7 @@ export const adaptMedicationToEvents = (
   const times = timing.time_of_day && timing.time_of_day.length > 0 ? timing.time_of_day : ['09:00'];
 
   for (let day = startOfDay(intervalStart); day <= intervalEnd; day = addDays(day, 1)) {
-    let shouldTakeToday = false;
-    
-    if (timing.type === 'daily') {
-      if ((timing.period || 1) <= 1) {
-        shouldTakeToday = true;
-      } else {
-        const diffDays = Math.floor((day.getTime() - startOfDay(medStartDate).getTime()) / (1000 * 60 * 60 * 24));
-        shouldTakeToday = diffDays % (timing.period || 1) === 0;
-      }
-    } else if (timing.type === 'interval') {
-      const diffDays = Math.floor((day.getTime() - startOfDay(medStartDate).getTime()) / (1000 * 60 * 60 * 24));
-      shouldTakeToday = diffDays % (timing.period || 1) === 0;
-    } else if (timing.type === 'weekly' || timing.period_unit === 'week') {
-      const dayName = formatDate(day, WEEKDAY_SHORT).toLowerCase();
-      if (timing.days_of_week?.includes(dayName)) {
-        shouldTakeToday = true;
-      }
-    } else if (timing.type === 'specific_days') {
-      const dayName = formatDate(day, WEEKDAY_SHORT).toLowerCase();
-      if (timing.days_of_week?.includes(dayName)) {
-        shouldTakeToday = true;
-      }
-    }
-
-    if (shouldTakeToday) {
+    if (isDoseDay(timing, day, medStartDate)) {
       times.forEach((timeStr, idx) => {
         const [hours, minutes] = timeStr.split(':').map(Number);
         const occurrenceDate = new Date(day);

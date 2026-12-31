@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.core.coding_systems import get_coding_system
 from app.models.enums import MedicationIntent, MedicationStatus
+from app.services.notifications.medication_timing import form_timing
 
 
 def _registered_or_none(value: str | None) -> str | None:
@@ -191,5 +192,11 @@ class MedicationRecordResponse(MedicationRecordBase):
     external_id: str | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
+
+    @field_validator("frequency", mode="before")
+    @classmethod
+    def frequency_from_stored_timing(cls, v):
+        """The column stores a FHIR Timing; the API speaks ``MedicationTiming``."""
+        return form_timing(v) if isinstance(v, dict) else v
 
     model_config = ConfigDict(from_attributes=True, arbitrary_types_allowed=True)

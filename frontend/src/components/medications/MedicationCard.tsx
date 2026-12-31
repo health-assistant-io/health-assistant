@@ -2,7 +2,8 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Pill, ExternalLink, Stethoscope, Clock, Info, Edit2, Trash2, Box, MoreVertical, Sparkles } from 'lucide-react';
-import { MedicationRecord, MedicationTiming } from '../../services/medicationService';
+import { MedicationRecord } from '../../services/medicationService';
+import { formatMedicationTiming } from '../../utils/medicationTiming';
 import { MedicationAIActions } from '../ui/MedicationAIActions';
 import { useNavigate } from 'react-router-dom';
 
@@ -14,21 +15,6 @@ export interface MedicationCardProps {
   onDelete?: (med: MedicationRecord) => void;
   compact?: boolean;
 }
-
-const formatFrequency = (t: any, timing?: MedicationTiming) => {
-  if (!timing) return '';
-  if (timing.display) return timing.display;
-  if (timing.as_needed) return t('medications.as_needed');
-  
-  const parts: string[] = [];
-  if (timing.type === 'daily' && timing.frequency) {
-    parts.push(`${timing.frequency}x ${t('medications.daily')}`);
-  }
-  if (timing.time_of_day && timing.time_of_day.length > 0) {
-    parts.push(timing.time_of_day.join(', '));
-  }
-  return parts.join(' • ');
-};
 
 const MedicationCard: React.FC<MedicationCardProps> = ({ 
   medication, 
@@ -204,7 +190,7 @@ const MedicationCard: React.FC<MedicationCardProps> = ({
               {medication.frequency && (
                 <span className="text-[9px] sm:text-[10px] font-black text-gray-500 dark:text-dark-muted uppercase flex items-center">
                   <Clock className="w-2.5 h-2.5 sm:w-3 sm:h-3 mr-1 opacity-50 shrink-0" />
-                  {formatFrequency(t, medication.frequency)}
+                  {formatMedicationTiming(t, medication.frequency)}
                 </span>
               )}
             </div>
