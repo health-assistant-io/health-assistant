@@ -365,6 +365,18 @@ describe('AuditViewer (admin audit surface, ADR 0054 phase 3 UI)', () => {
     expect(last.all).toBeUndefined();
   });
 
+  it('renders a phone-safe horizontal scroll region with sticky time context and wrapping metadata', async () => {
+    renderViewer();
+    const row = (await screen.findAllByTestId('audit-row'))[0]!;
+    const region = screen.getByRole('region', { name: 'a11y.audit_table' });
+    expect(region).toHaveAttribute('data-as', 'scroll-region');
+    expect(region.getAttribute('class') ?? '').toContain('overflow-x-auto');
+    expect(region.getAttribute('class') ?? '').toContain('overscroll-contain');
+    const timeCell = within(row).getAllByRole('cell')[0]!;
+    expect(timeCell.getAttribute('class') ?? '').toContain('sticky left-0');
+    expect(timeCell.getAttribute('class') ?? '').toContain('bg-white');
+  });
+
   it('fires copy/expand/export/verify exactly once and keeps >=24px row action targets (W4)', async () => {
     const user = userEvent.setup();
     seedAccess(['SYSTEM_ADMIN']);

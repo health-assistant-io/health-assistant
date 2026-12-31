@@ -1,4 +1,6 @@
 import React from 'react';
+import { WorkspaceLayout, WorkspacePane } from '../shared/WorkspaceLayout';
+import { StickyActionBar } from '../shared/StickyActionBar';
 
 interface Props {
   sidebar?: React.ReactNode;
@@ -10,12 +12,18 @@ interface Props {
   containerRef?: React.RefObject<HTMLDivElement>;
   showDetail?: boolean;
   withListStyling?: boolean;
+  storageKey?: string;
+  defaultListWidth?: number;
 }
 
 /**
  * Responsive master-detail workspace (0023 W3):
- * CSS grid minmax(0,1fr) + container-query-style breakpoints; no fixed pane
- * heights, single scroll owner, list/detail side-by-side from lg, stacked below.
+ * - Default path (no storageKey) preserves the legacy lg: grid and list scroll
+ *   markup for the existing consumers (ClinicalEventList, ExaminationView,
+ *   InstanceBrowseModal).
+ * - Opt-in path (storageKey) composes the container-query WorkspaceLayout with
+ *   a stable StickyActionBar list header, remembered split width and no nested
+ *   list scroll (single vertical scroll owner).
  */
 export const MasterDetailLayout: React.FC<Props> = ({
   sidebar,
@@ -26,10 +34,40 @@ export const MasterDetailLayout: React.FC<Props> = ({
   className = "",
   containerRef,
   showDetail = true,
-  withListStyling = true
+  withListStyling = true,
+  storageKey,
+  defaultListWidth,
 }) => {
   const hasSidebar = Boolean(sidebar);
   const detailVisible = showDetail && Boolean(detail);
+
+  if (storageKey) {
+    return (
+      <WorkspaceLayout
+        storageKey={storageKey}
+        defaultListWidth={defaultListWidth}
+        sidebar={sidebar}
+        showDetail={detailVisible}
+        className={className}
+        containerRef={containerRef as React.Ref<HTMLDivElement>}
+      >
+        <WorkspacePane kind="list">
+          {withListStyling ? (
+            <div className="flex min-h-0 min-w-0 w-full flex-col rounded-2xl bg-gray-50/50 dark:bg-dark-bg/50">
+              {listHeader && <StickyActionBar heading={listHeader} sticky={false} />}
+              <div className={`min-w-0 flex-1 px-4 pb-4 custom-scrollbar sm:px-5 sm:pb-5 ${!listHeader ? 'pt-5' : ''}`}>
+                {list}
+              </div>
+            </div>
+          ) : (
+            list
+          )}
+        </WorkspacePane>
+        {detailVisible && <WorkspacePane kind="detail">{detail}</WorkspacePane>}
+      </WorkspaceLayout>
+    );
+  }
+
   const gridCols = hasSidebar
     ? 'lg:grid-cols-[minmax(0,200px)_minmax(0,420px)_minmax(0,1fr)] xl:grid-cols-[minmax(0,220px)_minmax(0,520px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,220px)_minmax(0,620px)_minmax(0,1fr)]'
     : 'lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,620px)_minmax(0,1fr)]';

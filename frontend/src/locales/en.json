@@ -1961,7 +1961,6 @@
       "col_role": "Role",
       "col_status": "Status",
       "col_created": "Created",
-      "col_actions": "Actions",
       "delete_permanently": "Delete Permanently",
       "delete_title": "Permanent Deletion",
       "delete_warning": "You are about to permanently delete \"{{name}}\" and every user, patient, document, examination, observation and clinical record owned by it. This cannot be undone.",
@@ -1970,7 +1969,8 @@
       "pagination": "Showing {{from}}–{{to}} of {{total}}",
       "prev": "Prev",
       "next": "Next",
-      "tab_identity": "Enterprise identity"
+      "tab_identity": "Enterprise identity",
+      "audit_diff": "Audit difference"
     },
     "access_management": "Access",
     "security_policy": "Security policy",
@@ -3565,7 +3565,14 @@
     "bridge_copy_code": "Copy connection code",
     "config_select_record_type": "Select at least one record type.",
     "picker_no_matches": "No matches found. Try a different name or MRN.",
-    "picker_search_placeholder": "Search by name (e.g. Smith) or clear to auto-match by MRN"
+    "picker_search_placeholder": "Search by name (e.g. Smith) or clear to auto-match by MRN",
+    "col_recorded_time": "Recorded Time",
+    "col_synced_time": "Synced Time",
+    "col_metric": "Metric",
+    "col_value": "Value",
+    "unknown": "Unknown",
+    "debug_on": "Debug ON",
+    "debug_off": "Debug OFF"
   },
   "integrationCatalog": {
     "status": {
@@ -4656,7 +4663,16 @@
     "badge_stalled": "Stalled",
     "logs_subtitle": "Technical execution logs for AI processors",
     "attaching_output": "Attaching to pipeline output...",
-    "no_logs": "No technical logs recorded for this session."
+    "no_logs": "No technical logs recorded for this session.",
+    "processing_documents": "Processing Documents ({{n}})",
+    "processing_examinations": "Processing Examinations ({{n}})",
+    "tasks_running_10_min": "Tasks running > 10 minutes",
+    "stalled_over_hour": "Stalled (>1 hour)",
+    "stalled_count": "{{n}} stalled",
+    "show_filters": "Show filters",
+    "hide_filters": "Hide filters",
+    "general": "General",
+    "filters": "Filters"
   },
   "analytics": {
     "title": "Correlative Analytics",
@@ -5164,7 +5180,6 @@
     "biomarker_info": "Biomarker details",
     "table_biomarker_history": "Biomarker history",
     "exam_documents_table": "Examination documents",
-    "document_metadata": "Document metadata",
     "document_extracted_text": "Extracted text",
     "document_ocr_content": "Extracted text content",
     "document_ocr_text": "Raw extracted text",
@@ -5179,6 +5194,20 @@
     "event_preview": "Event preview",
     "ai_insights": "Insights content",
     "ai_actions": "Actions content",
-    "doctor_examinations": "Doctor examinations"
+    "doctor_examinations": "Doctor examinations",
+    "task_documents_table": "Processing documents",
+    "task_examinations_table": "Processing examinations",
+    "tenant_tabs": "Tenant sections",
+    "tenant_users_table": "Tenant users",
+    "tenant_audit_table": "Tenant audit log",
+    "medication_tabs": "Medication sections",
+    "allergy_tabs": "Allergy sections",
+    "integration_tabs": "Integration sections",
+    "integration_data_table": "Recent raw measurements",
+    "document_preview": "Document preview",
+    "document_biomarkers_table": "Extracted biomarkers"
+  },
+  "workspace": {
+    "resize_panes": "Resize workspace panes"
   }
 }

@@ -140,7 +140,14 @@
     "config_select_record_type": "Sélectionnez au moins un type de dossier.",
     "picker_no_matches": "Aucun résultat. Essayez un autre nom ou numéro de dossier médical.",
     "picker_search_placeholder": "Rechercher par nom (p. ex. Smith) ou laisser vide pour une correspondance automatique par numéro de dossier médical",
-    "errors_count_many": "{{count}} erreurs"
+    "errors_count_many": "{{count}} erreurs",
+    "col_recorded_time": "Heure enregistrée",
+    "col_synced_time": "Heure synchronisée",
+    "col_metric": "Mesure",
+    "col_value": "Valeur",
+    "unknown": "Inconnu",
+    "debug_on": "Débogage ACTIVÉ",
+    "debug_off": "Débogage DÉSACTIVÉ"
   },
   "common": {
     "about": "À propos",
@@ -2231,7 +2238,6 @@
       "col_role": "Rôle",
       "col_status": "Statut",
       "col_created": "Créé le",
-      "col_actions": "Actions",
       "delete_permanently": "Supprimer définitivement",
       "delete_title": "Suppression définitive",
       "delete_warning": "Vous êtes sur le point de supprimer définitivement « {{name}} » ainsi que tous les utilisateurs, patients, documents, examens, observations et dossiers cliniques qui lui appartiennent. Cette action est irréversible.",
@@ -2240,7 +2246,8 @@
       "pagination": "{{from}}–{{to}} sur {{total}}",
       "prev": "Préc.",
       "next": "Suiv.",
-      "tab_identity": "Identité de l’entreprise"
+      "tab_identity": "Identité de l’entreprise",
+      "audit_diff": "Différence d’audit"
     },
     "mfa_required_badge": "Obligatoire",
     "mfa_enabled_badge": "Activée",
@@ -4668,7 +4675,16 @@
     "badge_stalled": "Bloqué",
     "logs_subtitle": "Journaux techniques d’exécution des processeurs d’IA",
     "attaching_output": "Connexion à la sortie du pipeline...",
-    "no_logs": "Aucun journal technique enregistré pour cette session."
+    "no_logs": "Aucun journal technique enregistré pour cette session.",
+    "processing_documents": "Documents en traitement ({{n}})",
+    "processing_examinations": "Examens en traitement ({{n}})",
+    "tasks_running_10_min": "Tâches en cours > 10 minutes",
+    "stalled_over_hour": "Bloqué (>1 heure)",
+    "stalled_count": "{{n}} bloqués",
+    "show_filters": "Afficher les filtres",
+    "hide_filters": "Masquer les filtres",
+    "general": "Général",
+    "filters": "Filtres"
   },
   "analytics": {
     "title": "Analyses corrélatives",
@@ -5176,7 +5192,6 @@
     "biomarker_info": "Détails du biomarqueur",
     "table_biomarker_history": "Historique du biomarqueur",
     "exam_documents_table": "Documents de l'examen",
-    "document_metadata": "Métadonnées du document",
     "document_extracted_text": "Texte extrait",
     "document_ocr_content": "Contenu du texte extrait",
     "document_ocr_text": "Texte extrait brut",
@@ -5191,6 +5206,20 @@
     "event_preview": "Aperçu de l'événement",
     "ai_insights": "Contenu des analyses",
     "ai_actions": "Contenu des actions",
-    "doctor_examinations": "Examens du médecin"
+    "doctor_examinations": "Examens du médecin",
+    "task_documents_table": "Documents en traitement",
+    "task_examinations_table": "Examens en traitement",
+    "tenant_tabs": "Sections du client",
+    "tenant_users_table": "Utilisateurs du client",
+    "tenant_audit_table": "Journal d’audit du client",
+    "medication_tabs": "Sections du médicament",
+    "allergy_tabs": "Sections de l’allergie",
+    "integration_tabs": "Sections de l’intégration",
+    "integration_data_table": "Mesures brutes récentes",
+    "document_preview": "Aperçu du document",
+    "document_biomarkers_table": "Biomarqueurs extraits"
+  },
+  "workspace": {
+    "resize_panes": "Redimensionner les volets de travail"
   }
 }

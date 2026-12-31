@@ -630,7 +630,7 @@ const CategoryDropdown: React.FC<{
       {isOpen && (
         <>
           <div className="fixed inset-0 z-dropdown" onClick={() => setIsOpen(false)} />
-          <div className="absolute z-110 mt-2 w-56 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl shadow-xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+          <div className="absolute z-[var(--ha-z-dropdown)] mt-2 w-56 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl shadow-xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
             <div className="p-2 border-b border-gray-100 dark:border-dark-border">
               <div className="relative">
                 <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-muted-fg" />

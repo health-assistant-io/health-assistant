@@ -77,6 +77,7 @@ function ExaminationList() {
   useCreateIntent(() => setIsCreateOpen(true), 'examination');
 
   const { isLargeScreen, handleItemClick, containerRef } = useMasterDetail({
+    breakpoint: 1280,
     detailPath: (id) => `/examinations/${id}`,
     onSelect: (id) => {
       const exam = examinations.find(e => e.id === id);
@@ -728,6 +729,8 @@ function ExaminationList() {
         listHeader={ListHeader}
         detail={Preview}
         listWidth="lg:w-[400px] xl:w-[500px]"
+        storageKey="examinations"
+        defaultListWidth={420}
         containerRef={containerRef}
         showDetail={isLargeScreen}
       />

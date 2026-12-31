@@ -155,6 +155,17 @@ function renderDetail() {
   );
 }
 
+function renderDetailAt(entry: string) {
+  return render(
+    <MemoryRouter initialEntries={[entry]}>
+      <Routes>
+        <Route path="/settings/integrations/:id" element={<IntegrationDetail />} />
+        <Route path="/settings/integrations" element={<ListLocationProbe />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
 describe('IntegrationDetail — paused status, resume and diagnostics', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -265,7 +276,7 @@ describe('IntegrationDetail — paused status, resume and diagnostics', () => {
     const user = userEvent.setup();
     renderDetail();
     await screen.findByTestId('detail-diagnostics');
-    await user.click(screen.getByRole('button', { name: 'settings' }));
+    await user.click(screen.getByRole('tab', { name: 'settings' }));
     await user.click(await screen.findByText('edit_configuration'));
     await user.click(await screen.findByTestId('config-flow-consent-trigger'));
     const probe = await screen.findByTestId('integrations-list-page');
@@ -283,8 +294,28 @@ describe('IntegrationDetail — paused status, resume and diagnostics', () => {
     const user = userEvent.setup();
     renderDetail();
     await screen.findByTestId('detail-paused-badge');
-    await user.click(screen.getByRole('button', { name: 'settings' }));
+    await user.click(screen.getByRole('tab', { name: 'settings' }));
     await user.click(await screen.findByText('remove_integration'));
     expect(screen.getByTestId('uninstall-dialog-mock')).toBeTruthy();
+  });
+
+  it('selects valid tabs via role=tab and falls back to overview for invalid/unknown/uppercase query values without navigation', async () => {
+    const valid = renderDetailAt('/settings/integrations/inst-2?tab=data');
+    expect(await screen.findByRole('tab', { name: 'tab_raw_data' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel')).toBeTruthy();
+    valid.unmount();
+
+    for (const entry of [
+      '/settings/integrations/inst-2?tab=DATA',
+      '/settings/integrations/inst-2?tab=https://evil.example',
+      '/settings/integrations/inst-2?tab=..%2F..%2Fx',
+      '/settings/integrations/inst-2?tab=overview&tab=evil',
+    ]) {
+      const view = renderDetailAt(entry);
+      const overview = await screen.findByRole('tab', { name: 'overview' });
+      expect(overview, entry).toHaveAttribute('aria-selected', 'true');
+      expect(screen.queryByTestId('integrations-list-page')).toBeNull();
+      view.unmount();
+    }
   });
 });

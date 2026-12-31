@@ -1,9 +1,10 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { DataTable } from '@neuronection/assistant-ui';
 import { 
   Info, ChevronRight, Search, X, AlertCircle, Trash2,
-  ArrowUpDown, ArrowUp, ArrowDown, ArrowUpCircle, ArrowDownCircle, CheckCircle2, Activity
+  ArrowUp, ArrowDown, ArrowUpCircle, ArrowDownCircle, CheckCircle2, Activity
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -153,17 +154,12 @@ export const BiomarkerList = React.memo(({
     });
   }, [groupedData, viewMode, sortConfig, activeDataMode]);
 
-  const requestSort = (key: string) => {
-    let direction: 'asc' | 'desc' = 'asc';
-    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'asc') {
-      direction = 'desc';
+  const handleDataSortChange = (next: { columnId: string; direction: 'asc' | 'desc' } | null) => {
+    if (!next) {
+      setSortConfig({ key: sortConfig?.key ?? 'status', direction: 'asc' });
+      return;
     }
-    setSortConfig({ key, direction });
-  };
-
-  const renderSortIcon = (key: string) => {
-    if (sortConfig?.key !== key) return <ArrowUpDown className="w-3 h-3 ml-1 opacity-30" />;
-    return sortConfig.direction === 'asc' ? <ArrowUp className="w-3 h-3 ml-1" /> : <ArrowDown className="w-3 h-3 ml-1" />;
+    setSortConfig({ key: next.columnId, direction: next.direction });
   };
 
   if (isLoading) {
@@ -512,166 +508,250 @@ export const BiomarkerList = React.memo(({
     );
   };
 
-  const renderTable = (groupName: string, markers: BiomarkerObservation[]) => (
-    <div key={groupName} className="space-y-4">
-      {groupName && (
-        <div className="flex items-center space-x-4">
-          <div className="h-px flex-1 bg-gray-100 dark:bg-dark-border opacity-50"></div>
-          <h2 className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-[0.3em] whitespace-nowrap">
-            {groupName}
-          </h2>
-          <div className="h-px flex-1 bg-gray-100 dark:bg-dark-border opacity-50"></div>
-        </div>
-      )}
-      
-      <div
-        role="region"
-        tabIndex={0}
-        aria-label={t('a11y.table_biomarkers')}
-        className="bg-white dark:bg-dark-surface rounded-3xl border border-gray-100 dark:border-dark-border shadow-xs overflow-hidden overflow-x-auto no-scrollbar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
-      >
-         <table className="min-w-full divide-y divide-gray-50 dark:divide-dark-border">
-            <thead className="bg-gray-50/30 dark:bg-dark-bg/30">
-              <tr>
-                <th 
-                  onClick={() => requestSort('displayName')}
-                  className="px-8 py-4 text-left text-[10px] font-black text-muted-fg uppercase tracking-widest cursor-pointer hover:text-blue-600 transition-colors"
-                >
-                  <div className="flex items-center">
-                    {t('examination_detail.biomarkers.table.biomarker')}
-                    {renderSortIcon('displayName')}
-                  </div>
-                </th>
-                <th 
-                  onClick={() => requestSort('value')}
-                  className="px-8 py-4 text-left text-[10px] font-black text-muted-fg uppercase tracking-widest cursor-pointer hover:text-blue-600 transition-colors"
-                >
-                  <div className="flex items-center">
-                    {t('examination_detail.biomarkers.table.measured_result')}
-                    {renderSortIcon('value')}
-                  </div>
-                </th>
-                <th 
-                  onClick={() => requestSort('status')}
-                  className="px-8 py-4 text-left text-[10px] font-black text-muted-fg uppercase tracking-widest cursor-pointer hover:text-blue-600 transition-colors"
-                >
-                  <div className="flex items-center">
-                    {t('examination_detail.biomarkers.table.status')}
-                    {renderSortIcon('status')}
-                  </div>
-                </th>
-                <th className="px-8 py-4 text-left text-[10px] font-black text-muted-fg uppercase tracking-widest">{t('examination_detail.biomarkers.table.ref_range')}</th>
-                {showCharts ? (
-                  <th className="px-8 py-4 text-left text-[10px] font-black text-muted-fg uppercase tracking-widest text-center">{t('examination_detail.biomarkers.table.trend')}</th>
-                ) : (
-                  showDate && (
-                    <th 
-                      onClick={() => requestSort('date')}
-                      className="px-8 py-4 text-left text-[10px] font-black text-muted-fg uppercase tracking-widest cursor-pointer hover:text-blue-600 transition-colors"
-                    >
-                      <div className="flex items-center">
-                        {t('common.date')}
-                        {renderSortIcon('date')}
-                      </div>
-                    </th>
-                  )
-                )}
-                <th className="px-8 py-4 text-right text-[10px] font-black text-muted-fg uppercase tracking-widest">{t('examination_detail.biomarkers.table.details')}</th>
-              </tr>
-            </thead>
-             <tbody className="divide-y divide-gray-50 dark:divide-dark-border">
-                 {markers.map((m: BiomarkerObservation) => {
-                    const active = getActiveData(m);
-                    const mNavigable = !!m.definitionId;
-                    return (
-                    <tr 
-                      key={m.id} 
-                      className={`group hover:bg-gray-50/50 dark:hover:bg-dark-bg transition-colors ${mNavigable ? 'cursor-pointer' : ''}`} 
+  const renderTable = (groupName: string, markers: BiomarkerObservation[]) => {
+    const columns = [
+      {
+        id: 'displayName',
+        header: t('examination_detail.biomarkers.table.biomarker'),
+        sortable: true,
+        headerClassName: '[&>button]:min-h-6 [&>button]:min-w-6',
+        cell: (m: BiomarkerObservation) => {
+          const mNavigable = !!m.definitionId;
+          return (
+            <div className="flex min-w-0 items-center gap-2">
+              <button
+                type="button"
+                className={`min-h-6 min-w-6 min-w-0 flex-1 whitespace-normal break-words text-left text-sm font-bold leading-snug text-gray-900 transition-colors dark:text-dark-text ${mNavigable ? 'hover:text-blue-600' : ''}`}
+                onClick={() => mNavigable && navigate(`/biomarkers/details/${m.definitionId}`)}
+              >
+                {m.displayName}
+              </button>
+              {m.isTelemetry && (
+                <div className="bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 rounded-sm p-0.5 shrink-0" title="Telemetry/IoT Data">
+                  <Activity className="w-3 h-3" />
+                </div>
+              )}
+              {m.isUnmapped && (
+                <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+                  <UnmappedBiomarkerMenu rawName={m.displayName} onRemapped={onRemapped} />
+                </div>
+              )}
+              {m.info && <Info className="w-3.5 h-3.5 min-h-6 min-w-6 text-blue-600 dark:text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" onClick={(e) => { e.stopPropagation(); setSelectedInfo(m); }} />}
+            </div>
+          );
+        },
+      },
+      {
+        id: 'value',
+        header: t('examination_detail.biomarkers.table.measured_result'),
+        sortable: true,
+        headerClassName: '[&>button]:min-h-6 [&>button]:min-w-6',
+        cell: (m: BiomarkerObservation) => {
+          const active = getActiveData(m);
+          return (
+            <div className="flex min-w-0 items-center space-x-1">
+              <span className={`text-lg font-black ${isAbnormal(active.status) ? 'text-red-700 dark:text-red-400' : 'text-blue-600 dark:text-blue-400'}`}>{formatBiomarkerValue(active.value, precisionProfile)}</span>
+              <span className="text-[10px] font-bold text-muted-fg lowercase">{formatUnit(active.unit)}</span>
+            </div>
+          );
+        },
+      },
+      {
+        id: 'status',
+        header: t('examination_detail.biomarkers.table.status'),
+        sortable: true,
+        headerClassName: '[&>button]:min-h-6 [&>button]:min-w-6',
+        cell: (m: BiomarkerObservation) => {
+          const active = getActiveData(m);
+          return (
+            <div className="flex min-w-0 items-center">
+              {active.status.toLowerCase().includes('high') || active.status.toLowerCase() === 'h' ? (
+                <ArrowUpCircle className="w-4 h-4 text-red-700 dark:text-red-400 mr-2 shrink-0" />
+              ) : active.status.toLowerCase().includes('low') || active.status.toLowerCase() === 'l' ? (
+                <ArrowDownCircle className="w-4 h-4 text-blue-600 dark:text-blue-400 mr-2 shrink-0" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4 text-green-200 dark:text-green-800/30 mr-2 shrink-0" />
+              )}
+              <span className={`text-[10px] font-bold uppercase tracking-wider ${isAbnormal(active.status) ? (active.status.toLowerCase().includes('high') ? 'text-red-700 dark:text-red-400' : 'text-blue-600 dark:text-blue-400') : 'text-muted-fg'}`}>
+                {active.status}
+              </span>
+            </div>
+          );
+        },
+      },
+      {
+        id: 'refRange',
+        header: t('examination_detail.biomarkers.table.ref_range'),
+        cell: (m: BiomarkerObservation) => {
+          const active = getActiveData(m);
+          return (
+            <span className="whitespace-nowrap text-xs font-bold font-mono tracking-tight text-muted-fg">
+              {active.referenceRange.displayText}
+            </span>
+          );
+        },
+      },
+      ...(showCharts
+        ? [{
+            id: 'trend',
+            header: t('examination_detail.biomarkers.table.trend'),
+            align: 'center' as const,
+            cell: (m: BiomarkerObservation) => {
+              const active = getActiveData(m);
+              return (
+                <div className="h-10 w-24 mx-auto">
+                  <LineChart
+                    data={m._rawJson?.history?.slice(-10).map((d: any) => ({
+                      name: new Date(d.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+                      value: activeDataMode === 'raw' ? (d.raw_value || d.value) : d.value
+                    })) || []}
+                    height="100%"
+                    color={!isAbnormal(active.status) ? '#3b82f6' : '#ef4444'}
+                    hideAxes={true}
+                    hideTooltip={false}
+                    unit={formatUnit(active.unit)}
+                  />
+                </div>
+              );
+            },
+          }]
+        : showDate
+          ? [{
+              id: 'date',
+              header: t('common.date'),
+              sortable: true,
+              headerClassName: '[&>button]:min-h-6 [&>button]:min-w-6',
+              cell: (m: BiomarkerObservation) => (
+                <span className="whitespace-nowrap text-xs font-bold font-mono text-muted-fg">
+                  {new Date(m.source.date).toLocaleDateString(uiLocale())}
+                </span>
+              ),
+            }]
+          : []),
+      {
+        id: 'details',
+        header: t('examination_detail.biomarkers.table.details'),
+        align: 'end' as const,
+        sticky: 'right' as const,
+        cell: (m: BiomarkerObservation) => (
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+            {onDelete && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onDelete(m.id);
+                }}
+                className="inline-flex min-h-6 min-w-6 items-center justify-center p-1 text-muted-fg transition-colors hover:text-red-500"
+                title={t('common.delete')}
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
+            <ChevronRight className="w-5 h-5 shrink-0 text-gray-200 transition-colors group-hover:text-blue-600" />
+          </div>
+        ),
+      },
+    ];
+
+    return (
+      <div key={groupName} className="space-y-4 min-w-0">
+        {groupName && (
+          <div className="flex min-w-0 items-center space-x-4">
+            <div className="h-px flex-1 bg-gray-100 dark:bg-dark-border opacity-50"></div>
+            <h2 className="min-w-0 break-words text-center text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-[0.3em]">
+              {groupName}
+            </h2>
+            <div className="h-px flex-1 bg-gray-100 dark:bg-dark-border opacity-50"></div>
+          </div>
+        )}
+
+        <div className="min-w-0 max-w-full group">
+          <DataTable<BiomarkerObservation>
+            columns={columns as any}
+            rows={markers}
+            rowKey={(m) => m.id}
+            density="compact"
+            stickyHeader
+            mobileBreakpoint="md"
+            sort={sortConfig ? { columnId: sortConfig.key, direction: sortConfig.direction } : null}
+            onSortChange={handleDataSortChange}
+            labels={{ region: t('a11y.table_biomarkers'), retry: t('common.retry') }}
+            emptyNode={
+              <p className="px-4 py-8 text-center text-sm text-muted-fg">{t('biomarkers.no_results')}</p>
+            }
+            mobileCard={(m) => {
+              const active = getActiveData(m);
+              const mNavigable = !!m.definitionId;
+              return (
+                <div className="min-w-0 space-y-2 text-xs">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <button
+                      type="button"
+                      className={`min-h-6 min-w-6 min-w-0 flex-1 whitespace-normal break-words text-left text-sm font-bold text-gray-900 dark:text-dark-text ${mNavigable ? 'hover:text-blue-600' : ''}`}
                       onClick={() => mNavigable && navigate(`/biomarkers/details/${m.definitionId}`)}
                     >
-                       <td className="px-8 py-5 align-middle max-w-[300px]">
-                        <div className="flex items-center gap-2">
-                            <span className={`text-sm font-bold text-gray-900 dark:text-dark-text ${mNavigable ? 'group-hover:text-blue-600' : ''} transition-colors whitespace-normal wrap-break-word leading-snug min-w-0 flex-1`}>{m.displayName}</span>
-                            {m.isTelemetry && (
-                              <div className="bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 rounded-sm p-0.5 shrink-0" title="Telemetry/IoT Data">
-                                <Activity className="w-3 h-3" />
-                              </div>
-                            )}
-                            {m.isUnmapped && (
-                              <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
-                                <UnmappedBiomarkerMenu rawName={m.displayName} onRemapped={onRemapped} />
-                              </div>
-                            )}
-                            {m.info && <Info className="w-3.5 h-3.5 min-h-6 min-w-6 text-blue-600 dark:text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" onClick={(e) => { e.stopPropagation(); setSelectedInfo(m); }} />}
-                        </div>
-                     </td>
-                    <td className="px-8 py-5 whitespace-nowrap">
-                       <div className="flex items-center space-x-1">
-                          <span className={`text-lg font-black ${isAbnormal(active.status) ? 'text-red-700 dark:text-red-400' : 'text-blue-600 dark:text-blue-400'}`}>{formatBiomarkerValue(active.value, precisionProfile)}</span>
-                           <span className="text-[10px] font-bold text-muted-fg lowercase">{formatUnit(active.unit)}</span>
-                       </div>
-                    </td>
-                    <td className="px-8 py-5 whitespace-nowrap">
-                      <div className="flex items-center">
-                        {active.status.toLowerCase().includes('high') || active.status.toLowerCase() === 'h' ? (
-                          <ArrowUpCircle className="w-4 h-4 text-red-700 dark:text-red-400 mr-2" />
-                        ) : active.status.toLowerCase().includes('low') || active.status.toLowerCase() === 'l' ? (
-                          <ArrowDownCircle className="w-4 h-4 text-blue-600 dark:text-blue-400 mr-2" />
-                        ) : (
-                          <CheckCircle2 className="w-4 h-4 text-green-200 dark:text-green-800/30 mr-2" />
-                        )}
-                        <span className={`text-[10px] font-bold uppercase tracking-wider ${isAbnormal(active.status) ? (active.status.toLowerCase().includes('high') ? 'text-red-700 dark:text-red-400' : 'text-blue-600 dark:text-blue-400') : 'text-muted-fg'}`}>
-                          {active.status}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-8 py-5 whitespace-nowrap text-xs text-muted-fg font-bold font-mono tracking-tight">{active.referenceRange.displayText}</td>
-                    {showCharts ? (
-                      <td className="px-8 py-5 whitespace-nowrap text-center">
-                         <div className="h-10 w-24 mx-auto">
-                            <LineChart 
-                              data={m._rawJson?.history?.slice(-10).map((d: any) => ({ 
-                                name: new Date(d.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
-                                value: activeDataMode === 'raw' ? (d.raw_value || d.value) : d.value 
-                              })) || []}
-                              height="100%"
-                              color={!isAbnormal(active.status) ? '#3b82f6' : '#ef4444'}
-                              hideAxes={true}
-                              hideTooltip={false}
-                              unit={formatUnit(active.unit)}
-                            />
-                         </div>
-                      </td>
-                    ) : (
-                      showDate && <td className="px-8 py-5 whitespace-nowrap text-xs text-muted-fg font-bold font-mono">{new Date(m.source.date).toLocaleDateString(uiLocale())}</td>
+                      {m.displayName}
+                    </button>
+                    {m.isTelemetry && (
+                      <span className="bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 rounded-sm p-0.5 shrink-0" title="Telemetry/IoT Data">
+                        <Activity className="w-3 h-3" />
+                      </span>
                     )}
-                    <td className="px-8 py-5 whitespace-nowrap text-right">
-                       <div className="flex items-center justify-end space-x-2">
-                          {onDelete && (
-                            <button 
-                              type="button"
-                              onClick={(e) => { 
-                                e.preventDefault();
-                                e.stopPropagation(); 
-                                onDelete(m.id); 
-                              }}
-                              className="p-1 text-muted-fg transition-colors hover:text-red-500 opacity-0 group-hover:opacity-100"
-                              title={t('common.delete')}
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          )}
-                          <ChevronRight className="w-5 h-5 text-gray-200 group-hover:text-blue-600 transition-colors" />
-                       </div>
-                    </td>
-                 </tr>
-                 );
-                 })}
-            </tbody>
-         </table>
+                    {m.isUnmapped && (
+                      <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <UnmappedBiomarkerMenu rawName={m.displayName} onRemapped={onRemapped} />
+                      </span>
+                    )}
+                    {m.info && (
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); setSelectedInfo(m); }}
+                        className="inline-flex min-h-6 min-w-6 shrink-0 items-center justify-center text-blue-600 dark:text-blue-400"
+                        title={t('a11y.biomarker_info')}
+                      >
+                        <Info className="w-3.5 h-3.5 min-h-6 min-w-6" />
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`text-lg font-black ${isAbnormal(active.status) ? 'text-red-700 dark:text-red-400' : 'text-blue-600 dark:text-blue-400'}`}>
+                      {formatBiomarkerValue(active.value, precisionProfile)}
+                    </span>
+                    <span className="font-bold text-muted-fg lowercase">{formatUnit(active.unit)}</span>
+                    <span className={`text-[10px] font-bold uppercase tracking-wider ${isAbnormal(active.status) ? (active.status.toLowerCase().includes('high') ? 'text-red-700 dark:text-red-400' : 'text-blue-600 dark:text-blue-400') : 'text-muted-fg'}`}>
+                      {active.status}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-muted-fg">
+                    <span>{t('examination_detail.biomarkers.table.ref_range')}: {active.referenceRange.displayText}</span>
+                    {showDate && (
+                      <span>{t('common.date')}: {new Date(m.source.date).toLocaleDateString(uiLocale())}</span>
+                    )}
+                  </div>
+                  {onDelete && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        onDelete(m.id);
+                      }}
+                      className="inline-flex min-h-6 min-w-6 items-center justify-center gap-1.5 p-1.5 text-muted-fg transition-colors hover:text-red-500"
+                      title={t('common.delete')}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              );
+            }}
+          />
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div className="space-y-8 sm:space-y-12 animate-in fade-in duration-500">

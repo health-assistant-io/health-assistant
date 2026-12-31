@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { LoadingState } from '../../components/ui/LoadingState';
+import { ScrollRegion } from '@neuronection/assistant-ui';
 import { useAccessStore } from '../../store/slices/accessSlice';
 import { apiErrorDetail } from '../../utils/apiErrors';
 import { listTenants, type Tenant } from '../../services/tenantService';
@@ -130,17 +131,17 @@ function EventRow({ event }: { event: AuditEvent }) {
   return (
     <>
       <tr className="border-b border-gray-50 dark:border-dark-border/60 hover:bg-gray-50/50 dark:hover:bg-dark-bg/40" data-testid="audit-row">
-        <td className="px-3 py-2 text-xs text-gray-600 dark:text-dark-muted whitespace-nowrap">
+        <td className="sticky left-0 z-[var(--ha-z-control)] bg-white dark:bg-dark-surface px-3 py-2 text-xs text-gray-600 dark:text-dark-muted whitespace-nowrap">
           {formatDateTime(event.created_at)}
         </td>
-        <td className="px-3 py-2 text-xs font-mono" title={event.user_id ?? ''}>
+        <td className="px-3 py-2 text-xs font-mono break-all" title={event.user_id ?? ''}>
           {shortId(event.user_id)}
         </td>
-        <td className="px-3 py-2 text-xs font-bold text-gray-800 dark:text-dark-text">{event.action}</td>
-        <td className="px-3 py-2 text-xs text-gray-600 dark:text-dark-muted">
+        <td className="px-3 py-2 text-xs font-bold break-words text-gray-800 dark:text-dark-text">{event.action}</td>
+        <td className="px-3 py-2 text-xs break-words text-gray-600 dark:text-dark-muted">
           {event.resource_type}
           {event.resource_id && (
-            <span className="ml-1 font-mono text-muted-fg" title={event.resource_id}>
+            <span className="ml-1 font-mono text-muted-fg break-all" title={event.resource_id}>
               {shortId(event.resource_id)}
             </span>
           )}
@@ -172,8 +173,8 @@ function EventRow({ event }: { event: AuditEvent }) {
       </tr>
       {expanded && (
         <tr className="border-b border-gray-50 dark:border-dark-border/60 bg-gray-50/60 dark:bg-dark-bg/60">
-          <td colSpan={8} className="px-6 py-4">
-            <div className="grid gap-6 md:grid-cols-2">
+          <td colSpan={8} className="px-3 py-4 sm:px-6">
+            <div className="grid gap-4 sm:gap-6 md:grid-cols-2 min-w-0">
               <DiffPayload title="old_value" payload={event.old_value} /> {/* # gate-allow: *, audit diff */}
               <DiffPayload title="new_value" payload={event.new_value} />
             </div>
@@ -405,15 +406,15 @@ export default function AuditViewer() {
     'w-full px-3 py-2 border border-gray-200 dark:border-dark-border rounded-lg text-sm dark:bg-dark-border dark:text-dark-text';
 
   return (
-    <div className="space-y-6 pb-10">
+    <div className="w-full min-w-0 space-y-6 pb-10">
       <PageHeader
         title={t('admin.audit.title')}
         subtitle={t('admin.audit.subtitle')}
         icon={<ScrollText className="w-8 h-8" />}
       />
 
-      <div className="bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border p-6 space-y-4" data-testid="audit-filters">
-        <div className="grid gap-4 md:grid-cols-4">
+      <div className="min-w-0 bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border p-4 sm:p-6 space-y-4" data-testid="audit-filters">
+        <div className="grid gap-4 md:grid-cols-4 min-w-0">
           {isSystemAdmin && (
             <>
               <div>
@@ -635,7 +636,7 @@ export default function AuditViewer() {
         </div>
       )}
 
-      <div className="bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border overflow-hidden" data-testid="audit-table">
+      <div className="min-w-0 bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border" data-testid="audit-table">
         {loading ? (
           <LoadingState variant="inline" showText={false} message="" />
         ) : events.length === 0 ? (
@@ -643,13 +644,11 @@ export default function AuditViewer() {
             {t('admin.audit.empty')}
           </p>
         ) : (
-          <div
-            role="region"
-            tabIndex={0}
-            aria-label={t('a11y.audit_table')}
-            className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+          <ScrollRegion
+            label={t('a11y.audit_table')}
+            className="min-w-0 max-w-full overflow-x-auto overscroll-contain rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
           >
-            <table className="w-full text-left">
+            <table className="w-full min-w-[42rem] text-left">
               <thead>
                 <tr className="border-b border-gray-100 dark:border-dark-border bg-gray-50/50 dark:bg-dark-bg/30">
                   {(
@@ -665,7 +664,7 @@ export default function AuditViewer() {
                   ).map((key) => (
                     <th
                       key={key}
-                      className="px-3 py-2 text-[10px] font-black uppercase tracking-widest text-muted-fg"
+                      className={`px-3 py-2 text-[10px] font-black uppercase tracking-widest text-muted-fg ${key === 'col_time' ? 'sticky left-0 z-[var(--ha-z-control)] bg-gray-50/95 dark:bg-dark-bg/95' : ''}`}
                     >
                       {t(`admin.audit.${key}`)}
                     </th>
@@ -679,7 +678,7 @@ export default function AuditViewer() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
         )}
       </div>
 

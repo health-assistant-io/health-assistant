@@ -1022,7 +1022,14 @@
     "direction_none": "仅手动",
     "no_errors": "没有错误",
     "errors_count": "{{count}} 个错误",
-    "toast_preference_failed": "更新偏好设置失败"
+    "toast_preference_failed": "更新偏好设置失败",
+    "col_recorded_time": "记录时间",
+    "col_synced_time": "同步时间",
+    "col_metric": "指标",
+    "col_value": "数值",
+    "unknown": "未知",
+    "debug_on": "调试开启",
+    "debug_off": "调试关闭"
   },
   "sponsor": {
     "title": "助力 Health Assistant 持续发展"
@@ -2226,7 +2233,6 @@
       "col_role": "角色",
       "col_status": "状态",
       "col_created": "创建时间",
-      "col_actions": "操作",
       "delete_permanently": "永久删除",
       "delete_title": "永久删除",
       "delete_warning": "您即将永久删除“{{name}}”及其拥有的所有用户、患者、文档、检查、观察记录和临床记录。此操作无法撤销。",
@@ -2235,7 +2241,8 @@
       "pagination": "显示第 {{from}}–{{to}} 条，共 {{total}} 条",
       "prev": "上一页",
       "next": "下一页",
-      "tab_identity": "企业身份"
+      "tab_identity": "企业身份",
+      "audit_diff": "审计差异"
     },
     "policy": {
       "mfa_help": "具有所选角色的成员必须先注册第二重身份验证方式，才能完成登录。SYSTEM_ADMIN 始终必须启用 MFA，不能豁免。",
@@ -4644,7 +4651,16 @@
     "badge_stalled": "已停滞",
     "logs_subtitle": "AI 处理器的技术执行日志",
     "attaching_output": "正在连接到管道输出……",
-    "no_logs": "此会话未记录技术日志。"
+    "no_logs": "此会话未记录技术日志。",
+    "processing_documents": "正在处理的文档（{{n}}）",
+    "processing_examinations": "正在处理的检查（{{n}}）",
+    "tasks_running_10_min": "运行超过 10 分钟的任务",
+    "stalled_over_hour": "停滞（超过 1 小时）",
+    "stalled_count": "{{n}} 个停滞",
+    "show_filters": "显示筛选",
+    "hide_filters": "隐藏筛选",
+    "general": "常规",
+    "filters": "筛选"
   },
   "documents": {
     "loading_scan": "正在加载临床扫描件",
@@ -5152,7 +5168,6 @@
     "biomarker_info": "生物标志物详情",
     "table_biomarker_history": "生物标志物历史",
     "exam_documents_table": "检查文档",
-    "document_metadata": "文档元数据",
     "document_extracted_text": "提取文本",
     "document_ocr_content": "提取文本内容",
     "document_ocr_text": "原始提取文本",
@@ -5167,6 +5182,20 @@
     "event_preview": "事件预览",
     "ai_insights": "分析内容",
     "ai_actions": "操作内容",
-    "doctor_examinations": "医生检查"
+    "doctor_examinations": "医生检查",
+    "task_documents_table": "正在处理的文档",
+    "task_examinations_table": "正在处理的检查",
+    "tenant_tabs": "租户分区",
+    "tenant_users_table": "租户用户",
+    "tenant_audit_table": "租户审计日志",
+    "medication_tabs": "药物分区",
+    "allergy_tabs": "过敏分区",
+    "integration_tabs": "集成分区",
+    "integration_data_table": "最近的原始测量值",
+    "document_preview": "文档预览",
+    "document_biomarkers_table": "提取的生物标志物"
+  },
+  "workspace": {
+    "resize_panes": "调整工作区分栏大小"
   }
 }
