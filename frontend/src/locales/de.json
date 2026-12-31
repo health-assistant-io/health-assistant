@@ -1034,7 +1034,14 @@
     "edit_configuration": "Konfiguration bearbeiten",
     "no_configuration": "Keine spezifische Konfiguration.",
     "danger_zone": "Gefahrenzone",
-    "remove_warning": "Wenn Sie diese Integration entfernen, werden keine weiteren Daten mehr synchronisiert. Bereits vorhandene Daten bleiben in Ihren Datensätzen erhalten."
+    "remove_warning": "Wenn Sie diese Integration entfernen, werden keine weiteren Daten mehr synchronisiert. Bereits vorhandene Daten bleiben in Ihren Datensätzen erhalten.",
+    "col_recorded_time": "Aufgezeichnete Zeit",
+    "col_synced_time": "Synchronisierte Zeit",
+    "col_metric": "Messwert",
+    "col_value": "Wert",
+    "unknown": "Unbekannt",
+    "debug_on": "Debug AN",
+    "debug_off": "Debug AUS"
   },
   "nav": {
     "close_sidebar": "Seitenleiste schließen",
@@ -2228,7 +2235,6 @@
       "col_role": "Rolle",
       "col_status": "Status",
       "col_created": "Erstellt",
-      "col_actions": "Aktionen",
       "delete_permanently": "Endgültig löschen",
       "delete_title": "Endgültiges Löschen",
       "delete_warning": "Sie sind dabei, „{{name}}“ endgültig zu löschen – einschließlich aller zugehörigen Benutzer, Patienten, Dokumente, Untersuchungen, Beobachtungen und klinischen Datensätze. Dieser Vorgang kann nicht rückgängig gemacht werden.",
@@ -2237,7 +2243,8 @@
       "pagination": "{{from}}–{{to}} von {{total}}",
       "prev": "Zurück",
       "next": "Weiter",
-      "tab_identity": "Unternehmensidentität"
+      "tab_identity": "Unternehmensidentität",
+      "audit_diff": "Prüfungsdifferenz"
     },
     "unlink_confirm_patient": "Möchten Sie dieses Patientenprofil wirklich von diesem Benutzerkonto trennen?",
     "unlink_confirm_doctor": "Möchten Sie dieses Facharztprofil wirklich von diesem Benutzerkonto trennen?",
@@ -4656,7 +4663,16 @@
     "badge_stalled": "Stockt",
     "logs_subtitle": "Technische Ausführungsprotokolle für KI-Prozessoren",
     "attaching_output": "Pipeline-Ausgabe wird angehängt...",
-    "no_logs": "Für diese Sitzung wurden keine technischen Protokolle aufgezeichnet."
+    "no_logs": "Für diese Sitzung wurden keine technischen Protokolle aufgezeichnet.",
+    "processing_documents": "Dokumente in Verarbeitung ({{n}})",
+    "processing_examinations": "Untersuchungen in Verarbeitung ({{n}})",
+    "tasks_running_10_min": "Aufgaben laufen > 10 Minuten",
+    "stalled_over_hour": "Blockiert (>1 Stunde)",
+    "stalled_count": "{{n}} blockiert",
+    "show_filters": "Filter anzeigen",
+    "hide_filters": "Filter ausblenden",
+    "general": "Allgemein",
+    "filters": "Filter"
   },
   "analytics": {
     "title": "Korrelative Analysen",
@@ -5164,7 +5180,6 @@
     "biomarker_info": "Biomarker-Details",
     "table_biomarker_history": "Biomarker-Verlauf",
     "exam_documents_table": "Untersuchungsdokumente",
-    "document_metadata": "Dokumentmetadaten",
     "document_extracted_text": "Extrahierter Text",
     "document_ocr_content": "Inhalt des extrahierten Textes",
     "document_ocr_text": "Roher extrahierter Text",
@@ -5179,6 +5194,20 @@
     "event_preview": "Ereignisvorschau",
     "ai_insights": "Inhalte der Einblicke",
     "ai_actions": "Inhalte der Aktionen",
-    "doctor_examinations": "Untersuchungen des Arztes"
+    "doctor_examinations": "Untersuchungen des Arztes",
+    "task_documents_table": "Dokumente in Verarbeitung",
+    "task_examinations_table": "Untersuchungen in Verarbeitung",
+    "tenant_tabs": "Mandantenbereiche",
+    "tenant_users_table": "Mandantenbenutzer",
+    "tenant_audit_table": "Mandanten-Prüfprotokoll",
+    "medication_tabs": "Medikamentenbereiche",
+    "allergy_tabs": "Allergiebereiche",
+    "integration_tabs": "Integrationsbereiche",
+    "integration_data_table": "Aktuelle Rohmesswerte",
+    "document_preview": "Dokumentvorschau",
+    "document_biomarkers_table": "Extrahierte Biomarker"
+  },
+  "workspace": {
+    "resize_panes": "Arbeitsbereichsflächen skalieren"
   }
 }

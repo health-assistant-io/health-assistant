@@ -1960,7 +1960,6 @@
       "col_role": "Ρόλος",
       "col_status": "Κατάσταση",
       "col_created": "Δημιουργήθηκε",
-      "col_actions": "Ενέργειες",
       "delete_permanently": "Οριστική Διαγραφή",
       "delete_title": "Οριστική Διαγραφή",
       "delete_warning": "Πρόκειται να διαγράψεις οριστικά το \"{{name}}\" και κάθε χρήστη, ασθενή, έγγραφο, εξέταση, μέτρηση και ιατρικό αρχείο που ανήκει σε αυτό. Μη αναστρέψιμο.",
@@ -1969,7 +1968,8 @@
       "pagination": "{{from}}–{{to}} από {{total}}",
       "prev": "Προηγ.",
       "next": "Επόμενο",
-      "tab_identity": "Εταιρική ταυτότητα"
+      "tab_identity": "Εταιρική ταυτότητα",
+      "audit_diff": "Διαφορά ελέγχου"
     },
     "access_management": "Πρόσβαση",
     "security_policy": "Πολιτική ασφαλείας",
@@ -3565,7 +3565,14 @@
     "bridge_copy_code": "Αντιγραφή κωδικού σύνδεσης",
     "config_select_record_type": "Επιλέξτε τουλάχιστον έναν τύπο εγγραφής.",
     "picker_no_matches": "Δεν βρέθηκαν αποτελέσματα. Δοκιμάστε άλλο όνομα ή MRN.",
-    "picker_search_placeholder": "Αναζητήστε με όνομα (π.χ. Smith) ή διαγράψτε το για αυτόματη αντιστοίχιση με MRN"
+    "picker_search_placeholder": "Αναζητήστε με όνομα (π.χ. Smith) ή διαγράψτε το για αυτόματη αντιστοίχιση με MRN",
+    "col_recorded_time": "Χρόνος καταγραφής",
+    "col_synced_time": "Χρόνος συγχρονισμού",
+    "col_metric": "Μέτρηση",
+    "col_value": "Τιμή",
+    "unknown": "Άγνωστο",
+    "debug_on": "Αποσφαλμάτωση ΕΝΕΡΓΗ",
+    "debug_off": "Αποσφαλμάτωση ΑΝΕΝΕΡΓΗ"
   },
   "integrationCatalog": {
     "status": {
@@ -4656,7 +4663,16 @@
     "badge_stalled": "Μπλοκαρισμένο",
     "logs_subtitle": "Τεχνικά αρχεία καταγραφής εκτέλεσης για επεξεργαστές AI",
     "attaching_output": "Σύνδεση με την έξοδο της ροής επεξεργασίας...",
-    "no_logs": "Δεν καταγράφηκαν τεχνικά αρχεία για αυτή τη συνεδρία."
+    "no_logs": "Δεν καταγράφηκαν τεχνικά αρχεία για αυτή τη συνεδρία.",
+    "processing_documents": "Έγγραφα σε επεξεργασία ({{n}})",
+    "processing_examinations": "Εξετάσεις σε επεξεργασία ({{n}})",
+    "tasks_running_10_min": "Εργασίες που εκτελούνται > 10 λεπτά",
+    "stalled_over_hour": "Κολλημένη (>1 ώρα)",
+    "stalled_count": "{{n}} κολλημένες",
+    "show_filters": "Εμφάνιση φίλτρων",
+    "hide_filters": "Απόκρυψη φίλτρων",
+    "general": "Γενικά",
+    "filters": "Φίλτρα"
   },
   "analytics": {
     "title": "Ανάλυση συσχετίσεων",
@@ -5164,7 +5180,6 @@
     "biomarker_info": "Λεπτομέρειες βιοδείκτη",
     "table_biomarker_history": "Ιστορικό βιοδείκτη",
     "exam_documents_table": "Έγγραφα εξέτασης",
-    "document_metadata": "Μεταδεδομένα εγγράφου",
     "document_extracted_text": "Εξαγόμενο κείμενο",
     "document_ocr_content": "Περιεχόμενο εξαγόμενου κειμένου",
     "document_ocr_text": "Ακατέργαστο εξαγόμενο κείμενο",
@@ -5179,6 +5194,20 @@
     "event_preview": "Προεπισκόπηση συμβάντος",
     "ai_insights": "Περιεχόμενο πληροφοριών",
     "ai_actions": "Περιεχόμενο ενεργειών",
-    "doctor_examinations": "Εξετάσεις γιατρού"
+    "doctor_examinations": "Εξετάσεις γιατρού",
+    "task_documents_table": "Έγγραφα σε επεξεργασία",
+    "task_examinations_table": "Εξετάσεις σε επεξεργασία",
+    "tenant_tabs": "Ενότητες μισθωτή",
+    "tenant_users_table": "Χρήστες μισθωτή",
+    "tenant_audit_table": "Αρχείο ελέγχου μισθωτή",
+    "medication_tabs": "Ενότητες φαρμάκου",
+    "allergy_tabs": "Ενότητες αλλεργίας",
+    "integration_tabs": "Ενότητες ενσωμάτωσης",
+    "integration_data_table": "Πρόσφατες ακατέργαστες μετρήσεις",
+    "document_preview": "Προεπισκόπηση εγγράφου",
+    "document_biomarkers_table": "Εξαγόμενοι βιοδείκτες"
+  },
+  "workspace": {
+    "resize_panes": "Αλλαγή μεγέθους χώρου εργασίας"
   }
 }

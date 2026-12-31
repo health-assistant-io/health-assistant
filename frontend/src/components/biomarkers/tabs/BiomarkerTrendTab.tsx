@@ -56,10 +56,10 @@ export const BiomarkerTrendTab: React.FC<BiomarkerTrendTabProps> = ({
   const [showSpikes, setShowSpikes] = useState(true);
 
   return (
-    <div className="p-6 sm:p-8 animate-in fade-in duration-300" data-capture="biomarker-trends">
-      <div className="flex flex-wrap items-center gap-3 mb-4">
-          <div className="flex items-center space-x-2">
-            <div className="flex bg-gray-100 dark:bg-dark-bg p-1 rounded-xl border border-gray-200 dark:border-dark-border" data-capture="chart-ranges">
+    <div className="min-w-0 p-4 sm:p-6 lg:p-8 animate-in fade-in duration-300" data-capture="biomarker-trends">
+      <div className="flex flex-wrap items-center gap-3 mb-4 min-w-0 max-w-full">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+            <div className="flex flex-wrap max-w-full bg-gray-100 dark:bg-dark-bg p-1 rounded-xl border border-gray-200 dark:border-dark-border" data-capture="chart-ranges">
               {TIME_RANGES.map(range => (
                 <button
                   key={range.id}
@@ -142,7 +142,7 @@ export const BiomarkerTrendTab: React.FC<BiomarkerTrendTabProps> = ({
           )}
         </div>
 
-      <div className="h-[400px]">
+      <div className="h-[400px] min-w-0 w-full">
         {filteredTrends.length > 0 ? (
           isState ? (
             <div className="h-full flex flex-col justify-center">

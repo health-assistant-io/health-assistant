@@ -111,9 +111,9 @@ const PageHeaderView: React.FC<PageHeaderProps & { focused: boolean }> = (props)
           </h1>
         </div>
         {hasMeta && (
-          <div className={`${focused ? 'flex flex-col gap-1' : 'flex flex-col gap-1 sm:hidden'} mt-1 min-w-0`}>
+          <div className={`${focused ? 'flex flex-col gap-1' : 'flex flex-col gap-1 sm:hidden'} mt-1 min-w-0 break-words`}>
             {props.subtitle && (
-              <div className="min-w-0 text-xs text-muted-fg dark:text-dark-muted">
+              <div className="min-w-0 break-words text-xs text-muted-fg dark:text-dark-muted">
                 {props.subtitle}
               </div>
             )}

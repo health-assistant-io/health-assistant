@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, useMemo, type KeyboardEvent } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
-import { ScrollRegion } from '@neuronection/assistant-ui';
+import { DataTable, ScrollRegion } from '@neuronection/assistant-ui';
 import { getExaminationDocuments, getExamination, updateExamination, getExaminationCategories, createExaminationCategory, deleteExamination, extractExamination, getExaminationStatus } from '../../services/examinationService';
 import { TaskProgressIndicator } from '../../components/ui/TaskProgressIndicator';
 import { DynamicIcon } from '../../components/ui/DynamicIcon';
@@ -683,12 +683,128 @@ const ExaminationDetail = () => {
     }
   };
 
+  const visibleDocuments = documents.filter(d => d.filename.toLowerCase().includes(searchTerm.toLowerCase()));
+
+  const documentErrorCell = (doc: any) => (
+    <div className="flex min-w-0 flex-col w-32">
+      <div className="flex flex-wrap items-center gap-2 mb-1">
+        <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${
+           doc.status === 'completed' ? 'bg-green-50 text-green-700 border border-green-100' :
+           doc.status === 'failed' ? 'bg-red-50 text-red-700 border border-red-100' :
+           'bg-yellow-50 text-yellow-700 border border-yellow-100 animate-pulse'
+        }`}>
+           {doc.status}
+        </span>
+        {doc.status === 'processing' && doc.progress !== undefined && (
+          <span className="text-[9px] font-bold text-yellow-700 dark:text-yellow-400 uppercase">
+            {doc.progress}%
+          </span>
+        )}
+      </div>
+
+      {doc.status === 'processing' && (
+        <div className="w-full h-1 bg-yellow-100 dark:bg-yellow-900/30 rounded-full overflow-hidden">
+          <div 
+            className="h-full bg-yellow-500 transition-all duration-500"
+            style={{ width: `${doc.progress || 0}%` }}
+          />
+        </div>
+      )}
+
+      {doc.error_message && (
+        <div className="mt-1 min-w-0">
+          <span className={`text-[9px] text-red-700 dark:text-red-400 font-bold leading-snug cursor-pointer whitespace-normal block min-h-6 ${expandedErrorId === doc.id ? '' : 'line-clamp-2 max-w-[150px]'}`}
+                onClick={(e) => { e.stopPropagation(); setExpandedErrorId(expandedErrorId === doc.id ? null : doc.id); }}>
+            {doc.error_message}
+          </span>
+          {expandedErrorId !== doc.id && doc.error_message.length > 50 && (
+            <button type="button" onClick={(e) => { e.stopPropagation(); setExpandedErrorId(doc.id); }} className="min-h-6 text-[8px] font-black uppercase text-red-700 dark:text-red-400 hover:text-red-600 mt-0.5">{t('common.show_more')}</button>
+          )}
+          {expandedErrorId === doc.id && (
+            <button type="button" onClick={(e) => { e.stopPropagation(); setExpandedErrorId(null); }} className="min-h-6 text-[8px] font-black uppercase text-red-700 dark:text-red-400 hover:text-red-600 mt-0.5">{t('common.show_less')}</button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
+  const documentIncludeToggle = (doc: any) => (
+    <button
+       type="button"
+       onClick={() => handleToggleInclusion(doc.id, doc.include_in_extraction)}
+       aria-pressed={doc.include_in_extraction}
+       title={doc.include_in_extraction ? 'AI extraction enabled — click to disable' : 'AI extraction disabled — click to enable'}
+       className={`flex min-h-6 items-center gap-1 px-2 py-1.5 rounded-lg transition-all border ${
+          doc.include_in_extraction
+             ? 'bg-indigo-500/10 border-indigo-500/30 shadow-xs hover:bg-indigo-500/20'
+             : 'bg-gray-500/5 border-transparent hover:bg-gray-500/10 hover:border-gray-300/30'
+       }`}
+    >
+       <Sparkles className={`w-3 h-3 shrink-0 transition-colors ${doc.include_in_extraction ? 'text-indigo-600' : 'text-muted-fg'}`} />
+       <span className={`text-[9px] font-black uppercase tracking-tighter transition-colors ${
+          doc.include_in_extraction
+             ? 'bg-linear-to-r from-indigo-600 via-purple-500 to-indigo-600 dark:from-indigo-400 dark:via-purple-400 dark:to-indigo-400 bg-clip-text text-transparent'
+             : 'text-muted-fg'
+       }`}>
+          {doc.include_in_extraction ? t('examination_detail.repository.ai_extract', 'AI Extract') : t('examination_detail.repository.ai_off', 'AI Off')}
+       </span>
+    </button>
+  );
+
+  const documentActions = (doc: any) => (
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      <button onClick={(e) => handleDownload(e, doc.id, doc.filename)} className="inline-flex min-h-6 min-w-6 items-center justify-center p-2 hover:bg-gray-100 rounded-xl transition-colors text-muted-fg" title={t('common.download')}><Download className="w-4 h-4" /></button>
+      <Link to={`/documents/${doc.id}`} className="inline-flex min-h-6 items-center px-4 py-2 bg-gray-50 dark:bg-dark-bg text-[10px] font-black text-muted-fg uppercase rounded-xl hover:bg-gray-900 hover:text-white transition-all">{t('examination_detail.repository.analyze')}</Link>
+    </div>
+  );
+
+  const documentColumns = [
+    {
+      id: 'document',
+      header: t('examination_detail.repository.table.document'),
+      cell: (doc: any) => (
+        <div className="flex min-w-0 items-center space-x-4 cursor-pointer" onClick={() => openViewer(doc)}>
+          <div className={`p-2.5 shrink-0 rounded-xl border border-gray-100 dark:border-dark-border ${doc.filename.match(/\.pdf$/i) ? 'bg-red-50 dark:bg-red-900/20' : 'bg-blue-50 dark:bg-blue-900/20'}`}>
+            {doc.filename.match(/\.pdf$/i) ? <FileText className="w-5 h-5 text-red-700 dark:text-red-400" /> : <ImageIcon className="w-5 h-5 text-blue-600" />}
+          </div>
+          <span className="min-w-0 break-words text-sm font-black text-gray-900 dark:text-dark-text group-hover:text-blue-600 transition-colors">{doc.filename}</span>
+        </div>
+      ),
+    },
+    {
+      id: 'included',
+      header: t('examination_detail.repository.table.included'),
+      cell: (doc: any) => documentIncludeToggle(doc),
+    },
+    {
+      id: 'context',
+      header: t('examination_detail.repository.table.clinical_context'),
+      cell: (doc: any) => (
+        <span className="block min-w-0 break-words text-xs font-black uppercase tracking-tighter text-muted-fg dark:text-dark-muted">
+          {doc.entities?.document_category || t('examination_detail.repository.general_report')}
+        </span>
+      ),
+    },
+    {
+      id: 'extraction',
+      header: t('examination_detail.repository.table.extraction'),
+      cell: (doc: any) => documentErrorCell(doc),
+    },
+    {
+      id: 'actions',
+      header: t('examination_detail.repository.table.actions'),
+      align: 'end' as const,
+      sticky: 'right' as const,
+      cell: (doc: any) => documentActions(doc),
+    },
+  ];
+
   if (loading) {
     return <LoadingState variant="section" showText={true} message={t('examination_detail.loading')} />;
   }
 
   return (
-    <div className="w-full max-w-7xl mx-auto pb-20">
+    <div className="w-full min-w-0 max-w-7xl mx-auto pb-20">
       <PatientContextBanner recordPatientId={examination?.patient_id} />
 
       {/* Offline Data Banner */}
@@ -709,11 +825,11 @@ const ExaminationDetail = () => {
       <PageHeader
         title={examination?.category || t('examination_detail.header.general_examination')}
         subtitle={
-          <div className="flex flex-col space-y-1">
-            <span className="font-bold text-blue-600 dark:text-blue-400 uppercase tracking-widest text-xs">
+          <div className="flex min-w-0 flex-col space-y-1">
+            <span className="break-words font-bold text-blue-600 dark:text-blue-400 uppercase tracking-widest text-xs">
               {new Date(examination?.examination_date).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
             </span>
-            <div className="flex items-center space-x-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               <div className="flex -space-x-1.5 mr-1">
                 {examination?.doctors?.map((d: any) => (
                   <div key={d.id} className="w-6 h-6 rounded-full border border-white dark:border-dark-bg bg-blue-100 flex items-center justify-center text-[8px] font-black text-blue-600 uppercase" title={formatDoctorName(d.name, t('doctors.dr'))}>
@@ -721,14 +837,14 @@ const ExaminationDetail = () => {
                   </div>
                 ))}
               </div>
-              <p className="text-xs font-medium text-muted-fg dark:text-dark-muted">
+              <p className="min-w-0 break-words text-xs font-medium text-muted-fg dark:text-dark-muted">
                 {examination?.doctors?.length > 0 ? examination.doctors.map((d: any) => formatDoctorName(d.name, t('doctors.dr'))).join(', ') : t('examinations.no_doctor_assigned')}
               </p>
             </div>
             {examination?.organization && (
-              <div className="flex items-center space-x-1.5 text-blue-600 dark:text-blue-400">
-                <Building2 className="w-3.5 h-3.5" />
-                <span className="text-[10px] font-black uppercase tracking-widest">{examination.organization.name}</span>
+              <div className="flex min-w-0 items-center space-x-1.5 text-blue-600 dark:text-blue-400">
+                <Building2 className="w-3.5 h-3.5 shrink-0" />
+                <span className="break-words text-[10px] font-black uppercase tracking-widest">{examination.organization.name}</span>
               </div>
             )}
           </div>
@@ -744,7 +860,7 @@ const ExaminationDetail = () => {
 
       <StickyToolbar
         actions={
-          <div className="flex flex-col md:flex-row items-end md:items-center justify-between gap-4 w-full">
+          <div className="flex min-w-0 w-full flex-col md:flex-row flex-wrap items-end md:items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-3">
               {!isGlobalEditing && (
                 <>
@@ -916,9 +1032,9 @@ const ExaminationDetail = () => {
 
        {/* 2. SUMMARY HIGHLIGHTS GRID */}
  
-       <div className="grid grid-cols-1 xl:grid-cols-3 gap-8 mb-12">
+       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-6 lg:gap-8 mb-12 min-w-0">
             {/* Examination Info Card */}
-            <div className="xl:col-span-1 bg-white dark:bg-dark-surface rounded-4xl p-8 border border-gray-100 dark:border-dark-border shadow-xs flex flex-col">
+            <div className="min-w-0 xl:col-span-1 bg-white dark:bg-dark-surface rounded-4xl p-4 sm:p-6 lg:p-8 border border-gray-100 dark:border-dark-border shadow-xs flex flex-col">
                <div className="flex items-center space-x-3 mb-8">
                   <div className="p-2 bg-blue-50 dark:bg-blue-900/20 rounded-xl">
                      <ClipboardList className="w-5 h-5 text-blue-600" />
@@ -1037,7 +1153,7 @@ const ExaminationDetail = () => {
             </div>
 
             {/* Key Biomarkers Widget */}
-            <div className="xl:col-span-2 bg-white dark:bg-dark-surface rounded-4xl p-8 border border-gray-100 dark:border-dark-border shadow-xs flex flex-col">
+            <div className="min-w-0 xl:col-span-2 bg-white dark:bg-dark-surface rounded-4xl p-4 sm:p-6 lg:p-8 border border-gray-100 dark:border-dark-border shadow-xs flex flex-col">
                <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
                   <div className="flex min-w-0 items-center space-x-3">
                      <div className="p-2 bg-red-50 dark:bg-red-900/20 rounded-xl">
@@ -1086,7 +1202,7 @@ const ExaminationDetail = () => {
 
 
       {/* 3. MAIN TABBED CONTENT AREA */}
-      <div ref={tabsRef} className="bg-white dark:bg-dark-surface rounded-[2.5rem] border border-gray-100 dark:border-dark-border shadow-2xl shadow-blue-900/5 overflow-hidden scroll-mt-32">
+      <div ref={tabsRef} className="min-w-0 bg-white dark:bg-dark-surface rounded-[2.5rem] border border-gray-100 dark:border-dark-border shadow-2xl shadow-blue-900/5 scroll-mt-32">
          <div className="px-8 border-b border-gray-50 dark:border-dark-border bg-gray-50/30 dark:bg-dark-bg/20">
           <ScrollRegion label={t('a11y.exam_tabs')} className="no-scrollbar">
             <div role="tablist" aria-label={t('a11y.exam_tabs')} className="flex items-center space-x-10">
@@ -1123,15 +1239,15 @@ const ExaminationDetail = () => {
            id="examination-tabpanel"
            role="tabpanel"
            aria-labelledby={`examination-tab-${activeMainTab}`}
-           className="p-8 lg:p-12"
+           className="min-w-0 p-4 sm:p-6 lg:p-12"
          >
             {/* OVERVIEW TAB */}
             {activeMainTab === 'overview' && (
               <div className="space-y-12 animate-in fade-in duration-500">
                 {/* Notes Row: Physician and Patient Notes side-by-side on lg+ */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 lg:gap-12 min-w-0">
                    {/* Doctor's Notes */}
-                    <div className="space-y-6">
+                    <div className="min-w-0 space-y-6">
                        <div className="flex items-center justify-between">
                            <div className="flex items-center space-x-3">
                               <h2 className="text-[10px] font-black text-muted-fg uppercase tracking-[0.3em]">{t('examination_detail.overview.physician_notes')}</h2>
@@ -1159,7 +1275,7 @@ const ExaminationDetail = () => {
                     </div>
  
                     {/* Patient's Notes */}
-                    <div className="space-y-6">
+                    <div className="min-w-0 space-y-6">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center space-x-3">
                                <h2 className="text-[10px] font-black text-muted-fg uppercase tracking-[0.3em]">{t('examination_detail.overview.patient_notes_title')}</h2>
@@ -1189,8 +1305,8 @@ const ExaminationDetail = () => {
 
                 {/* Additional Clinical Data Section (Impressions, Diagnoses, Meds) */}
                 {!isGlobalEditing && (
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
-                    <div className="space-y-8">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 lg:gap-12 min-w-0">
+                    <div className="min-w-0 space-y-8">
                        {examination?.impressions && (
                          <div className="bg-white dark:bg-dark-surface/40 p-8 rounded-4xl border border-gray-100 dark:border-dark-border shadow-xs animate-in slide-in-from-bottom-4 duration-500">
                            <div className="flex items-center justify-between mb-6">
@@ -1224,7 +1340,7 @@ const ExaminationDetail = () => {
                        )}
                     </div>
 
-                    <div className="space-y-8">
+                    <div className="min-w-0 space-y-8">
                        {examination?.medications?.length > 0 && (
                           <div className="bg-white dark:bg-dark-surface/40 p-8 rounded-4xl border border-gray-100 dark:border-dark-border shadow-xs animate-in slide-in-from-bottom-4 duration-500 h-full">
                             <div className="flex items-center justify-between mb-6">
@@ -1257,24 +1373,24 @@ const ExaminationDetail = () => {
 
             {/* BIOMARKERS TAB - Categorized List */}
             {activeMainTab === 'biomarkers' && (
-               <div className="space-y-12 animate-in slide-in-from-bottom-4 duration-500">
-                  <div className="flex items-center justify-between mb-8">
-                     <div className="flex items-center space-x-1 bg-gray-100 dark:bg-dark-bg p-1 rounded-xl">
+               <div className="w-full min-w-0 max-w-full space-y-12 animate-in slide-in-from-bottom-4 duration-500">
+                  <div className="mb-8 flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3">
+                     <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1 bg-gray-100 dark:bg-dark-bg p-1 rounded-xl">
                         <button 
                            onClick={() => setBiomarkerPerspective('clinical')}
-                           className={`px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-widest transition-all ${biomarkerPerspective === 'clinical' ? 'bg-white dark:bg-dark-surface text-blue-600 dark:text-blue-400 shadow-xs' : 'text-muted-fg'}`}
+                           className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-widest transition-all ${biomarkerPerspective === 'clinical' ? 'bg-white dark:bg-dark-surface text-blue-600 dark:text-blue-400 shadow-xs' : 'text-muted-fg'}`}
                         >
                            {t('examination_detail.biomarkers.clinical')}
                         </button>
                         <button 
                            onClick={() => setBiomarkerPerspective('technical')}
-                           className={`px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-widest transition-all ${biomarkerPerspective === 'technical' ? 'bg-white dark:bg-dark-surface text-blue-600 dark:text-blue-400 shadow-xs' : 'text-muted-fg'}`}
+                           className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-widest transition-all ${biomarkerPerspective === 'technical' ? 'bg-white dark:bg-dark-surface text-blue-600 dark:text-blue-400 shadow-xs' : 'text-muted-fg'}`}
                         >
                            {t('examination_detail.biomarkers.technical')}
                         </button>
                      </div>
 
-                     <div className="flex items-center bg-gray-100 dark:bg-dark-bg p-1 rounded-xl border border-gray-200 dark:border-dark-border">
+                     <div className="flex max-w-full shrink-0 items-center bg-gray-100 dark:bg-dark-bg p-1 rounded-xl border border-gray-200 dark:border-dark-border">
                         <button 
                            onClick={() => setBiomarkerViewMode('table')} 
                            className={`p-1.5 rounded-lg transition-all ${biomarkerViewMode === 'table' ? 'bg-white dark:bg-dark-surface text-blue-600 dark:text-blue-400 shadow-xs' : 'text-muted-fg hover:text-gray-600'}`}
@@ -1298,17 +1414,17 @@ const ExaminationDetail = () => {
                         </button>
                      </div>
 
-                     <div className="flex items-center space-x-4">
+                     <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:gap-4">
                         <button 
                            onClick={() => setIsAddBiomarkerOpen(true)}
-                           className="flex items-center space-x-2 px-4 py-1.5 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-lg hover:bg-blue-100 transition-all text-[10px] font-black uppercase tracking-widest border border-blue-100 dark:border-blue-800/30"
+                           className="flex max-w-full min-w-0 items-center gap-2 whitespace-normal px-3 sm:px-4 py-1.5 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-lg hover:bg-blue-100 transition-all text-[10px] font-black uppercase tracking-widest border border-blue-100 dark:border-blue-800/30"
                         >
-                           <Plus className="w-3.5 h-3.5" />
+                           <Plus className="w-3.5 h-3.5 shrink-0" />
                            <span>{t('examination_detail.biomarkers.add_result')}</span>
                         </button>
-                        <div className="flex items-center space-x-2 text-xs font-bold text-muted-fg">
-                           <FlaskConical className="w-4 h-4" />
-                           <span>{t('examination_detail.biomarkers.measured_parameters', { count: allExamBiomarkers.length })}</span>
+                        <div className="flex min-w-0 max-w-full items-center gap-2 text-xs font-bold text-muted-fg">
+                           <FlaskConical className="w-4 h-4 shrink-0" />
+                           <span className="min-w-0 break-words">{t('examination_detail.biomarkers.measured_parameters', { count: allExamBiomarkers.length })}</span>
                         </div>
                      </div>
                   </div>
@@ -1335,7 +1451,7 @@ const ExaminationDetail = () => {
             {/* IMAGING TAB - Gallery View */}
             {activeMainTab === 'imaging' && (
               <div className="animate-in zoom-in-95 duration-500">
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8">
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 min-w-0">
                   {imagingDocs.map(doc => (
                     <div 
                       key={doc.id}
@@ -1372,7 +1488,7 @@ const ExaminationDetail = () => {
 
             {/* REPOSITORY TAB - Documents Grid/List */}
             {activeMainTab === 'documents' && (
-              <div className="space-y-8 animate-in fade-in duration-500 w-full overflow-hidden">
+              <div className="space-y-8 animate-in fade-in duration-500 w-full min-w-0 max-w-full">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-6">
                    <div className="flex items-center space-x-3">
                       <div className="flex items-center bg-gray-100 dark:bg-dark-bg p-1.5 rounded-2xl border border-gray-200 dark:border-dark-border">
@@ -1388,114 +1504,42 @@ const ExaminationDetail = () => {
                 </div>
 
                 {docViewMode === 'list' ? (
-                  <div className="w-full max-w-full">
-                    <div
-                      role="region"
-                      tabIndex={0}
-                      aria-label={t('a11y.exam_documents_table')}
-                      className="bg-white dark:bg-dark-surface rounded-4xl border border-gray-100 dark:border-dark-border overflow-x-auto shadow-xs w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
-                      style={{ overflowY: 'visible' }}
-                    >
-                       <table className="min-w-full divide-y divide-gray-50 dark:divide-dark-border">
-                        <thead className="bg-gray-50/50 dark:bg-dark-bg/50">
-                          <tr>
-                            <th className="px-8 py-4 text-left text-[10px] font-black text-muted-fg uppercase tracking-widest">{t('examination_detail.repository.table.document')}</th>
-                            <th className="px-8 py-4 text-left text-[10px] font-black text-muted-fg uppercase tracking-widest">{t('examination_detail.repository.table.included')}</th>
-                            <th className="px-8 py-4 text-left text-[10px] font-black text-muted-fg uppercase tracking-widest">{t('examination_detail.repository.table.clinical_context')}</th>
-                            <th className="px-8 py-4 text-left text-[10px] font-black text-muted-fg uppercase tracking-widest">{t('examination_detail.repository.table.extraction')}</th>
-                            <th className="px-8 py-4 text-right text-[10px] font-black text-muted-fg uppercase tracking-widest">{t('examination_detail.repository.table.actions')}</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-50 dark:divide-dark-border">
-                          {documents.filter(d => d.filename.toLowerCase().includes(searchTerm.toLowerCase())).map(doc => (
-                            <tr key={doc.id} className="hover:bg-gray-50/50 dark:hover:bg-dark-bg transition-colors group">
-                              <td className="px-8 py-5 whitespace-nowrap">
-                                 <div className="flex items-center space-x-4 cursor-pointer" onClick={() => openViewer(doc)}>
-                                    <div className={`p-2.5 rounded-xl border border-gray-100 dark:border-dark-border ${doc.filename.match(/\.pdf$/i) ? 'bg-red-50 dark:bg-red-900/20' : 'bg-blue-50 dark:bg-blue-900/20'}`}>
-                                       {doc.filename.match(/\.pdf$/i) ? <FileText className="w-5 h-5 text-red-700 dark:text-red-400" /> : <ImageIcon className="w-5 h-5 text-blue-600" />}
-                                    </div>
-                                    <span className="text-sm font-black text-gray-900 dark:text-dark-text group-hover:text-blue-600 transition-colors">{doc.filename}</span>
-                                 </div>
-                              </td>
-                              <td className="px-8 py-5 whitespace-nowrap">
-                                 <button
-                                    type="button"
-                                    onClick={() => handleToggleInclusion(doc.id, doc.include_in_extraction)}
-                                    aria-pressed={doc.include_in_extraction}
-                                    title={doc.include_in_extraction ? 'AI extraction enabled — click to disable' : 'AI extraction disabled — click to enable'}
-                                    className={`flex items-center gap-1 px-2 py-1.5 rounded-lg transition-all border ${
-                                       doc.include_in_extraction
-                                          ? 'bg-indigo-500/10 border-indigo-500/30 shadow-xs hover:bg-indigo-500/20'
-                                          : 'bg-gray-500/5 border-transparent hover:bg-gray-500/10 hover:border-gray-300/30'
-                                    }`}
-                                 >
-                                    <Sparkles className={`w-3 h-3 shrink-0 transition-colors ${doc.include_in_extraction ? 'text-indigo-600' : 'text-muted-fg'}`} />
-                                    <span className={`text-[9px] font-black uppercase tracking-tighter transition-colors ${
-                                       doc.include_in_extraction
-                                          ? 'bg-linear-to-r from-indigo-600 via-purple-500 to-indigo-600 dark:from-indigo-400 dark:via-purple-400 dark:to-indigo-400 bg-clip-text text-transparent'
-                                          : 'text-muted-fg'
-                                    }`}>
-                                       {doc.include_in_extraction ? t('examination_detail.repository.ai_extract', 'AI Extract') : t('examination_detail.repository.ai_off', 'AI Off')}
-                                    </span>
-                                 </button>
-                              </td>
-                              <td className="px-8 py-5 whitespace-nowrap text-xs font-black text-muted-fg dark:text-dark-muted uppercase tracking-tighter">
-                                 {doc.entities?.document_category || t('examination_detail.repository.general_report')}
-                              </td>
-                              <td className="px-8 py-5 whitespace-nowrap">
-                                <div className="flex flex-col w-32">
-                                  <div className="flex items-center space-x-2 mb-1">
-                                    <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${
-                                       doc.status === 'completed' ? 'bg-green-50 text-green-700 border border-green-100' :
-                                       doc.status === 'failed' ? 'bg-red-50 text-red-700 border border-red-100' :
-                                       'bg-yellow-50 text-yellow-700 border border-yellow-100 animate-pulse'
-                                    }`}>
-                                       {doc.status}
-                                    </span>
-                                    {doc.status === 'processing' && doc.progress !== undefined && (
-                                      <span className="text-[9px] font-bold text-yellow-700 dark:text-yellow-400 uppercase">
-                                        {doc.progress}%
-                                      </span>
-                                    )}
-                                  </div>
-                                  
-                                  {doc.status === 'processing' && (
-                                    <div className="w-full h-1 bg-yellow-100 dark:bg-yellow-900/30 rounded-full overflow-hidden">
-                                      <div 
-                                        className="h-full bg-yellow-500 transition-all duration-500"
-                                        style={{ width: `${doc.progress || 0}%` }}
-                                      />
-                                    </div>
-                                  )}
-
-                                  {doc.error_message && (
-                                    <div className="mt-1">
-                                      <span className={`text-[9px] text-red-700 dark:text-red-400 font-bold leading-snug cursor-pointer whitespace-normal block min-h-6 ${expandedErrorId === doc.id ? '' : 'line-clamp-2 max-w-[150px]'}`}
-                                            onClick={(e) => { e.stopPropagation(); setExpandedErrorId(expandedErrorId === doc.id ? null : doc.id); }}>
-                                        {doc.error_message}
-                                      </span>
-                                      {expandedErrorId !== doc.id && doc.error_message.length > 50 && (
-                                        <button type="button" onClick={(e) => { e.stopPropagation(); setExpandedErrorId(doc.id); }} className="min-h-6 text-[8px] font-black uppercase text-red-700 dark:text-red-400 hover:text-red-600 mt-0.5">{t('common.show_more')}</button>
-                                      )}
-                                      {expandedErrorId === doc.id && (
-                                        <button type="button" onClick={(e) => { e.stopPropagation(); setExpandedErrorId(null); }} className="min-h-6 text-[8px] font-black uppercase text-red-700 dark:text-red-400 hover:text-red-600 mt-0.5">{t('common.show_less')}</button>
-                                      )}
-                                    </div>
-                                  )}
-                                </div>
-                             </td>
-                              <td className="px-8 py-5 whitespace-nowrap text-right flex items-center justify-end space-x-2">
-                                 <button onClick={(e) => handleDownload(e, doc.id, doc.filename)} className="p-2 hover:bg-gray-100 rounded-xl transition-colors text-muted-fg" title={t('common.download')}><Download className="w-4 h-4" /></button>
-                                 <Link to={`/documents/${doc.id}`} className="px-4 py-2 bg-gray-50 dark:bg-dark-bg text-[10px] font-black text-muted-fg uppercase rounded-xl hover:bg-gray-900 hover:text-white transition-all">{t('examination_detail.repository.analyze')}</Link>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                     </table>
+                  <div className="w-full min-w-0 max-w-full">
+                    <div className="bg-white dark:bg-dark-surface rounded-4xl border border-gray-100 dark:border-dark-border shadow-xs w-full min-w-0">
+                      <DataTable<any>
+                        columns={documentColumns}
+                        rows={visibleDocuments}
+                        rowKey={(doc) => String(doc.id)}
+                        density="compact"
+                        stickyHeader
+                        mobileBreakpoint="md"
+                        labels={{ region: t('a11y.exam_documents_table'), retry: t('common.retry') }}
+                        emptyNode={
+                          <p className="px-4 py-8 text-center text-sm text-muted-fg">{t('documents.no_matches')}</p>
+                        }
+                        mobileCard={(doc) => (
+                          <div className="min-w-0 space-y-2 text-xs">
+                            <div className="flex min-w-0 items-center space-x-3 cursor-pointer" onClick={() => openViewer(doc)}>
+                              <div className={`p-2 shrink-0 rounded-xl border border-gray-100 dark:border-dark-border ${doc.filename.match(/\.pdf$/i) ? 'bg-red-50 dark:bg-red-900/20' : 'bg-blue-50 dark:bg-blue-900/20'}`}>
+                                {doc.filename.match(/\.pdf$/i) ? <FileText className="w-4 h-4 text-red-700 dark:text-red-400" /> : <ImageIcon className="w-4 h-4 text-blue-600" />}
+                              </div>
+                              <span className="min-w-0 break-words text-sm font-black text-gray-900 dark:text-dark-text">{doc.filename}</span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              {documentIncludeToggle(doc)}
+                              <span className="break-words uppercase text-muted-fg dark:text-dark-muted">
+                                {doc.entities?.document_category || t('examination_detail.repository.general_report')}
+                              </span>
+                            </div>
+                            {documentErrorCell(doc)}
+                            {documentActions(doc)}
+                          </div>
+                        )}
+                      />
                     </div>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-6 min-w-0">
                      {documents.filter(d => d.filename.toLowerCase().includes(searchTerm.toLowerCase())).map(doc => (
                        <div 
                          key={doc.id}

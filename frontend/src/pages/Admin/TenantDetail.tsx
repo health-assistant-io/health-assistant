@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  ArrowLeft, Globe, Users, Activity, FileText, Database, Save, X,
+  ArrowLeft, Globe, Users, Activity, FileText, Database, Save,
   ShieldCheck, Trash2, LogIn, Power, PowerOff, Copy, Loader2, Fingerprint,
 } from 'lucide-react';
+import { FormModal, ScrollRegion, Tabs } from '@neuronection/assistant-ui';
 import { toast } from 'react-toastify';
 import {
   getTenantDetail, updateTenant, deactivateTenant, reactivateTenant,
@@ -26,6 +27,43 @@ import { useTranslation } from 'react-i18next';
 import { formatNumber, formatTimestamp, uiLocale } from '../../lib/dateFormats';
 type Tab = 'overview' | 'users' | 'audit' | 'identity' | 'settings';
 
+export const TENANT_TAB_ALLOWLIST: readonly Tab[] = [
+  'overview',
+  'users',
+  'audit',
+  'identity',
+  'settings',
+];
+
+/**
+ * Exact-case URL tab resolution. `searchParams.get('tab')` already returns the
+ * first repeated value and decodes percent-encoding; anything outside the
+ * allowlist (unknown, encoded scheme/path, `..`, uppercase) falls back to
+ * overview without navigating.
+ */
+export function resolveTenantTab(raw: string | null | undefined): Tab {
+  if (typeof raw === 'string' && (TENANT_TAB_ALLOWLIST as readonly string[]).includes(raw)) {
+    return raw as Tab;
+  }
+  return 'overview';
+}
+
+function markFormModalAriaModal() {
+  document.querySelectorAll('[data-as="form-modal"]').forEach((form) => {
+    form.closest('[role="dialog"]')?.setAttribute('aria-modal', 'true');
+  });
+}
+
+function useFormModalAriaModal(open: boolean) {
+  useEffect(() => {
+    if (!open) return;
+    markFormModalAriaModal();
+    const observer = new MutationObserver(markFormModalAriaModal);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [open]);
+}
+
 function TenantDetail() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const navigate = useNavigate();
@@ -33,10 +71,11 @@ function TenantDetail() {
   const showConfirmation = useUIStore((s) => s.showConfirmation);
   const updateUser = useAuthStore((s) => s.updateUser);
   const clearPatientContext = usePatientStore((s) => s.clearPatientContext);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [detail, setDetail] = useState<TenantDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<Tab>('overview');
+  const [activeTab, setActiveTab] = useState<Tab>(() => resolveTenantTab(searchParams.get('tab')));
   const [switching, setSwitching] = useState(false);
 
   // Editable settings form
@@ -47,6 +86,18 @@ function TenantDetail() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [deleting, setDeleting] = useState(false);
+
+  useFormModalAriaModal(deleteModalOpen);
+
+  useEffect(() => {
+    setActiveTab(resolveTenantTab(searchParams.get('tab')));
+  }, [searchParams]);
+
+  const handleTabChange = (value: string) => {
+    const next = resolveTenantTab(value);
+    setActiveTab(next);
+    setSearchParams({ tab: next }, { replace: true });
+  };
 
   const load = useCallback(async () => {
     if (!tenantId) return;
@@ -177,8 +228,14 @@ function TenantDetail() {
     { id: 'settings', label: t('admin.tenants.tab_settings'), icon: Database },
   ];
 
+  const tabItems = tabs.map((tab) => ({
+    value: tab.id,
+    label: tab.label,
+    icon: tab.icon,
+  }));
+
   return (
-    <div className="space-y-6 pb-20">
+    <div className="w-full min-w-0 space-y-6 pb-20">
       <PageHeader
         title={detail.name}
         subtitle={detail.slug}
@@ -188,7 +245,7 @@ function TenantDetail() {
           { label: detail.name },
         ]}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <button
               onClick={() => navigate('/admin/system/tenants')}
               className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg border border-gray-200 dark:border-dark-border hover:bg-gray-50 dark:hover:bg-dark-border"
@@ -210,7 +267,7 @@ function TenantDetail() {
       />
 
       {/* Status pill row */}
-      <div className="flex items-center gap-2 flex-wrap">
+      <div className="flex min-w-0 items-center gap-2 flex-wrap">
         <span
           className={`px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-widest border ${
             detail.is_active
@@ -220,196 +277,173 @@ function TenantDetail() {
         >
           {detail.is_active ? t('admin.tenants.status_active') : t('admin.tenants.status_inactive')}
         </span>
-        <span className="text-xs text-muted-fg font-mono">{detail.id}</span>
+        <span className="min-w-0 break-all text-xs text-muted-fg font-mono">{detail.id}</span>
         {detail.owner && (
-          <span className="text-xs text-muted-fg">
+          <span className="min-w-0 break-words text-xs text-muted-fg">
             {t('admin.tenants.owner')}: <strong>{detail.owner.email}</strong>
           </span>
         )}
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 border-b border-gray-100 dark:border-dark-border overflow-x-auto">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 -mb-px transition-colors ${
-                isActive
-                  ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
-                  : 'border-transparent text-muted-fg hover:text-gray-700 dark:hover:text-dark-text'
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
+      <Tabs
+        items={tabItems}
+        value={activeTab}
+        onValueChange={handleTabChange}
+        ariaLabel={t('a11y.tenant_tabs')}
+        idBase="tenant-detail-tabs"
+        className="min-w-0 max-w-full max-sm:[&_[role=tablist]]:flex-wrap max-sm:[&_[role=tablist]]:overflow-x-visible"
+      >
+        {activeTab === 'overview' && (
+          <OverviewPanel detail={detail} />
+        )}
 
-      {/* Tab content */}
-      {activeTab === 'overview' && (
-        <OverviewPanel detail={detail} />
-      )}
+        {activeTab === 'users' && (
+          <UsersPanel tenantId={detail.id} />
+        )}
 
-      {activeTab === 'users' && (
-        <UsersPanel tenantId={detail.id} />
-      )}
+        {activeTab === 'audit' && (
+          <AuditPanel tenantId={detail.id} />
+        )}
 
-      {activeTab === 'audit' && (
-        <AuditPanel tenantId={detail.id} />
-      )}
-
-      {activeTab === 'identity' && (
-        <div className="space-y-6">
-          <SsoConfigCard tenantId={detail.id} canWrite />
-          <ScimTokensCard tenantId={detail.id} canWrite />
-        </div>
-      )}
-
-      {activeTab === 'settings' && (
-        <>
-          <form onSubmit={handleSaveSettings} className="bg-white dark:bg-dark-surface p-6 rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border space-y-5">
-          <div>
-            <label className="block text-xs font-black text-muted-fg uppercase tracking-widest mb-2">
-              {t('admin.tenants.field_name')}
-            </label>
-            <input
-              type="text"
-              required
-              className="w-full px-4 py-3 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-xl focus:ring-4 focus:ring-indigo-500/10 outline-hidden dark:text-dark-text font-bold"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-            />
+        {activeTab === 'identity' && (
+          <div className="space-y-6 min-w-0">
+            <SsoConfigCard tenantId={detail.id} canWrite />
+            <ScimTokensCard tenantId={detail.id} canWrite />
           </div>
-          <div>
-            <label className="block text-xs font-black text-muted-fg uppercase tracking-widest mb-2">
-              {t('admin.tenants.field_slug')}
-            </label>
-            <input
-              type="text"
-              className="w-full px-4 py-3 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-xl focus:ring-4 focus:ring-indigo-500/10 outline-hidden dark:text-dark-text font-mono text-sm"
-              value={form.slug}
-              onChange={(e) => setForm({ ...form, slug: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-black text-muted-fg uppercase tracking-widest mb-2">
-              {t('admin.tenants.field_description')}
-            </label>
-            <textarea
-              rows={2}
-              className="w-full px-4 py-3 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-xl focus:ring-4 focus:ring-indigo-500/10 outline-hidden dark:text-dark-text text-sm"
-              value={form.description}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-black text-muted-fg uppercase tracking-widest mb-2">
-              {t('admin.tenants.field_settings')}
-            </label>
-            <textarea
-              rows={8}
-              className="w-full px-4 py-3 bg-gray-900 text-green-300 border border-gray-800 rounded-xl focus:ring-4 focus:ring-indigo-500/10 outline-hidden font-mono text-sm"
-              value={form.settings}
-              onChange={(e) => setForm({ ...form, settings: e.target.value })}
-              spellCheck={false}
-            />
-          </div>
+        )}
 
-          <div className="flex flex-wrap gap-2 pt-4 border-t border-gray-100 dark:border-dark-border">
-            <button
-              type="submit"
-              disabled={savingSettings}
-              className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 font-bold text-sm disabled:opacity-60"
-            >
-              {savingSettings ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              {t('admin.tenants.save')}
-            </button>
-            <div className="flex-1" />
-            {detail.is_active ? (
-              <button
-                type="button"
-                onClick={handleDeactivate}
-                className="flex items-center gap-2 px-4 py-2.5 border border-amber-200 text-amber-700 dark:text-amber-400 dark:border-amber-900/50 rounded-xl hover:bg-amber-50 dark:hover:bg-amber-900/20 font-bold text-sm"
-              >
-                <PowerOff className="w-4 h-4" />
-                {t('admin.tenants.deactivate')}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleReactivate}
-                className="flex items-center gap-2 px-4 py-2.5 border border-green-200 text-green-700 dark:text-green-400 dark:border-green-900/50 rounded-xl hover:bg-green-50 dark:hover:bg-green-900/20 font-bold text-sm"
-              >
-                <Power className="w-4 h-4" />
-                {t('admin.tenants.reactivate')}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => { setDeleteConfirm(''); setDeleteModalOpen(true); }}
-              className="flex items-center gap-2 px-4 py-2.5 border border-red-200 text-red-700 dark:text-red-400 dark:border-red-900/50 rounded-xl hover:bg-red-50 dark:hover:bg-red-900/20 font-bold text-sm"
-            >
-              <Trash2 className="w-4 h-4" />
-              {t('admin.tenants.delete_permanently')}
-            </button>
-          </div>
-          </form>
+        {activeTab === 'settings' && (
+          <div className="min-w-0 space-y-6">
+            <form onSubmit={handleSaveSettings} className="bg-white dark:bg-dark-surface p-4 sm:p-6 rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border space-y-5 min-w-0">
+              <div>
+                <label htmlFor="tenant-settings-name" className="block text-xs font-black text-muted-fg uppercase tracking-widest mb-2">
+                  {t('admin.tenants.field_name')}
+                </label>
+                <input
+                  id="tenant-settings-name"
+                  type="text"
+                  required
+                  className="w-full px-4 py-3 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-xl focus:ring-4 focus:ring-indigo-500/10 outline-hidden dark:text-dark-text font-bold"
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                />
+              </div>
+              <div>
+                <label htmlFor="tenant-settings-slug" className="block text-xs font-black text-muted-fg uppercase tracking-widest mb-2">
+                  {t('admin.tenants.field_slug')}
+                </label>
+                <input
+                  id="tenant-settings-slug"
+                  type="text"
+                  className="w-full px-4 py-3 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-xl focus:ring-4 focus:ring-indigo-500/10 outline-hidden dark:text-dark-text font-mono text-sm"
+                  value={form.slug}
+                  onChange={(e) => setForm({ ...form, slug: e.target.value })}
+                />
+              </div>
+              <div>
+                <label htmlFor="tenant-settings-description" className="block text-xs font-black text-muted-fg uppercase tracking-widest mb-2">
+                  {t('admin.tenants.field_description')}
+                </label>
+                <textarea
+                  id="tenant-settings-description"
+                  rows={2}
+                  className="w-full px-4 py-3 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-xl focus:ring-4 focus:ring-indigo-500/10 outline-hidden dark:text-dark-text text-sm"
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                />
+              </div>
+              <div>
+                <label htmlFor="tenant-settings-json" className="block text-xs font-black text-muted-fg uppercase tracking-widest mb-2">
+                  {t('admin.tenants.field_settings')}
+                </label>
+                <textarea
+                  id="tenant-settings-json"
+                  rows={8}
+                  className="w-full px-4 py-3 bg-gray-900 text-green-300 border border-gray-800 rounded-xl focus:ring-4 focus:ring-indigo-500/10 outline-hidden font-mono text-sm"
+                  value={form.settings}
+                  onChange={(e) => setForm({ ...form, settings: e.target.value })}
+                  spellCheck={false}
+                />
+              </div>
 
-          <TenantSecurityPolicyCard tenantId={detail.id} canWrite />
-        </>
-      )}
-
-      {/* Hard-delete modal */}
-      {deleteModalOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-modal p-4">
-          <div className="bg-white dark:bg-dark-surface rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden">
-            <div className="px-6 py-4 bg-red-50 dark:bg-red-900/20 border-b border-red-100 dark:border-red-900/50 flex justify-between items-center">
-              <h2 className="text-lg font-black text-red-700 dark:text-red-400 uppercase tracking-tight">
-                {t('admin.tenants.delete_title')}
-              </h2>
-              <button onClick={() => setDeleteModalOpen(false)} className="p-2 hover:bg-red-100 dark:hover:bg-red-900/40 rounded-full">
-                <X className="w-5 h-5 text-red-700 dark:text-red-400" />
-              </button>
-            </div>
-            <div className="p-6 space-y-4">
-              <p className="text-sm text-gray-700 dark:text-dark-text">
-                {t('admin.tenants.delete_warning', { name: detail.name })}
-              </p>
-              <p className="text-xs text-muted-fg">
-                {t('admin.tenants.delete_type_to_confirm')}
-              </p>
-              <input
-                type="text"
-                autoFocus
-                placeholder={detail.name}
-                value={deleteConfirm}
-                onChange={(e) => setDeleteConfirm(e.target.value)}
-                className="w-full px-4 py-3 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-xl focus:ring-4 focus:ring-red-500/10 outline-hidden dark:text-dark-text font-mono"
-              />
-              <div className="flex gap-3 pt-2">
+              <div className="flex flex-wrap gap-2 pt-4 border-t border-gray-100 dark:border-dark-border">
                 <button
-                  onClick={() => setDeleteModalOpen(false)}
-                  className="flex-1 px-4 py-3 border border-gray-100 dark:border-dark-border rounded-xl font-bold text-xs uppercase tracking-widest text-muted-fg hover:bg-gray-50 dark:hover:bg-dark-border"
+                  type="submit"
+                  disabled={savingSettings}
+                  className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 font-bold text-sm disabled:opacity-60"
                 >
-                  {t('admin.tenants.cancel')}
+                  {savingSettings ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                  {t('admin.tenants.save')}
                 </button>
+                <div className="flex-1" />
+                {detail.is_active ? (
+                  <button
+                    type="button"
+                    onClick={handleDeactivate}
+                    className="flex items-center gap-2 px-4 py-2.5 border border-amber-200 text-amber-700 dark:text-amber-400 dark:border-amber-900/50 rounded-xl hover:bg-amber-50 dark:hover:bg-amber-900/20 font-bold text-sm"
+                  >
+                    <PowerOff className="w-4 h-4" />
+                    {t('admin.tenants.deactivate')}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleReactivate}
+                    className="flex items-center gap-2 px-4 py-2.5 border border-green-200 text-green-700 dark:text-green-400 dark:border-green-900/50 rounded-xl hover:bg-green-50 dark:hover:bg-green-900/20 font-bold text-sm"
+                  >
+                    <Power className="w-4 h-4" />
+                    {t('admin.tenants.reactivate')}
+                  </button>
+                )}
                 <button
-                  onClick={handleHardDelete}
-                  disabled={deleting || deleteConfirm !== detail.name}
-                  className="flex-2 px-4 py-3 bg-red-600 text-white rounded-xl font-bold text-xs uppercase tracking-widest hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                  type="button"
+                  onClick={() => { setDeleteConfirm(''); setDeleteModalOpen(true); }}
+                  className="flex items-center gap-2 px-4 py-2.5 border border-red-200 text-red-700 dark:text-red-400 dark:border-red-900/50 rounded-xl hover:bg-red-50 dark:hover:bg-red-900/20 font-bold text-sm"
                 >
-                  {deleting ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : t('admin.tenants.delete_confirm')}
+                  <Trash2 className="w-4 h-4" />
+                  {t('admin.tenants.delete_permanently')}
                 </button>
               </div>
-            </div>
+            </form>
+
+            <TenantSecurityPolicyCard tenantId={detail.id} canWrite />
           </div>
+        )}
+      </Tabs>
+
+      {/* Hard-delete modal */}
+      <FormModal
+        open={deleteModalOpen}
+        onOpenChange={(open) => {
+          setDeleteModalOpen(open);
+          if (!open) setDeleteConfirm('');
+        }}
+        title={t('admin.tenants.delete_title')}
+        description={t('admin.tenants.delete_warning', { name: detail.name })}
+        size="sm"
+        onSubmit={handleHardDelete}
+        submitting={deleting}
+        submitDisabled={deleting || deleteConfirm !== detail.name}
+        submitLabel={t('admin.tenants.delete_confirm')}
+        cancelLabel={t('admin.tenants.cancel')}
+        closeLabel={t('common.close')}
+      >
+        <div className="space-y-3">
+          <label htmlFor="tenant-delete-confirm" className="block text-xs text-muted-fg">
+            {t('admin.tenants.delete_type_to_confirm')}
+          </label>
+          <input
+            id="tenant-delete-confirm"
+            type="text"
+            autoFocus
+            placeholder={detail.name}
+            value={deleteConfirm}
+            onChange={(e) => setDeleteConfirm(e.target.value)}
+            className="w-full px-4 py-3 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-xl focus:ring-4 focus:ring-red-500/10 outline-hidden dark:text-dark-text font-mono"
+          />
         </div>
-      )}
+      </FormModal>
     </div>
   );
 }
@@ -429,13 +463,13 @@ function OverviewPanel({ detail }: { detail: TenantDetail }) {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-w-0">
       {detail.description && (
-        <div className="bg-white dark:bg-dark-surface p-5 rounded-2xl border border-gray-100 dark:border-dark-border">
+        <div className="bg-white dark:bg-dark-surface p-5 rounded-2xl border border-gray-100 dark:border-dark-border min-w-0">
           <p className="text-xs font-black text-muted-fg uppercase tracking-widest mb-2">
             {t('admin.tenants.field_description')}
           </p>
-          <p className="text-sm text-gray-700 dark:text-dark-text">{detail.description}</p>
+          <p className="text-sm text-gray-700 dark:text-dark-text break-words">{detail.description}</p>
         </div>
       )}
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
@@ -444,14 +478,14 @@ function OverviewPanel({ detail }: { detail: TenantDetail }) {
           return (
             <div
               key={c.label}
-              className="bg-white dark:bg-dark-surface p-5 rounded-2xl border border-gray-100 dark:border-dark-border shadow-xs"
+              className="min-w-0 bg-white dark:bg-dark-surface p-5 rounded-2xl border border-gray-100 dark:border-dark-border shadow-xs"
             >
               <div className="flex items-center justify-between mb-2">
                 <Icon className={`w-5 h-5 text-${c.color}-500`} />
-                {c.sub && <span className="text-[10px] text-muted-fg font-bold">{c.sub}</span>}
+                {c.sub && <span className="text-[10px] text-muted-fg font-bold break-words text-right">{c.sub}</span>}
               </div>
               <p className="text-2xl font-black text-brand-navy dark:text-dark-text">{formatNumber(c.value)}</p>
-              <p className="text-[10px] font-black text-muted-fg uppercase tracking-widest mt-1">{c.label}</p>
+              <p className="text-[10px] font-black text-muted-fg uppercase tracking-widest mt-1 break-words">{c.label}</p>
             </div>
           );
         })}
@@ -471,6 +505,8 @@ function UsersPanel({ tenantId }: { tenantId: string }) {
   const [inviteForm, setInviteForm] = useState({ email: '', role: 'USER' as 'USER' | 'MANAGER' | 'ADMIN', expires_days: 7 });
   const [inviteResult, setInviteResult] = useState<string | null>(null);
   const [issuing, setIssuing] = useState(false);
+
+  useFormModalAriaModal(inviteOpen);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -506,8 +542,8 @@ function UsersPanel({ tenantId }: { tenantId: string }) {
     }
   };
 
-  const handleInvite = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleInvite = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     setIssuing(true);
     try {
       const result = await createTenantInvite(tenantId, {
@@ -527,8 +563,8 @@ function UsersPanel({ tenantId }: { tenantId: string }) {
   if (loading) return <LoadingState variant="section" message="Loading users..." />;
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
+    <div className="space-y-4 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-fg">{total} {t('admin.tenants.users_total')}</p>
         <button
           onClick={() => { setInviteOpen(true); setInviteResult(null); }}
@@ -539,21 +575,23 @@ function UsersPanel({ tenantId }: { tenantId: string }) {
         </button>
       </div>
 
-      <div className="bg-white dark:bg-dark-surface rounded-2xl border border-gray-100 dark:border-dark-border overflow-x-auto">
-        <table className="w-full">
+      <ScrollRegion
+        label={t('a11y.tenant_users_table')}
+        className="min-w-0 max-w-full overflow-x-auto rounded-2xl border border-gray-100 dark:border-dark-border bg-white dark:bg-dark-surface"
+      >
+        <table className="w-full min-w-[560px]">
           <thead>
             <tr className="bg-gray-50 dark:bg-dark-bg text-left text-[10px] font-black text-muted-fg uppercase tracking-widest">
               <th className="px-4 py-3">{t('admin.tenants.col_email')}</th>
               <th className="px-4 py-3">{t('admin.tenants.col_role')}</th>
               <th className="px-4 py-3">{t('admin.tenants.col_status')}</th>
               <th className="px-4 py-3">{t('admin.tenants.col_created')}</th>
-              <th className="px-4 py-3 text-right">{t('admin.tenants.col_actions')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-50 dark:divide-dark-border">
             {users.map((u) => (
               <tr key={u.id} className="hover:bg-gray-50 dark:hover:bg-dark-bg/50">
-                <td className="px-4 py-3 text-sm font-medium text-brand-navy dark:text-dark-text">{u.email}</td>
+                <td className="px-4 py-3 text-sm font-medium text-brand-navy dark:text-dark-text max-w-[240px] break-words">{u.email}</td>
                 <td className="px-4 py-3">
                   <select
                     value={u.role}
@@ -581,90 +619,89 @@ function UsersPanel({ tenantId }: { tenantId: string }) {
                 <td className="px-4 py-3 text-xs text-muted-fg">
                   {u.created_at ? new Date(u.created_at).toLocaleDateString(uiLocale()) : '—'}
                 </td>
-                <td className="px-4 py-3" />
               </tr>
             ))}
             {users.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-sm text-muted-fg">
+                <td colSpan={4} className="px-4 py-8 text-center text-sm text-muted-fg">
                   {t('admin.tenants.no_users')}
                 </td>
               </tr>
             )}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
 
-      {inviteOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-modal p-4">
-          <div className="bg-white dark:bg-dark-surface rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-gray-100 dark:border-dark-border flex justify-between items-center">
-              <h2 className="text-lg font-black uppercase tracking-tight">{t('admin.tenants.issue_invite')}</h2>
-              <button onClick={() => setInviteOpen(false)} className="p-2 hover:bg-gray-100 dark:hover:bg-dark-border rounded-full">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form onSubmit={handleInvite} className="p-6 space-y-4">
-              <div>
-                <label className="block text-xs font-black text-muted-fg uppercase tracking-widest mb-2">{t('admin.tenant_email_optional')}</label>
-                <input
-                  type="email"
-                  className="w-full px-4 py-3 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-xl dark:text-dark-text"
-                  value={inviteForm.email}
-                  onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="tenant-invite-role" className="block text-xs font-black text-muted-fg uppercase tracking-widest mb-2">{t('admin.role')}</label>
-                  <select
-                    id="tenant-invite-role"
-                    className="w-full px-4 py-3 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-xl dark:text-dark-text font-bold"
-                    value={inviteForm.role}
-                    onChange={(e) => setInviteForm({ ...inviteForm, role: e.target.value as any })}
-                  >
-                    <option value="USER">USER</option>
-                    <option value="MANAGER">MANAGER</option>
-                    <option value="ADMIN">ADMIN</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-black text-muted-fg uppercase tracking-widest mb-2">{t('admin.tenant_expires_days')}</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={30}
-                    className="w-full px-4 py-3 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-xl dark:text-dark-text"
-                    value={inviteForm.expires_days}
-                    onChange={(e) => setInviteForm({ ...inviteForm, expires_days: Number(e.target.value) })}
-                  />
-                </div>
-              </div>
-              {inviteResult && (
-                <div className="bg-gray-900 text-green-300 p-3 rounded-xl font-mono text-xs break-all relative">
-                  <button
-                    type="button"
-                    onClick={() => navigator.clipboard.writeText(inviteResult)}
-                    className="absolute top-2 right-2 p-1 hover:bg-white/10 rounded-sm"
-                    title="Copy"
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                  </button>
-                  {inviteResult}
-                </div>
-              )}
-              <button
-                type="submit"
-                disabled={issuing}
-                className="w-full px-4 py-3 bg-indigo-600 text-white rounded-xl font-bold text-sm hover:bg-indigo-700 disabled:opacity-60 flex items-center justify-center gap-2"
-              >
-                {issuing && <Loader2 className="w-4 h-4 animate-spin" />}
-                {inviteResult ? 'Re-issue' : 'Issue Invite'}
-              </button>
-            </form>
+      <FormModal
+        open={inviteOpen}
+        onOpenChange={setInviteOpen}
+        title={t('admin.tenants.issue_invite')}
+        size="lg"
+        onSubmit={handleInvite}
+        submitting={issuing}
+        submitLabel={t('admin.tenants.issue_invite')}
+        cancelLabel={t('admin.tenants.cancel')}
+        closeLabel={t('common.close')}
+      >
+        <div className="space-y-4">
+          <div>
+            <label htmlFor="tenant-invite-email" className="block text-xs font-black text-muted-fg uppercase tracking-widest mb-2">
+              {t('admin.tenant_email_optional')}
+            </label>
+            <input
+              id="tenant-invite-email"
+              type="email"
+              className="w-full px-4 py-3 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-xl dark:text-dark-text"
+              value={inviteForm.email}
+              onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })}
+            />
           </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="tenant-invite-role" className="block text-xs font-black text-muted-fg uppercase tracking-widest mb-2">
+                {t('admin.role')}
+              </label>
+              <select
+                id="tenant-invite-role"
+                className="w-full px-4 py-3 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-xl dark:text-dark-text font-bold"
+                value={inviteForm.role}
+                onChange={(e) => setInviteForm({ ...inviteForm, role: e.target.value as any })}
+              >
+                <option value="USER">USER</option>
+                <option value="MANAGER">MANAGER</option>
+                <option value="ADMIN">ADMIN</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="tenant-invite-expires" className="block text-xs font-black text-muted-fg uppercase tracking-widest mb-2">
+                {t('admin.tenant_expires_days')}
+              </label>
+              <input
+                id="tenant-invite-expires"
+                type="number"
+                min={1}
+                max={30}
+                className="w-full px-4 py-3 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-xl dark:text-dark-text"
+                value={inviteForm.expires_days}
+                onChange={(e) => setInviteForm({ ...inviteForm, expires_days: Number(e.target.value) })}
+              />
+            </div>
+          </div>
+          {inviteResult && (
+            <div className="bg-gray-900 text-green-300 p-3 rounded-xl font-mono text-xs break-all relative">
+              <button
+                type="button"
+                onClick={() => navigator.clipboard.writeText(inviteResult)}
+                className="absolute top-2 right-2 p-1 hover:bg-white/10 rounded-sm"
+                title="Copy"
+              >
+                <Copy className="w-3.5 h-3.5" />
+              </button>
+              {inviteResult}
+            </div>
+          )}
         </div>
-      )}
+      </FormModal>
     </div>
   );
 }
@@ -696,19 +733,23 @@ function AuditPanel({ tenantId }: { tenantId: string }) {
   if (loading) return <LoadingState variant="section" message="Loading audit log..." />;
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-2">
+    <div className="space-y-4 min-w-0">
+      <div className="flex flex-wrap items-center gap-2">
         <input
           type="text"
+          aria-label={t('admin.tenant_filter_action_placeholder')}
           placeholder={t('admin.tenant_filter_action_placeholder')}
           value={actionFilter}
           onChange={(e) => setActionFilter(e.target.value)}
-          className="px-3 py-2 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-lg text-xs dark:text-dark-text w-64"
+          className="max-w-full px-3 py-2 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-lg text-xs dark:text-dark-text w-64"
         />
         <span className="text-xs text-muted-fg">{total} entries</span>
       </div>
-      <div className="bg-white dark:bg-dark-surface rounded-2xl border border-gray-100 dark:border-dark-border overflow-x-auto">
-        <table className="w-full">
+      <ScrollRegion
+        label={t('a11y.tenant_audit_table')}
+        className="min-w-0 max-w-full overflow-x-auto rounded-2xl border border-gray-100 dark:border-dark-border bg-white dark:bg-dark-surface"
+      >
+        <table className="w-full min-w-[640px]">
           <thead>
             <tr className="bg-gray-50 dark:bg-dark-bg text-left text-[10px] font-black text-muted-fg uppercase tracking-widest">
               <th className="px-4 py-3">When</th>
@@ -726,14 +767,20 @@ function AuditPanel({ tenantId }: { tenantId: string }) {
                   <td className="px-4 py-3 text-xs text-muted-fg whitespace-nowrap">
                     {e.created_at ? formatTimestamp(new Date(e.created_at)) : '—'}
                   </td>
-                  <td className="px-4 py-3 text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400">{e.action}</td>
-                  <td className="px-4 py-3 text-xs text-muted-fg">{e.resource_type}{e.resource_id ? ` / ${e.resource_id.slice(0, 8)}…` : ''}</td>
+                  <td className="px-4 py-3 text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400 break-words">{e.action}</td>
+                  <td className="px-4 py-3 text-xs text-muted-fg break-words">{e.resource_type}{e.resource_id ? ` / ${e.resource_id.slice(0, 8)}…` : ''}</td>
                   <td className="px-4 py-3 text-[10px] text-muted-fg font-mono max-w-md">
                     {(before || after) && (
-                      <pre className="whitespace-pre-wrap break-all max-h-20 overflow-y-auto">
-                        {before ? `- ${JSON.stringify(before).slice(0, 200)}\n` : ''}
-                        {after ? `+ ${JSON.stringify(after).slice(0, 200)}` : ''}
-                      </pre>
+                      <ScrollRegion
+                        label={t('admin.tenants.audit_diff')}
+                        maxHeight="5rem"
+                        className="overscroll-contain"
+                      >
+                        <pre className="whitespace-pre-wrap break-all">
+                          {before ? `- ${JSON.stringify(before).slice(0, 200)}\n` : ''}
+                          {after ? `+ ${JSON.stringify(after).slice(0, 200)}` : ''}
+                        </pre>
+                      </ScrollRegion>
                     )}
                   </td>
                 </tr>
@@ -744,7 +791,7 @@ function AuditPanel({ tenantId }: { tenantId: string }) {
             )}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
     </div>
   );
 }

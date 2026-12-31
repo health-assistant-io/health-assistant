@@ -1421,18 +1421,24 @@ describe('W2 tabs, listbox and CatalogBrowser row semantics', () => {
       '/examinations/exam-1/documents',
     );
 
-    const errorSpan = await screen.findByText('e'.repeat(60));
+    const table = await waitFor(() => {
+      const found = container.querySelector('[data-as="data-table-table"]') as HTMLElement | null;
+      expect(found, 'DataTable desktop table must render').not.toBeNull();
+      return found!;
+    });
+    const scope = within(table);
+    const errorSpan = await scope.findByText('e'.repeat(60));
     expect(errorSpan.className).toContain('min-h-6');
 
-    const showMore = await screen.findByRole('button', { name: en.common.show_more });
+    const showMore = await scope.findByRole('button', { name: en.common.show_more });
     expect(showMore.className).toContain('min-h-6');
     await user.click(showMore);
-    const showLess = await screen.findByRole('button', { name: en.common.show_less });
+    const showLess = await scope.findByRole('button', { name: en.common.show_less });
     expect(showLess.className).toContain('min-h-6');
     await user.click(showLess);
-    await screen.findByRole('button', { name: en.common.show_more });
+    await scope.findByRole('button', { name: en.common.show_more });
 
-    const aiToggle = await screen.findByRole('button', {
+    const aiToggle = await scope.findByRole('button', {
       name: en.examination_detail.repository.ai_extract,
       pressed: true,
     });
@@ -2174,15 +2180,31 @@ describe('W2 scrollable regions and admin component coverage (UX-XC-10 / UX-ADM-
   it('overflow source scanner passes all enumerated W2 files with expected accepted-scroller totals and fails fixtures', () => {
     let totalAccepted = 0;
     const counts: Record<string, number> = {};
+    const datatableAllowedZero = new Set([
+      'components/biomarkers/BiomarkerList.tsx',
+      'components/biomarkers/tabs/BiomarkerHistoryTab.tsx',
+      'pages/Medications/MedicationDetail.tsx',
+      'pages/Allergies/AllergyDetail.tsx',
+    ]);
     for (const file of ENUMERATED_W2_SCROLLER_FILES) {
       const source = readFileSync(join(SRC_ROOT, file), 'utf8');
       const report = overflowScannerReport(source);
       expect(report.violations, `${file} violations`).toEqual([]);
-      expect(report.accepted, `${file} accepted semantic scrollers`).toBeGreaterThanOrEqual(1);
+      const migratedToDataTable = source.includes('DataTable') && !/\<table\b/.test(source);
+      if (datatableAllowedZero.has(file) && migratedToDataTable) {
+        expect(report.accepted, `${file} accepted semantic scrollers`).toBeGreaterThanOrEqual(0);
+      } else {
+        expect(report.accepted, `${file} accepted semantic scrollers`).toBeGreaterThanOrEqual(1);
+      }
       counts[file] = report.accepted;
       totalAccepted += report.accepted;
     }
-    expect(totalAccepted).toBe(25);
+    // Verified base (22032872) total = 25; after W3 DataTable migrations and
+    // bounded viewer ScrollRegions the exact total is 23.
+    expect(counts['components/biomarkers/tabs/BiomarkerHistoryTab.tsx']).toBe(0);
+    expect(counts['pages/Examinations/ExaminationDetail.tsx']).toBeGreaterThanOrEqual(1);
+    expect(counts['pages/Documents/DocumentDetail.tsx']).toBeGreaterThanOrEqual(1);
+    expect(totalAccepted).toBe(23);
 
     const bare = overflowScannerReport(
       '<div className="overflow-x-auto rounded"><table /></div>',

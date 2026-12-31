@@ -471,7 +471,7 @@ const BiomarkerDetail: React.FC = () => {
   };
 
   return (
-    <div className="max-w-6xl mx-auto pb-20">
+    <div className="w-full min-w-0 max-w-6xl mx-auto pb-20">
       <PageHeader
         title={biomarker.name}
         subtitle={subtitle}
@@ -482,7 +482,7 @@ const BiomarkerDetail: React.FC = () => {
 
       <StickyToolbar
         actions={
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
             <button
               onClick={() => setIsLogReadingOpen(true)}
               disabled={biomarker.is_telemetry}
@@ -510,9 +510,9 @@ const BiomarkerDetail: React.FC = () => {
         }
       />
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-6 lg:gap-8 min-w-0">
         {/* Left Column: Primary Visualization & Details */}
-        <div className="xl:col-span-2 space-y-6">
+        <div className="min-w-0 xl:col-span-2 space-y-6">
 
           {/* Details Section (Tabs) */}
           <div ref={tabsRef} className="bg-white dark:bg-dark-surface rounded-[2.5rem] border border-gray-100 dark:border-dark-border shadow-xs flex flex-col scroll-mt-32">
@@ -565,7 +565,7 @@ const BiomarkerDetail: React.FC = () => {
               id="biomarker-tabpanel"
               role="tabpanel"
               aria-labelledby={`biomarker-tab-${activeTab}`}
-              className="flex-1 overflow-hidden"
+              className="flex-1 min-w-0"
             >
               {activeTab === 'snapshot' && (
                 <BiomarkerSnapshotTab
@@ -616,7 +616,7 @@ const BiomarkerDetail: React.FC = () => {
 
         {/* Right Column: Sidebar Stats — xl+ only. Below xl the snapshot lives
             in the 'Snapshot' tab and the migration banner inside it. */}
-        <div className="hidden xl:block space-y-6">
+        <div className="hidden min-w-0 xl:block space-y-6">
           <MigrationProgressIndicator
             status={biomarker.meta_data?.migration_status as any}
             progress={biomarker.meta_data?.migration_progress}

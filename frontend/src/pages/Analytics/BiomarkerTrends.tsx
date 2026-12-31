@@ -35,7 +35,7 @@ const CategoryDropdown = ({ activePerspective, activeTab, tabs, setActivePerspec
         : t('biomarkers.perspectives.examination');
 
   return (
-    <div className="relative shrink-0">
+    <div className="relative shrink-0 min-w-0 max-w-full">
       <button 
         type="button"
         onClick={() => setIsOpen(!isOpen)}
@@ -334,7 +334,7 @@ function BiomarkerTrends() {
   }
 
   return (
-    <div className="w-full max-w-7xl mx-auto pb-10 sm:pb-20">
+    <div className="w-full min-w-0 max-w-7xl mx-auto pb-10 sm:pb-20">
       <PageHeader
         title={t('biomarkers.title')}
         subtitle={t('biomarkers.subtitle')}
@@ -345,7 +345,7 @@ function BiomarkerTrends() {
 
       <StickyToolbar
         details={
-              <div className="flex flex-wrap items-center gap-4">
+              <div className="flex min-w-0 max-w-full flex-wrap items-center gap-4">
                  <div className="flex items-center space-x-2 mr-2">
                     <span className="text-[10px] font-black text-muted-fg uppercase tracking-widest">{t('biomarkers.tracked_markers')}:</span>
                     <span className="text-sm font-black text-blue-600">{stats.total}</span>
@@ -367,7 +367,7 @@ function BiomarkerTrends() {
 
         }
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
             <button
               onClick={() => setIsLogReadingOpen(true)}
               className="flex items-center space-x-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-sm transition-all shadow-lg shadow-blue-200/50 dark:shadow-none active:scale-95"
@@ -429,7 +429,7 @@ function BiomarkerTrends() {
         }
       />
 
-      <div className="mb-4">
+      <div className="mb-4 min-w-0 max-w-full">
         <FilterBar<BiomarkerObservation>
           facets={trendsBiomarkerFacets}
           filter={trendsFilter}

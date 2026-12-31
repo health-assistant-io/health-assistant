@@ -140,7 +140,14 @@
     "config_select_record_type": "Seleccione al menos un tipo de registro.",
     "picker_no_matches": "No se han encontrado coincidencias. Pruebe con otro nombre o número de historia clínica.",
     "picker_search_placeholder": "Busque por nombre (p. ej., Smith) o borre el campo para buscar automáticamente por número de historia clínica",
-    "errors_count_many": "{{count}} errores"
+    "errors_count_many": "{{count}} errores",
+    "col_recorded_time": "Hora registrada",
+    "col_synced_time": "Hora sincronizada",
+    "col_metric": "Métrica",
+    "col_value": "Valor",
+    "unknown": "Desconocido",
+    "debug_on": "Depuración ACTIVADA",
+    "debug_off": "Depuración DESACTIVADA"
   },
   "common": {
     "about": "Acerca de",
@@ -2240,7 +2247,6 @@
       "col_role": "Rol",
       "col_status": "Estado",
       "col_created": "Fecha de creación",
-      "col_actions": "Acciones",
       "delete_permanently": "Eliminar permanentemente",
       "delete_title": "Eliminación permanente",
       "delete_warning": "Está a punto de eliminar permanentemente «{{name}}» y todos los usuarios, pacientes, documentos, exámenes, observaciones e historiales clínicos que contiene. Esta acción no se puede deshacer.",
@@ -2249,7 +2255,8 @@
       "pagination": "Se muestran {{from}}–{{to}} de {{total}}",
       "prev": "Anterior",
       "next": "Siguiente",
-      "tab_identity": "Identidad empresarial"
+      "tab_identity": "Identidad empresarial",
+      "audit_diff": "Diferencia de auditoría"
     },
     "unlink_confirm_patient": "¿Está seguro de que quiere desvincular el perfil de paciente de este usuario?",
     "unlink_confirm_doctor": "¿Está seguro de que quiere desvincular el perfil profesional de este usuario?",
@@ -4668,7 +4675,16 @@
     "badge_stalled": "Atascado",
     "logs_subtitle": "Registros técnicos de ejecución de los procesadores de IA",
     "attaching_output": "Conectando a la salida del flujo de procesamiento...",
-    "no_logs": "No se registraron datos técnicos en esta sesión."
+    "no_logs": "No se registraron datos técnicos en esta sesión.",
+    "processing_documents": "Documentos en procesamiento ({{n}})",
+    "processing_examinations": "Exámenes en procesamiento ({{n}})",
+    "tasks_running_10_min": "Tareas en ejecución > 10 minutos",
+    "stalled_over_hour": "Estancado (>1 hora)",
+    "stalled_count": "{{n}} estancados",
+    "show_filters": "Mostrar filtros",
+    "hide_filters": "Ocultar filtros",
+    "general": "General",
+    "filters": "Filtros"
   },
   "analytics": {
     "subtitle": "Explore las relaciones entre distintos biomarcadores a lo largo del tiempo",
@@ -5176,7 +5192,6 @@
     "biomarker_info": "Detalles del biomarcador",
     "table_biomarker_history": "Historial del biomarcador",
     "exam_documents_table": "Documentos del examen",
-    "document_metadata": "Metadatos del documento",
     "document_extracted_text": "Texto extraído",
     "document_ocr_content": "Contenido del texto extraído",
     "document_ocr_text": "Texto extraído sin procesar",
@@ -5191,6 +5206,20 @@
     "event_preview": "Vista previa del evento",
     "ai_insights": "Contenido de información",
     "ai_actions": "Contenido de acciones",
-    "doctor_examinations": "Exámenes del médico"
+    "doctor_examinations": "Exámenes del médico",
+    "task_documents_table": "Documentos en procesamiento",
+    "task_examinations_table": "Exámenes en procesamiento",
+    "tenant_tabs": "Secciones del inquilino",
+    "tenant_users_table": "Usuarios del inquilino",
+    "tenant_audit_table": "Registro de auditoría del inquilino",
+    "medication_tabs": "Secciones del medicamento",
+    "allergy_tabs": "Secciones de la alergia",
+    "integration_tabs": "Secciones de la integración",
+    "integration_data_table": "Mediciones brutas recientes",
+    "document_preview": "Vista previa del documento",
+    "document_biomarkers_table": "Biomarcadores extraídos"
+  },
+  "workspace": {
+    "resize_panes": "Cambiar el tamaño de los paneles"
   }
 }

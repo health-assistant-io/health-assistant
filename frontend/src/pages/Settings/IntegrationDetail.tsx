@@ -6,6 +6,7 @@ import { notificationService, type NotificationKindState } from '../../services/
 import { usePatientStore } from '../../store/slices/patientSlice';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { NoPatientState } from '../../components/ui/NoPatientState';
+import { DataTable, Tabs } from '@neuronection/assistant-ui';
 import { Activity, ArrowLeft, RefreshCw, Layers, Database, Clock, Settings, Trash2, CheckCircle, XCircle, Edit2, Zap, FileText, Bug, ArrowUpDown, ArrowDown, ArrowUp, Server, Cloud, Upload, Ban, PauseCircle, Play } from 'lucide-react';
 import { toast } from 'react-toastify';
 import ConfigFlowModal from '../../components/integrations/ConfigFlowModal';
@@ -23,6 +24,41 @@ import { ExaminationCard } from '../../components/examinations/ExaminationCard';
 import type { ActionResult } from '../../services/integrationService';
 
 import { formatTimestamp, uiLocale } from '../../lib/dateFormats';
+
+type IntegrationTab = 'overview' | 'examinations' | 'biomarkers' | 'data' | 'settings' | 'notifications';
+export const INTEGRATION_TAB_ALLOWLIST: readonly IntegrationTab[] = [
+  'overview',
+  'examinations',
+  'biomarkers',
+  'data',
+  'settings',
+];
+
+export function resolveIntegrationTab(
+  raw: string | null | undefined,
+  notificationsVisible: boolean,
+): IntegrationTab {
+  const allowed: readonly IntegrationTab[] = notificationsVisible
+    ? [...INTEGRATION_TAB_ALLOWLIST, 'notifications']
+    : INTEGRATION_TAB_ALLOWLIST;
+  if (typeof raw === 'string' && (allowed as readonly string[]).includes(raw)) {
+    return raw as IntegrationTab;
+  }
+  return 'overview';
+}
+
+const IntegrationBackButton: React.FC<{ onBack: () => void; label: string }> = ({ onBack, label }) => (
+  <div className="mb-6 min-w-0">
+    <button
+      type="button"
+      onClick={onBack}
+      className="flex min-h-6 max-w-full items-center break-words text-left text-sm font-bold text-muted-fg transition-colors hover:text-blue-600"
+    >
+      <ArrowLeft className="w-4 h-4 mr-1 shrink-0" />{label}
+    </button>
+  </div>
+);
+
 const IntegrationDetail: React.FC = () => {
   const { t: rawT } = useTranslation();
   const t = makeTranslate(rawT);
@@ -50,11 +86,12 @@ const IntegrationDetail: React.FC = () => {
   const [notifKinds, setNotifKinds] = useState<NotificationKindState[] | null>(null);
   const [notifBusy, setNotifBusy] = useState<string | null>(null); // kind_id while toggling
 
-  const tabParam = searchParams.get('tab') as 'overview' | 'examinations' | 'biomarkers' | 'data' | 'settings' | 'notifications' | null;
-  const activeTab = tabParam || 'overview';
+  const notificationsVisible = Boolean(notifKinds && notifKinds.length > 0);
+  const activeTab = resolveIntegrationTab(searchParams.get('tab'), notificationsVisible);
 
   const handleTabChange = (tabId: string) => {
-    setSearchParams({ tab: tabId });
+    const next = resolveIntegrationTab(tabId, notificationsVisible);
+    setSearchParams({ tab: next });
   };
 
   type SortColumn = 'date' | 'sync_time' | 'metric' | 'value';
@@ -126,15 +163,6 @@ const IntegrationDetail: React.FC = () => {
       const detail =
         error?.response?.data?.detail || t('integrations.toast_auth_failed');
       toast.error(detail);
-    }
-  };
-
-  const handleSort = (column: SortColumn) => {
-    if (sortColumn === column) {
-      setSortDirection(prev => (prev === 'asc' ? 'desc' : 'asc'));
-    } else {
-      setSortColumn(column);
-      setSortDirection('desc');
     }
   };
 
@@ -284,11 +312,27 @@ const IntegrationDetail: React.FC = () => {
   }
 
   if (loading) {
-    return <LoadingState variant="section" />;
+    return (
+      <div className="w-full min-w-0 max-w-6xl mx-auto pb-20">
+        <IntegrationBackButton
+          onBack={() => navigate('/settings/integrations')}
+          label={t('integrations.back_to_integrations')}
+        />
+        <LoadingState variant="section" />
+      </div>
+    );
   }
 
   if (!details) {
-    return <div>{t('integrations.detail_not_found')}</div>;
+    return (
+      <div className="w-full min-w-0 max-w-6xl mx-auto pb-20">
+        <IntegrationBackButton
+          onBack={() => navigate('/settings/integrations')}
+          label={t('integrations.back_to_integrations')}
+        />
+        <div className="min-w-0 break-words">{t('integrations.detail_not_found')}</div>
+      </div>
+    );
   }
 
   const isConnected = details.status === 'active' || details.status === 'ACTIVE';
@@ -296,11 +340,6 @@ const IntegrationDetail: React.FC = () => {
   const isPaused = details.status === 'PAUSED' || details.status === 'paused';
 
   const manifest = available.find(a => a.domain === details.domain);
-
-  const renderSortIcon = (column: SortColumn) => {
-    if (sortColumn !== column) return <ArrowUpDown className="w-3 h-3 ml-1 opacity-40 group-hover:opacity-100" />;
-    return sortDirection === 'asc' ? <ArrowUp className="w-3 h-3 ml-1 text-blue-600" /> : <ArrowDown className="w-3 h-3 ml-1 text-blue-600" />;
-  };
 
   const renderDirectionBadge = (direction?: string) => {
     if (!direction) return null;
@@ -320,15 +359,121 @@ const IntegrationDetail: React.FC = () => {
     );
   };
 
-  return (
-    <div className="max-w-6xl mx-auto pb-20">
-      <div className="mb-6">
-        <button
-          onClick={() => navigate('/settings/integrations')}
-          className="flex items-center text-sm font-bold text-muted-fg hover:text-blue-600 transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4 mr-1" />{t('integrations.back_to_integrations')}</button>
+  const tabItems = [
+    { value: 'overview', label: t('common.overview') },
+    { value: 'examinations', label: t('common.examinations') },
+    { value: 'biomarkers', label: t('common.biomarkers') },
+    { value: 'data', label: t('integrations.tab_raw_data') },
+    ...(notificationsVisible
+      ? [{ value: 'notifications', label: t('common.notifications') }]
+      : []),
+    { value: 'settings', label: t('common.settings') },
+  ];
+
+  const dataColumns = [
+    {
+      id: 'date',
+      header: t('integrations.col_recorded_time'),
+      sortable: true,
+      headerClassName: '[&>button]:min-h-6 [&>button]:min-w-6',
+      cell: (item: any) => (
+        <span className="whitespace-nowrap text-xs text-muted-fg dark:text-dark-muted">
+          {new Date(item.date).toLocaleString(undefined, {
+            month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+          })}
+        </span>
+      ),
+    },
+    {
+      id: 'sync_time',
+      header: t('integrations.col_synced_time'),
+      sortable: true,
+      headerClassName: '[&>button]:min-h-6 [&>button]:min-w-6',
+      cell: (item: any) => (
+        <span className="whitespace-nowrap text-xs italic text-muted-fg dark:text-dark-muted">
+          {item.sync_time ? new Date(item.sync_time).toLocaleString(undefined, {
+            month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+          }) : t('integrations.unknown')}
+        </span>
+      ),
+    },
+    {
+      id: 'metric',
+      header: t('integrations.col_metric'),
+      sortable: true,
+      headerClassName: '[&>button]:min-h-6 [&>button]:min-w-6',
+      cell: (item: any) => (
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {item.biomarker_id ? (
+            <Link to={`/biomarkers/details/${item.biomarker_id}`} className="break-words text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 hover:underline transition-colors">
+              {item.metric}
+            </Link>
+          ) : (
+            <span className="break-words">{item.metric}</span>
+          )}
+          {item.examination_id && (
+            <Link
+              to={`/examinations/${item.examination_id}`}
+              title={t('integrations.view_source_examination')}
+              className="flex min-h-6 min-w-6 items-center justify-center rounded-md bg-indigo-50 p-1 text-indigo-600 transition-colors hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-400 dark:hover:bg-indigo-900/50"
+            >
+              <FileText className="w-3 h-3" />
+            </Link>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: 'value',
+      header: t('integrations.col_value'),
+      sortable: true,
+      headerClassName: '[&>button]:min-h-6 [&>button]:min-w-6',
+      cell: (item: any) => (
+        <span className="whitespace-nowrap text-sm text-gray-900 dark:text-dark-text">
+          <span className="font-black text-blue-600 dark:text-blue-400">{item.value}</span>
+          <span className="ml-1 text-xs font-bold text-muted-fg dark:text-dark-muted">{item.unit}</span>
+        </span>
+      ),
+    },
+  ];
+
+  const recentDataMobileCard = (item: any) => (
+    <div className="min-w-0 space-y-1.5 text-xs">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        {item.biomarker_id ? (
+          <Link to={`/biomarkers/details/${item.biomarker_id}`} className="break-words text-sm font-bold text-blue-600 hover:underline dark:text-blue-400">
+            {item.metric}
+          </Link>
+        ) : (
+          <span className="break-words text-sm font-bold">{item.metric}</span>
+        )}
+        {item.examination_id && (
+          <Link
+            to={`/examinations/${item.examination_id}`}
+            title={t('integrations.view_source_examination')}
+            className="flex min-h-6 min-w-6 items-center justify-center rounded-md bg-indigo-50 p-1 text-indigo-600 transition-colors hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-400 dark:hover:bg-indigo-900/50"
+          >
+            <FileText className="w-3 h-3" />
+          </Link>
+        )}
       </div>
+      <p className="min-w-0 break-words">
+        <span className="font-black text-blue-600 dark:text-blue-400">{item.value}</span>
+        <span className="ml-1 font-bold text-muted-fg dark:text-dark-muted">{item.unit}</span>
+      </p>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-muted-fg dark:text-dark-muted">
+        <span>{t('integrations.col_recorded_time')}: {new Date(item.date).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+        <span>{t('integrations.col_synced_time')}: {item.sync_time ? new Date(item.sync_time).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : t('integrations.unknown')}</span>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="w-full min-w-0 max-w-6xl mx-auto pb-20">
+      <IntegrationBackButton
+        onBack={() => navigate('/settings/integrations')}
+        label={t('integrations.back_to_integrations')}
+      />
 
       {/* Instance identity through the kit card (plan 33 Phase D): name/
           version/origin/tier/capabilities are the kit's; connection state,
@@ -355,55 +500,58 @@ const IntegrationDetail: React.FC = () => {
         </div>
       )}
 
+      <div className="mb-6 min-w-0 max-w-full">
       <IntegrationCard
-        className="mb-6"
+        className="min-w-0 max-w-full"
         extension={detailExtension(details, manifest)}
         icon={Layers}
         renderActions={() => (
-          <div className="flex flex-wrap gap-3">
+          <div className="flex min-w-0 max-w-full flex-wrap gap-2 sm:gap-3">
             {isPaused && (
               <button
                 onClick={() => void handleResume()}
                 disabled={resuming}
                 data-testid="detail-resume-button"
-                className="flex items-center rounded-xl bg-emerald-50 px-4 py-2 text-sm font-bold text-emerald-700 transition-colors hover:bg-emerald-100 disabled:opacity-50 dark:bg-emerald-900/20 dark:text-emerald-300"
+                className="flex max-w-full items-center rounded-xl bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-700 transition-colors hover:bg-emerald-100 disabled:opacity-50 sm:px-4 dark:bg-emerald-900/20 dark:text-emerald-300"
               >
-                <Play className="mr-2 h-4 w-4" aria-hidden />
+                <Play className="mr-2 h-4 w-4 shrink-0" aria-hidden />
+                <span className="break-words">
                 {resuming
                   ? t('integrationCatalog.list.resuming', 'Resuming…')
                   : t('integrationCatalog.list.resumeAction', 'Resume integration')}
+                </span>
               </button>
             )}
             <button
               onClick={handleToggleDebug}
-              className={`flex items-center px-4 py-2 rounded-xl font-bold text-sm transition-colors border ${
+              className={`flex max-w-full items-center px-3 py-2 sm:px-4 rounded-xl font-bold text-sm transition-colors border ${
                 details?.is_debug_enabled
                   ? 'bg-yellow-50 text-yellow-700 border-yellow-200 hover:bg-yellow-100 dark:bg-yellow-900/20 dark:text-yellow-400 dark:border-yellow-800'
                   : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50 dark:bg-dark-surface dark:text-dark-text dark:border-dark-border dark:hover:bg-dark-bg'
               }`}
             >
-              <Bug className="w-4 h-4 mr-2" aria-hidden />
-              {details?.is_debug_enabled ? 'Debug ON' : 'Debug OFF'}
+              <Bug className="w-4 h-4 mr-2 shrink-0" aria-hidden />
+              {details?.is_debug_enabled ? t('integrations.debug_on', 'Debug ON') : t('integrations.debug_off', 'Debug OFF')}
             </button>
             <button
               onClick={() => setShowDocs(true)}
-              className="flex items-center px-4 py-2 bg-gray-50 text-gray-700 dark:bg-dark-bg dark:text-dark-text rounded-xl font-bold text-sm hover:bg-gray-100 dark:hover:bg-dark-surface transition-colors border border-gray-200 dark:border-dark-border"
+              className="flex max-w-full items-center px-3 py-2 sm:px-4 bg-gray-50 text-gray-700 dark:bg-dark-bg dark:text-dark-text rounded-xl font-bold text-sm hover:bg-gray-100 dark:hover:bg-dark-surface transition-colors border border-gray-200 dark:border-dark-border"
             >
-              <FileText className="w-4 h-4 mr-2" aria-hidden />
-              {t('integrations.docs.title')}
+              <FileText className="w-4 h-4 mr-2 shrink-0" aria-hidden />
+              <span className="break-words">{t('integrations.docs.title')}</span>
             </button>
             <button
               onClick={handleSync}
               disabled={syncing || (!isConnected && !isError)}
-              className="flex items-center px-4 py-2 bg-blue-50 text-blue-600 rounded-xl font-bold text-sm hover:bg-blue-100 transition-colors disabled:opacity-50"
+              className="flex max-w-full items-center px-3 py-2 sm:px-4 bg-blue-50 text-blue-600 rounded-xl font-bold text-sm hover:bg-blue-100 transition-colors disabled:opacity-50"
             >
-              <RefreshCw className={`w-4 h-4 mr-2 ${syncing ? 'animate-spin' : ''}`} aria-hidden />
-              {isError ? t('integrations.retry_sync') : t('integrations.sync_now')}
+              <RefreshCw className={`w-4 h-4 mr-2 shrink-0 ${syncing ? 'animate-spin' : ''}`} aria-hidden />
+              <span className="break-words">{isError ? t('integrations.retry_sync') : t('integrations.sync_now')}</span>
             </button>
           </div>
         )}
       >
-        <div className="flex items-center flex-wrap gap-2">
+        <div className="flex min-w-0 max-w-full items-center flex-wrap gap-2">
           {manifest?.categories?.map((cat: string) => (
             <span key={cat} className="inline-block px-2 py-0.5 text-[10px] font-semibold tracking-wide text-indigo-600 bg-indigo-50 dark:bg-indigo-900/30 dark:text-indigo-400 rounded-sm border border-indigo-100 dark:border-indigo-800">
               {cat}
@@ -442,40 +590,22 @@ const IntegrationDetail: React.FC = () => {
           )}
         </div>
       </IntegrationCard>
-
-      <div className="flex space-x-1 bg-gray-50 dark:bg-dark-bg p-1.5 rounded-2xl border border-gray-100 dark:border-dark-border mb-8 overflow-x-auto scrollbar-hide">
-        {[
-          { id: 'overview', label: t('common.overview') },
-          { id: 'examinations', label: t('common.examinations') },
-          { id: 'biomarkers', label: t('common.biomarkers') },
-          { id: 'data', label: t('integrations.tab_raw_data') },
-          // Conditionally show the Notifications tab when the provider
-          // declares any types. Hidden for providers without notification
-          // support (notifKinds === null while loading, [] after if none).
-          ...(notifKinds && notifKinds.length > 0
-            ? [{ id: 'notifications', label: t('common.notifications') }]
-            : []),
-          { id: 'settings', label: t('common.settings') }
-        ].map(tab => (
-          <button
-            key={tab.id}
-            onClick={() => handleTabChange(tab.id)}
-            className={`px-6 py-2 text-sm font-bold rounded-xl whitespace-nowrap transition-all ${
-              activeTab === tab.id 
-                ? 'bg-white dark:bg-dark-surface text-blue-600 dark:text-blue-400 shadow-xs'
-                : 'text-muted-fg hover:text-gray-700 dark:text-dark-muted dark:hover:text-dark-text'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
       </div>
+
+      <Tabs
+        items={tabItems}
+        value={activeTab}
+        onValueChange={handleTabChange}
+        ariaLabel={t('a11y.integration_tabs')}
+        idBase="integration-detail-tabs"
+        className="mb-8 min-w-0 max-w-full max-sm:[&_[role=tablist]]:flex-wrap max-sm:[&_[role=tablist]]:overflow-x-visible"
+      >
 
       {activeTab === 'overview' && (
         <>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 lg:gap-8 min-w-0">
           {isPaused && (
-            <div className="lg:col-span-2 bg-amber-50 dark:bg-amber-900/20 rounded-4xl p-8 border border-amber-200 dark:border-amber-800 shadow-xs">
+            <div className="lg:col-span-2 bg-amber-50 dark:bg-amber-900/20 rounded-4xl p-4 sm:p-6 lg:p-8 border border-amber-200 dark:border-amber-800 shadow-xs">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <PauseCircle className="h-6 w-6 text-amber-700 dark:text-amber-400" aria-hidden />
@@ -513,7 +643,7 @@ const IntegrationDetail: React.FC = () => {
             />
           )}
           {details.status === 'PENDING' && (
-            <div className="lg:col-span-2 bg-blue-50 dark:bg-blue-900/20 rounded-4xl p-8 border border-blue-200 dark:border-blue-800 shadow-xs">
+            <div className="lg:col-span-2 bg-blue-50 dark:bg-blue-900/20 rounded-4xl p-4 sm:p-6 lg:p-8 border border-blue-200 dark:border-blue-800 shadow-xs">
               <div className="flex items-center justify-between flex-wrap gap-4">
                 <div className="flex items-center">
                   <Cloud className="w-6 h-6 mr-3 text-blue-600" />
@@ -532,7 +662,7 @@ const IntegrationDetail: React.FC = () => {
             </div>
           )}
           {details.custom_actions && details.custom_actions.length > 0 && (
-            <div className="bg-white dark:bg-dark-surface rounded-4xl p-8 border border-gray-100 dark:border-dark-border shadow-xs">
+            <div className="min-w-0 bg-white dark:bg-dark-surface rounded-4xl p-4 sm:p-6 lg:p-8 border border-gray-100 dark:border-dark-border shadow-xs">
               <h3 className="flex items-center text-lg font-bold text-gray-900 dark:text-dark-text mb-6">
                 <Zap className="w-5 h-5 mr-2 text-yellow-700 dark:text-yellow-400" />{t('integrations.actions')}</h3>
               <div className="flex flex-wrap gap-3">
@@ -555,7 +685,7 @@ const IntegrationDetail: React.FC = () => {
           )}
 
           {details.push_status && (
-            <div className="bg-white dark:bg-dark-surface rounded-4xl p-8 border border-gray-100 dark:border-dark-border shadow-xs">
+            <div className="min-w-0 bg-white dark:bg-dark-surface rounded-4xl p-4 sm:p-6 lg:p-8 border border-gray-100 dark:border-dark-border shadow-xs">
               <h3 className="flex items-center text-lg font-bold text-gray-900 dark:text-dark-text mb-6">
                 <Upload className="w-5 h-5 mr-2 text-emerald-700 dark:text-emerald-400" /> {t('integrations.last_push')}
               </h3>
@@ -587,11 +717,11 @@ const IntegrationDetail: React.FC = () => {
             </div>
           )}
           
-          <div className="bg-white dark:bg-dark-surface rounded-4xl p-8 border border-gray-100 dark:border-dark-border shadow-xs h-96 flex flex-col">
+          <div className="min-w-0 bg-white dark:bg-dark-surface rounded-4xl p-4 sm:p-6 lg:p-8 border border-gray-100 dark:border-dark-border shadow-xs flex flex-col">
             <h3 className="flex items-center text-lg font-bold text-gray-900 dark:text-dark-text mb-6">
                <Activity className="w-5 h-5 mr-2 text-muted-fg" /> {t('integrations.sync_history')}
             </h3>
-            <div className="space-y-4 overflow-y-auto pr-2 custom-scrollbar flex-1">
+            <div className="space-y-4 pr-2 min-w-0 break-words">
               {details.sync_history && details.sync_history.length > 0 ? (
                 details.sync_history.map((log: any) => (
                   <div key={log.id} className="flex flex-col p-4 bg-gray-50 dark:bg-dark-bg rounded-xl border border-gray-100 dark:border-dark-border">
@@ -638,14 +768,14 @@ const IntegrationDetail: React.FC = () => {
       )}
 
       {activeTab === 'examinations' && (
-        <div className="bg-white dark:bg-dark-surface rounded-4xl p-8 border border-gray-100 dark:border-dark-border shadow-xs">
+        <div className="min-w-0 bg-white dark:bg-dark-surface rounded-4xl p-4 sm:p-6 lg:p-8 border border-gray-100 dark:border-dark-border shadow-xs">
           <h3 className="flex items-center text-lg font-bold text-gray-900 dark:text-dark-text mb-6">
             <FileText className="w-5 h-5 mr-2 text-indigo-600" /> {t('integrations.synced_reports')}
           </h3>
           {details.synced_examinations && details.synced_examinations.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-h-[800px] overflow-y-auto pr-2 custom-scrollbar">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 min-w-0">
                 {details.synced_examinations.map((exam: any) => (
-                  <div key={exam.id}>
+                  <div key={exam.id} className="min-w-0">
                     <ExaminationCard 
                       examination={exam} 
                       showOpenButton={false}
@@ -665,21 +795,21 @@ const IntegrationDetail: React.FC = () => {
       )}
 
       {activeTab === 'biomarkers' && (
-        <div className="bg-white dark:bg-dark-surface rounded-4xl p-8 border border-gray-100 dark:border-dark-border shadow-xs">
+        <div className="min-w-0 bg-white dark:bg-dark-surface rounded-4xl p-4 sm:p-6 lg:p-8 border border-gray-100 dark:border-dark-border shadow-xs">
           <h3 className="flex items-center text-lg font-bold text-gray-900 dark:text-dark-text mb-6">
             <Database className="w-5 h-5 mr-2 text-blue-600" /> {t('integrations.exposed_dictionary')}
           </h3>
           {details.exposed_items && details.exposed_items.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 max-h-[800px] overflow-y-auto pr-2 custom-scrollbar">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 min-w-0">
               {details.exposed_items.map((item: any) => (
                 <Link 
                   to={`/biomarkers/details/${item.id}`} 
                   key={item.id}
-                  className="flex flex-col p-4 bg-gray-50 dark:bg-dark-bg rounded-2xl border border-gray-100 dark:border-dark-border hover:border-blue-200 dark:hover:border-blue-900 transition-all group"
+                  className="flex min-w-0 flex-col p-4 bg-gray-50 dark:bg-dark-bg rounded-2xl border border-gray-100 dark:border-dark-border hover:border-blue-200 dark:hover:border-blue-900 transition-all group"
                 >
-                  <span className="text-sm font-bold text-gray-900 dark:text-dark-text group-hover:text-blue-600">{item.name}</span>
-                  <div className="flex items-center justify-between mt-2">
-                    <div className="flex items-center space-x-2">
+                  <span className="break-words text-sm font-bold text-gray-900 dark:text-dark-text group-hover:text-blue-600">{item.name}</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <span className="text-[10px] uppercase font-black text-muted-fg bg-white dark:bg-dark-surface px-2 py-0.5 rounded-sm border border-gray-100 dark:border-dark-border">{item.category}</span>
                       {details.synced_examinations && details.synced_examinations.length > 0 && (
                          <span className="text-[10px] uppercase font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 px-1.5 py-0.5 rounded-sm flex items-center">
@@ -705,89 +835,38 @@ const IntegrationDetail: React.FC = () => {
       )}
 
       {activeTab === 'data' && (
-        <div className="bg-white dark:bg-dark-surface rounded-4xl p-8 border border-gray-100 dark:border-dark-border shadow-xs">
+        <div className="min-w-0 bg-white dark:bg-dark-surface rounded-4xl p-4 sm:p-6 lg:p-8 border border-gray-100 dark:border-dark-border shadow-xs">
           <h3 className="flex items-center text-lg font-bold text-gray-900 dark:text-dark-text mb-6">
             <Activity className="w-5 h-5 mr-2 text-green-700 dark:text-green-400" /> {t('integrations.recent_raw_measurements')}
           </h3>
-          {details.recent_data && details.recent_data.length > 0 ? (
-            <div className="max-h-[800px] overflow-y-auto custom-scrollbar border rounded-xl border-gray-100 dark:border-dark-border">
-              <table className="min-w-full divide-y divide-gray-100 dark:divide-dark-border">
-                <thead className="bg-gray-50 dark:bg-dark-bg sticky top-0 z-10">
-                  <tr>
-                    <th 
-                      className="px-4 py-3 text-left text-xs font-medium text-muted-fg dark:text-dark-muted uppercase tracking-wider cursor-pointer group hover:bg-gray-100 dark:hover:bg-dark-surface transition-colors"
-                      onClick={() => handleSort('date')}
-                    >
-                      <div className="flex items-center">Recorded Time {renderSortIcon('date')}</div>
-                    </th>
-                    <th 
-                      className="px-4 py-3 text-left text-xs font-medium text-muted-fg dark:text-dark-muted uppercase tracking-wider cursor-pointer group hover:bg-gray-100 dark:hover:bg-dark-surface transition-colors"
-                      onClick={() => handleSort('sync_time')}
-                    >
-                      <div className="flex items-center">Synced Time {renderSortIcon('sync_time')}</div>
-                    </th>
-                    <th 
-                      className="px-4 py-3 text-left text-xs font-medium text-muted-fg dark:text-dark-muted uppercase tracking-wider cursor-pointer group hover:bg-gray-100 dark:hover:bg-dark-surface transition-colors"
-                      onClick={() => handleSort('metric')}
-                    >
-                      <div className="flex items-center">Metric {renderSortIcon('metric')}</div>
-                    </th>
-                    <th 
-                      className="px-4 py-3 text-left text-xs font-medium text-muted-fg dark:text-dark-muted uppercase tracking-wider cursor-pointer group hover:bg-gray-100 dark:hover:bg-dark-surface transition-colors"
-                      onClick={() => handleSort('value')}
-                    >
-                      <div className="flex items-center">Value {renderSortIcon('value')}</div>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-50 dark:divide-dark-border bg-white dark:bg-dark-surface">
-                  {sortedData.map((item: any) => (
-                    <tr key={item.id} className="hover:bg-gray-50 dark:hover:bg-dark-bg/50 transition-colors">
-                      <td className="px-4 py-3 whitespace-nowrap text-xs text-muted-fg dark:text-dark-muted">
-                        {new Date(item.date).toLocaleString(undefined, {
-                          month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
-                        })}
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-xs text-muted-fg dark:text-dark-muted italic">
-                        {item.sync_time ? new Date(item.sync_time).toLocaleString(undefined, {
-                          month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
-                        }) : 'Unknown'}
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-dark-text">
-                        <div className="flex items-center space-x-2">
-                          {item.biomarker_id ? (
-                            <Link to={`/biomarkers/details/${item.biomarker_id}`} className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 hover:underline transition-colors">
-                              {item.metric}
-                            </Link>
-                          ) : (
-                            <span>{item.metric}</span>
-                          )}
-                          {item.examination_id && (
-                            <Link 
-                              to={`/examinations/${item.examination_id}`}
-                              title={t('integrations.view_source_examination')}
-                              className="flex items-center justify-center p-1 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-md hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors"
-                            >
-                              <FileText className="w-3 h-3" />
-                            </Link>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-dark-text">
-                        <span className="font-black text-blue-600 dark:text-blue-400">{item.value}</span>
-                        <span className="ml-1 text-xs text-muted-fg dark:text-dark-muted font-bold">{item.unit}</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="text-center py-12 bg-gray-50 dark:bg-dark-bg rounded-2xl border border-dashed border-gray-200 dark:border-dark-border">
-              <Activity className="w-8 h-8 mx-auto text-muted-fg mb-3" />
-              <p className="text-sm font-medium text-muted-fg">{t('integrations.no_recent_raw_data')}</p>
-            </div>
-          )}
+          <div className="min-w-0 max-w-full">
+            <DataTable<any>
+              columns={dataColumns}
+              rows={sortedData}
+              rowKey={(item) => String(item.id)}
+              density="compact"
+              stickyHeader
+              mobileBreakpoint="md"
+              sort={{ columnId: sortColumn, direction: sortDirection }}
+              onSortChange={(next) => {
+                if (!next) {
+                  setSortColumn('date');
+                  setSortDirection('desc');
+                  return;
+                }
+                setSortColumn(next.columnId as SortColumn);
+                setSortDirection(next.direction);
+              }}
+              labels={{ region: t('a11y.integration_data_table'), retry: t('common.retry') }}
+              mobileCard={recentDataMobileCard}
+              emptyNode={
+                <div className="text-center py-12 bg-gray-50 dark:bg-dark-bg rounded-2xl border border-dashed border-gray-200 dark:border-dark-border">
+                  <Activity className="w-8 h-8 mx-auto text-muted-fg mb-3" />
+                  <p className="text-sm font-medium text-muted-fg">{t('integrations.no_recent_raw_data')}</p>
+                </div>
+              }
+            />
+          </div>
         </div>
       )}
 
@@ -842,22 +921,22 @@ const IntegrationDetail: React.FC = () => {
       )}
 
       {activeTab === 'settings' && (
-        <div className="space-y-8">
-          <div className="bg-white dark:bg-dark-surface rounded-4xl p-8 border border-gray-100 dark:border-dark-border shadow-xs">
-            <div className="flex items-center justify-between mb-6">
-              <h3 className="flex items-center text-lg font-bold text-gray-900 dark:text-dark-text">
-                <Settings className="w-5 h-5 mr-2 text-muted-fg" /> {t('integrations.configuration')}
+        <div className="space-y-8 min-w-0">
+          <div className="min-w-0 bg-white dark:bg-dark-surface rounded-4xl p-4 sm:p-6 lg:p-8 border border-gray-100 dark:border-dark-border shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
+              <h3 className="flex min-w-0 items-center text-lg font-bold text-gray-900 dark:text-dark-text">
+                <Settings className="w-5 h-5 mr-2 shrink-0 text-muted-fg" /> <span className="break-words">{t('integrations.configuration')}</span>
               </h3>
               <button
                 onClick={() => setIsEditingConfig(true)}
-                className="flex items-center space-x-2 px-3 py-1.5 text-xs font-bold text-gray-600 dark:text-dark-muted hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors border border-gray-200 dark:border-dark-border hover:border-blue-200 dark:hover:border-blue-800"
+                className="flex min-h-6 items-center space-x-2 px-3 py-1.5 text-xs font-bold text-gray-600 dark:text-dark-muted hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors border border-gray-200 dark:border-dark-border hover:border-blue-200 dark:hover:border-blue-800"
               >
                 <Edit2 className="w-3 h-3" />
                 <span>{t('integrations.edit_configuration')}</span>
               </button>
             </div>
             {details.user_config ? (
-              <pre className="bg-gray-50 dark:bg-dark-bg p-4 rounded-xl text-xs text-gray-600 dark:text-dark-muted overflow-x-auto border border-gray-100 dark:border-dark-border">
+              <pre className="min-w-0 max-w-full whitespace-pre-wrap break-all bg-gray-50 dark:bg-dark-bg p-4 rounded-xl text-xs text-gray-600 dark:text-dark-muted border border-gray-100 dark:border-dark-border">
                 {JSON.stringify(details.user_config, null, 2)}
               </pre>
             ) : (
@@ -869,7 +948,7 @@ const IntegrationDetail: React.FC = () => {
             <DebugConsole integrationId={id!} patientId={currentPatient!.id} />
           )}
 
-          <div className="bg-white dark:bg-dark-surface rounded-4xl p-8 border border-red-200 dark:border-red-900/30 shadow-xs">
+          <div className="min-w-0 bg-white dark:bg-dark-surface rounded-4xl p-4 sm:p-6 lg:p-8 border border-red-200 dark:border-red-900/30 shadow-xs">
             <h3 className="flex items-center text-lg font-bold text-red-700 dark:text-red-400 mb-6">
               {t('integrations.danger_zone')}
             </h3>
@@ -886,6 +965,7 @@ const IntegrationDetail: React.FC = () => {
           </div>
         </div>
       )}
+      </Tabs>
 
       {isEditingConfig && details?.domain && (
         <ConfigFlowModal

@@ -26,7 +26,7 @@ import { User, Clock, FileText, Database, Shield, Download, Trash2, RotateCw, Ma
 import { LoadingState } from '../../components/ui/LoadingState';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StickyToolbar } from '../../components/ui/StickyToolbar';
-import { ScrollRegion } from '@neuronection/assistant-ui';
+import { ScrollRegion, DataTable } from '@neuronection/assistant-ui';
 import { PatientContextBanner } from '../../components/shared/PatientContextBanner';
 
 import { formatTimestamp } from '../../lib/dateFormats';
@@ -299,13 +299,58 @@ export default function DocumentDetail() {
     return <LoadingState variant="section" message={t('common.loading')} />;
   }
 
+  const biomarkerColumns = [
+    {
+      id: 'name',
+      header: t('biomarker_catalog.table.name'),
+      cell: (b: any) => (
+        <span className="block min-w-0 break-words text-sm font-bold text-gray-900 dark:text-dark-text">{b.displayName}</span>
+      ),
+    },
+    {
+      id: 'value',
+      header: t('biomarkers.latest_result'),
+      cell: (b: any) => (
+        <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-bold">
+          <span className="text-blue-600 dark:text-blue-400">{formatBiomarkerValue(b.value.raw, precisionProfile)}</span>
+          {isAbnormal(b.interpretation) && (
+            <span className={`px-2 py-0.5 rounded-sm text-[10px] uppercase font-bold border ${getStatusColorClass(b.interpretation)}`}>
+              {b.interpretation}
+            </span>
+          )}
+        </span>
+      ),
+    },
+    {
+      id: 'unit',
+      header: t('biomarkers.standard_unit'),
+      cell: (b: any) => (
+        <span className="whitespace-nowrap text-sm text-muted-fg dark:text-dark-muted">{b.unit.rawSymbol}</span>
+      ),
+    },
+    {
+      id: 'reference',
+      header: t('biomarkers.clinical_reference'),
+      cell: (b: any) => (
+        <span className="block min-w-0 break-words text-sm font-medium text-muted-fg dark:text-dark-muted">{b.referenceRange.displayText}</span>
+      ),
+    },
+    {
+      id: 'method',
+      header: t('documents_explorer.method'),
+      cell: (b: any) => (
+        <span className="block min-w-0 break-words text-sm italic text-muted-fg dark:text-dark-muted">{b.method || '--'}</span>
+      ),
+    },
+  ];
+
   return (
-    <div className="w-full min-w-0 space-y-6">
+    <div className="w-full min-w-0 max-w-full space-y-6">
       <PageHeader
         title={docData?.filename || 'Document'}
         subtitle={
-          <div className="flex items-center space-x-2">
-            <p className="text-sm text-muted-fg dark:text-dark-muted font-medium">Clinical Document ID: {documentId?.substring(0,8)}</p>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <p className="min-w-0 break-all text-sm font-medium text-muted-fg dark:text-dark-muted">Clinical Document ID: {documentId?.substring(0,8)}</p>
             <span className="text-muted-fg dark:text-dark-border">•</span>
             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
               status === 'completed' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' :
@@ -384,29 +429,39 @@ export default function DocumentDetail() {
       />
 
       {/* Main Viewer - Displayed by default */}
-      <div className={`bg-[#1a1c23] dark:bg-black rounded-2xl overflow-hidden relative shadow-lg ${docData?.filename.match(/\.(pdf|txt|md)$/i) ? 'flex flex-col h-[700px]' : 'min-h-[500px] flex items-center justify-center'}`}>
+      <div className={`bg-[#1a1c23] dark:bg-black rounded-2xl overflow-hidden relative shadow-lg min-w-0 ${docData?.filename.match(/\.(pdf|txt|md)$/i) ? 'flex flex-col max-h-[70dvh] min-h-[320px]' : 'min-h-[500px] max-h-[70dvh] flex items-center justify-center'}`}>
         {docData ? (
           docData.filename.match(/\.(png|jpe?g|webp|gif|bmp|dcm)$/i) ? (
             <AuthenticatedImage 
               documentId={docData.id} 
-              className="max-h-[700px] object-contain" 
+              className="max-h-[70dvh] object-contain" 
               alt="Scan" 
             />
           ) : docData.filename.match(/\.pdf$/i) ? (
-            <div className="w-full h-full flex-1">
-              <AuthenticatedPdf 
-                documentId={docData.id} 
-                className="w-full h-full"
-              />
-            </div>
+            <ScrollRegion
+              label={t('a11y.document_preview')}
+              className="w-full flex-1 min-w-0 overscroll-contain"
+            >
+              <div className="w-full h-full flex-1">
+                <AuthenticatedPdf 
+                  documentId={docData.id} 
+                  className="w-full h-full"
+                />
+              </div>
+            </ScrollRegion>
           ) : docData.filename.match(/\.(txt|md)$/i) ? (
-            <div className="w-full h-full flex-1 p-4">
-              <AuthenticatedText 
-                documentId={docData.id}
-                filename={docData.filename}
-                className="w-full h-full"
-              />
-            </div>
+            <ScrollRegion
+              label={t('a11y.document_preview')}
+              className="w-full flex-1 min-w-0 p-4 overscroll-contain"
+            >
+              <div className="w-full h-full flex-1">
+                <AuthenticatedText 
+                  documentId={docData.id}
+                  filename={docData.filename}
+                  className="w-full h-full"
+                />
+              </div>
+            </ScrollRegion>
           ) : (
             <div className="text-muted-fg dark:text-dark-muted text-center">
               <FileText className="w-16 h-16 mx-auto mb-4 opacity-50" />
@@ -434,9 +489,9 @@ export default function DocumentDetail() {
       </div>
 
       {/* Main Action Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 min-w-0">
           {/* Examination — editable link (add / change / clear) */}
-          <div className="bg-white dark:bg-dark-surface p-6 rounded-2xl border border-gray-100 dark:border-dark-border shadow-xs">
+          <div className="min-w-0 bg-white dark:bg-dark-surface p-4 sm:p-6 rounded-2xl border border-gray-100 dark:border-dark-border shadow-xs">
             <InstanceField
               label={t('documents_explorer.origin')}
               allowedTypes={['examination']}
@@ -478,8 +533,8 @@ export default function DocumentDetail() {
           )}
       </div>
 
-      <div className="bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border p-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+      <div className="min-w-0 bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border p-4 sm:p-6 lg:p-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
           <div className="space-y-1">
             <h3 className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest flex items-center justify-between">
               {t('documents_explorer.categories')}
@@ -522,18 +577,18 @@ export default function DocumentDetail() {
           </div>
           <div className="space-y-1">
             <h3 className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('common.current_patient')}</h3>
-            <p className="text-sm font-bold text-gray-900 dark:text-dark-text truncate">
+            <p className="truncate break-all text-sm font-bold text-gray-900 dark:text-dark-text">
               {patientData ? (
-                <span className="flex items-center">
-                   {patientData.name?.given?.join(' ')} {patientData.name?.family}
+                <span className="flex min-w-0 flex-wrap items-center">
+                   <span className="break-words">{patientData.name?.given?.join(' ')} {patientData.name?.family}</span>
                    <span className="ml-1 text-[10px] text-muted-fg font-medium">(MRN: {patientData.mrn || 'N/A'})</span>
                 </span>
               ) : 'Unassigned'}
             </p>
           </div>
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0">
             <h3 className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('common.account')}</h3>
-            <p className="text-sm font-bold text-gray-900 dark:text-dark-text truncate">{docData?.owner_email || 'System'}</p>
+            <p className="truncate break-all text-sm font-bold text-gray-900 dark:text-dark-text">{docData?.owner_email || 'System'}</p>
           </div>
           <div className="space-y-1">
             <h3 className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('examinations.metadata')}</h3>
@@ -546,8 +601,8 @@ export default function DocumentDetail() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mt-8 pt-8 border-t border-gray-50 dark:border-dark-border">
-          <div className="flex items-start space-x-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 mt-8 pt-8 border-t border-gray-50 dark:border-dark-border">
+          <div className="flex min-w-0 items-start space-x-3">
              <div className="p-2 bg-blue-50 dark:bg-blue-900/20 rounded-lg text-blue-600 dark:text-blue-400">
                 <Clock className="w-4 h-4" />
              </div>
@@ -565,7 +620,7 @@ export default function DocumentDetail() {
              </div>
              <div>
                 <p className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('documents_explorer.storage_path')}</p>
-                <p className="mt-1 text-xs font-mono text-muted-fg dark:text-dark-muted truncate max-w-[200px]" title={docData?.file_path}>
+                <p className="mt-1 text-xs font-mono text-muted-fg dark:text-dark-muted break-all max-w-[200px]" title={docData?.file_path}>
                    .../{docData?.file_path?.split('/').slice(-2).join('/')}
                 </p>
              </div>
@@ -589,46 +644,40 @@ export default function DocumentDetail() {
       {status === 'completed' && (
         <div className="space-y-6">
           {biomarkers.length > 0 && (
-            <div className="bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border p-8">
-              <h2 className="text-xl font-bold text-gray-900 dark:text-dark-text tracking-tight mb-6">
+            <div className="min-w-0 bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border p-4 sm:p-6 lg:p-8">
+              <h2 className="text-xl font-bold text-gray-900 dark:text-dark-text tracking-tight mb-6 break-words">
                 {t('documents_explorer.extracted_biomarkers')}
               </h2>
-              <div
-                role="region"
-                tabIndex={0}
-                aria-label={t('a11y.document_metadata')}
-                className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
-              >
-                <table className="min-w-full divide-y divide-gray-100 dark:divide-dark-border">
-                  <thead className="bg-gray-50 dark:bg-dark-bg">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('biomarker_catalog.table.name')}</th>
-                      <th className="px-6 py-3 text-left text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('biomarkers.latest_result')}</th>
-                      <th className="px-6 py-3 text-left text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('biomarkers.standard_unit')}</th>
-                      <th className="px-6 py-3 text-left text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('biomarkers.clinical_reference')}</th>
-                      <th className="px-6 py-3 text-left text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('documents_explorer.method')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white dark:bg-dark-surface divide-y divide-gray-50 dark:divide-dark-border">
-                    {biomarkers.map((b) => (
-                      <tr key={b.id} className="hover:bg-gray-50/50 dark:hover:bg-dark-bg/50 transition-colors">
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-dark-text">{b.displayName}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-bold">
-                          <span className="text-blue-600 dark:text-blue-400 mr-2">{formatBiomarkerValue(b.value.raw, precisionProfile)}</span>
-                          {isAbnormal(b.interpretation) && (
-                            <span className={`px-2 py-0.5 rounded-sm text-[10px] uppercase font-bold border ${getStatusColorClass(b.interpretation)}`}>
-                              {b.interpretation}
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-muted-fg dark:text-dark-muted">{b.unit.rawSymbol}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-muted-fg dark:text-dark-muted font-medium">{b.referenceRange.displayText}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-muted-fg dark:text-dark-muted italic">{b.method || '--'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <DataTable<any>
+                columns={biomarkerColumns}
+                rows={biomarkers}
+                rowKey={(b) => String(b.id)}
+                density="compact"
+                stickyHeader
+                mobileBreakpoint="md"
+                labels={{ region: t('a11y.document_biomarkers_table'), retry: t('common.retry') }}
+                emptyNode={
+                  <p className="px-4 py-8 text-center text-sm text-muted-fg">{t('biomarkers.no_results')}</p>
+                }
+                mobileCard={(b) => (
+                  <div className="min-w-0 space-y-1.5 text-xs">
+                    <p className="break-words text-sm font-bold text-gray-900 dark:text-dark-text">{b.displayName}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-blue-600 dark:text-blue-400">{formatBiomarkerValue(b.value.raw, precisionProfile)}</span>
+                      {isAbnormal(b.interpretation) && (
+                        <span className={`px-2 py-0.5 rounded-sm text-[10px] uppercase font-bold border ${getStatusColorClass(b.interpretation)}`}>
+                          {b.interpretation}
+                        </span>
+                      )}
+                      <span className="text-muted-fg dark:text-dark-muted">{b.unit.rawSymbol}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-muted-fg dark:text-dark-muted">
+                      <span>{t('biomarkers.clinical_reference')}: {b.referenceRange.displayText}</span>
+                      <span>{t('documents_explorer.method')}: {b.method || '--'}</span>
+                    </div>
+                  </div>
+                )}
+              />
             </div>
           )}
 
@@ -671,20 +720,19 @@ export default function DocumentDetail() {
           </div>
 
           {(docData?.extracted_text) && (
-            <div className="bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border p-8">
+            <div className="min-w-0 bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border p-4 sm:p-6 lg:p-8">
               <h2 className="text-sm font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-6">
                 {t('documents_explorer.clinical_text')}
               </h2>
-              <div
-                role="region"
-                tabIndex={0}
-                aria-label={t('a11y.document_extracted_text')}
-                className="mt-4 border-l-4 border-blue-500 dark:border-blue-600 pl-4 py-2 bg-gray-50 dark:bg-dark-bg rounded-r-xl max-h-96 overflow-y-auto custom-scrollbar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+              <ScrollRegion
+                label={t('a11y.document_extracted_text')}
+                maxHeight="24rem"
+                className="mt-4 min-w-0 max-w-full border-l-4 border-blue-500 dark:border-blue-600 pl-4 py-2 bg-gray-50 dark:bg-dark-bg rounded-r-xl custom-scrollbar overscroll-contain"
               >
-                <p className="text-gray-600 dark:text-dark-muted italic whitespace-pre-wrap text-sm leading-relaxed">
+                <p className="text-gray-600 dark:text-dark-muted italic whitespace-pre-wrap break-words text-sm leading-relaxed">
                   {docData.extracted_text || 'No text extracted yet or extraction pending.'}
                 </p>
-              </div>
+              </ScrollRegion>
               
               <div className="mt-6 flex flex-wrap gap-4">
                 <button
@@ -765,7 +813,7 @@ export default function DocumentDetail() {
               </div>
               <ScrollRegion
                 label={t('a11y.document_ocr_content')}
-                className="p-6 bg-gray-50 dark:bg-dark-bg flex-1"
+                className="p-6 bg-gray-50 dark:bg-dark-bg flex-1 overscroll-contain"
               >
                 <div className="bg-white dark:bg-dark-surface rounded-xl border border-gray-200 dark:border-dark-border p-6">
                   <div className="flex items-center justify-between mb-4">
@@ -780,7 +828,7 @@ export default function DocumentDetail() {
                   <ScrollRegion
                     label={t('a11y.document_ocr_text')}
                     maxHeight="60vh"
-                    className="custom-scrollbar"
+                    className="custom-scrollbar overscroll-contain"
                   >
                     <pre className="text-sm text-gray-700 dark:text-dark-muted whitespace-pre-wrap font-sans leading-relaxed">
                       {docData.extracted_text}

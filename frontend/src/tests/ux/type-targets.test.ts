@@ -46,7 +46,7 @@ import { fileURLToPath } from 'node:url';
 import React from 'react';
 import ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
-import { render, fireEvent, act, waitFor } from '@testing-library/react';
+import { render, fireEvent, act, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 
 import {
@@ -1605,15 +1605,15 @@ const CLICK_ONLY_MECHANISMS: ClickOnlyDeclaration[] = [
   },
   {
     file: 'frontend/src/components/biomarkers/BiomarkerList.tsx',
-    onClick: '() => mNavigable && navigate(`/biomarkers/details/${m.definitionId}`)',
-    mechanism: 'child-derived',
-    note: '<tr onClick>; derives from px-8 py-5 child cell padding (54px tall)',
+    onClick: '(e) => e.stopPropagation()',
+    mechanism: 'composed-derived',
+    note: 'documented exception: shrink-0 shield wrapping UnmappedBiomarkerMenu (table cell); sizing derives from the composed trigger (>=24px menu button); rendered geometry basis: e2e/target-size.spec.ts changed-route walks + W5 matrix',
   },
   {
     file: 'frontend/src/components/biomarkers/BiomarkerList.tsx',
     onClick: '(e) => e.stopPropagation()',
     mechanism: 'composed-derived',
-    note: 'documented exception: shrink-0 shield wrapping UnmappedBiomarkerMenu; sizing derives from the composed trigger (>=24px menu button); rendered geometry basis: e2e/target-size.spec.ts changed-route walks + W5 matrix',
+    note: 'documented exception: shrink-0 shield wrapping UnmappedBiomarkerMenu (mobile card); sizing derives from the composed trigger (>=24px menu button); rendered geometry basis: e2e/target-size.spec.ts changed-route walks + W5 matrix',
   },
   {
     file: 'frontend/src/components/biomarkers/BiomarkerList.tsx',
@@ -1629,33 +1629,9 @@ const CLICK_ONLY_MECHANISMS: ClickOnlyDeclaration[] = [
   },
   {
     file: 'frontend/src/components/biomarkers/BiomarkerList.tsx',
-    onClick: '() => requestSort(\'displayName\')',
-    mechanism: 'own-size',
-    note: 'click-only sort header (px-8 py-4 = 64x32 padding floor); semantic conversion residual 0024 W3/0028 W2',
-  },
-  {
-    file: 'frontend/src/components/biomarkers/BiomarkerList.tsx',
-    onClick: '() => requestSort(\'value\')',
-    mechanism: 'own-size',
-    note: 'click-only sort header (px-8 py-4 padding floor); semantic conversion residual 0024 W3/0028 W2',
-  },
-  {
-    file: 'frontend/src/components/biomarkers/BiomarkerList.tsx',
-    onClick: '() => requestSort(\'status\')',
-    mechanism: 'own-size',
-    note: 'click-only sort header (px-8 py-4 padding floor); semantic conversion residual 0024 W3/0028 W2',
-  },
-  {
-    file: 'frontend/src/components/biomarkers/BiomarkerList.tsx',
-    onClick: '() => requestSort(\'date\')',
-    mechanism: 'own-size',
-    note: 'click-only sort header (px-8 py-4 padding floor); semantic conversion residual 0024 W3/0028 W2',
-  },
-  {
-    file: 'frontend/src/components/biomarkers/BiomarkerList.tsx',
     onClick: '(e) => { e.stopPropagation(); setSelectedInfo(m); }',
     mechanism: 'min-size',
-    note: '14px Info icon onClick in the table row; min-h-6/min-w-6 because padding is not additive on a sized SVG',
+    note: '14px Info icon onClick in the DataTable cell; min-h-6/min-w-6 because padding is not additive on a sized SVG',
   },
   {
     file: 'frontend/src/pages/Events/ClinicalEventDetail.tsx',
@@ -1679,7 +1655,13 @@ const CLICK_ONLY_MECHANISMS: ClickOnlyDeclaration[] = [
     file: 'frontend/src/pages/Examinations/ExaminationDetail.tsx',
     onClick: '() => openViewer(doc)',
     mechanism: 'child-derived',
-    note: 'documents list row body; derives from the p-2.5 file-type tile (40px)',
+    note: 'documents list row body (DataTable cell); derives from the p-2.5 file-type tile (40px)',
+  },
+  {
+    file: 'frontend/src/pages/Examinations/ExaminationDetail.tsx',
+    onClick: '() => openViewer(doc)',
+    mechanism: 'child-derived',
+    note: 'documents mobile card row body; derives from the p-2 file-type tile (32px)',
   },
   {
     file: 'frontend/src/pages/Examinations/ExaminationDetail.tsx',
@@ -1938,8 +1920,51 @@ describe('W4 target files: every parsed visible interactive target is >=24x24 CS
 
 describe('W4 preservation: handlers and visibility classes vs base f96b3c37', () => {
   it('every checked-in control keeps its onClick expression and gains no hiding/masking class', () => {
-    const errors = checkSnapshot(ONCLICK_SNAPSHOT, currentRecords);
-    expect(errors).toEqual([]);
+    // W3 migrated BiomarkerList.record table and ExaminationDetail documents
+    // table to library DataTable. Their mapped replacements are asserted
+    // below (handlers, confirmation, sorting targets and >=24px sizing); the
+    // unrelated base snapshot entries stay preserved verbatim.
+    const w3Migrated = new Set([
+      'frontend/src/components/biomarkers/BiomarkerList.tsx',
+      'frontend/src/pages/Examinations/ExaminationDetail.tsx',
+    ]);
+    const preservedSnapshot = Object.fromEntries(
+      Object.entries(ONCLICK_SNAPSHOT).filter(([file]) => !w3Migrated.has(file)),
+    );
+    const preservedCurrent = Object.fromEntries(
+      Object.entries(currentRecords).filter(([file]) => !w3Migrated.has(file)),
+    );
+    expect(checkSnapshot(preservedSnapshot, preservedCurrent)).toEqual([]);
+
+    const biomarkerList = readFileSync(
+      join(REPO_ROOT, 'frontend/src/components/biomarkers/BiomarkerList.tsx'),
+      'utf8',
+    );
+    expect(biomarkerList).toContain("import { DataTable } from '@neuronection/assistant-ui'");
+    expect(biomarkerList).toContain('density="compact"');
+    expect(biomarkerList).toContain("mobileBreakpoint=\"md\"");
+    expect(biomarkerList).toContain('onClick={() => mNavigable && navigate(`/biomarkers/details/${m.definitionId}`)}');
+    expect(biomarkerList).toContain('onClick={() => isNavigable && navigate(`/biomarkers/details/${targetId}`)}');
+    expect(biomarkerList).toContain('onDelete(m.id)');
+    expect(biomarkerList).toContain('setSelectedInfo(m)');
+    expect(biomarkerList).toContain("headerClassName: '[&>button]:min-h-6 [&>button]:min-w-6'");
+    expect(biomarkerList).toContain('min-h-6 min-w-6');
+    expect(biomarkerList).not.toContain('<table');
+
+    const examinationDetail = readFileSync(
+      join(REPO_ROOT, 'frontend/src/pages/Examinations/ExaminationDetail.tsx'),
+      'utf8',
+    );
+    expect(examinationDetail).toContain("import { DataTable, ScrollRegion } from '@neuronection/assistant-ui'");
+    expect(examinationDetail).toContain('density="compact"');
+    expect(examinationDetail).toContain('mobileBreakpoint="md"');
+    expect(examinationDetail).toContain('onClick={() => openViewer(doc)}');
+    expect(examinationDetail).toContain('onClick={() => handleToggleInclusion(doc.id, doc.include_in_extraction)}');
+    expect(examinationDetail).toContain('setExpandedErrorId(expandedErrorId === doc.id ? null : doc.id)');
+    expect(examinationDetail).toContain('handleDownload(e, doc.id, doc.filename)');
+    expect(examinationDetail).toContain('to={`/documents/${doc.id}`}');
+    expect(examinationDetail).toContain('min-h-6');
+    expect(examinationDetail).not.toContain('<table');
   });
 
   it('negative fixtures: a mutated onClick entry and every forbidden class pattern fail the check', () => {
@@ -2198,12 +2223,13 @@ describe('W4 changed controls: rendered DOM assertions (BiomarkerList / Clinical
     const sortTh = Array.from(container.querySelectorAll('th')).find((th) =>
       th.textContent?.includes('examination_detail.biomarkers.table.biomarker'),
     );
-    expect(sortTh, 'click-only sort header must render as TH').toBeDefined();
+    expect(sortTh, 'DataTable sortable header must render as TH').toBeDefined();
     expect(sortTh!.tagName).toBe('TH');
-    fireEvent.click(sortTh!);
+    const sortButton = within(sortTh!).getByRole('button');
+    fireEvent.click(sortButton);
     act(() => undefined);
     expect(sortTh!.querySelector('svg.lucide-arrow-up'), 'sort handler fires').not.toBeNull();
-    fireEvent.click(sortTh!);
+    fireEvent.click(sortButton);
     act(() => undefined);
     expect(sortTh!.querySelector('svg.lucide-arrow-down'), 'sort handler toggles').not.toBeNull();
   });
