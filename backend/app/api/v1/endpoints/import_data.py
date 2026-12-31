@@ -1,4 +1,5 @@
 # ruff: noqa: B904 -- long immutable strings; reflow when touched
+import json
 import logging
 import tempfile
 from pathlib import Path
@@ -10,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.authz.roles import is_scoped_principal, is_unscoped_system_admin
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.security import RoleChecker, get_current_user
+from app.core.security import RoleChecker, get_current_user, is_scoped_credential
 from app.models.enums import Role
 from app.models.patient_access_grant import GrantPermission
 from app.schemas.backup import ImportJobListResponse, ImportJobResponse
@@ -108,9 +109,7 @@ async def import_backup(
                 await storage.adelete_key(key)
             except Exception:
                 logger.warning("Failed to clean up import object %s", key)
-        await _fail_import_job(
-            svc, job, "Backup archive exceeds the storage limit."
-        )
+        await _fail_import_job(svc, job, "Backup archive exceeds the storage limit.")
         raise HTTPException(
             status_code=413, detail="Backup archive exceeds the storage limit."
         ) from exc
@@ -136,6 +135,70 @@ async def import_backup(
         raise
 
 
+#: Resource types a patient-confined import may write without naming the patient:
+#: the tenant's shared directories, which the bundle references by id.
+_SHARED_DIRECTORY_TYPES = frozenset(
+    {"Practitioner", "PractitionerRole", "Organization", "Device", "Location"}
+)
+#: The elements that attach a resource to a patient.
+_PATIENT_ELEMENTS = ("subject", "patient", "beneficiary", "individual")
+
+
+def _fhir_import_principal(
+    current_user: TokenData = Depends(get_current_user),
+) -> TokenData:
+    """MANAGER or above for a session; a scoped credential is authorized by its own
+    permission set (checked by the central route gate) and confined to one patient
+    by :func:`_assert_bundle_confined_to_patient`."""
+    if is_scoped_credential(current_user):
+        return current_user
+    return RoleChecker([Role.MANAGER, Role.ADMIN])(current_user)
+
+
+def _assert_bundle_confined_to_patient(content: bytes, patient_id: str) -> None:
+    """Refuse a bundle that writes outside ``patient_id``'s record.
+
+    A bundle carries its own resource ids and subject references, so a raw bundle is
+    a tenant-wide write surface. A scoped credential holds grants on named patients
+    only: every resource must belong to that patient (no Patient resources, every
+    patient element ``Patient/<patient_id>``), apart from the shared directories.
+    """
+    try:
+        data = json.loads(content)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="File must be valid JSON")
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=400, detail="File must be a FHIR resource or Bundle")
+    entries = (
+        [(e or {}).get("resource") or {} for e in data.get("entry") or []]
+        if data.get("resourceType") == "Bundle"
+        else [data]
+    )
+    expected = f"Patient/{patient_id}"
+    for index, resource in enumerate(entries):
+        kind = resource.get("resourceType")
+        if kind == "Patient":
+            raise HTTPException(
+                status_code=403,
+                detail=f"Entry {index}: a scoped credential cannot import Patient resources",
+            )
+        if kind in _SHARED_DIRECTORY_TYPES:
+            continue
+        refs = [
+            (resource.get(element) or {}).get("reference")
+            for element in _PATIENT_ELEMENTS
+            if resource.get(element)
+        ]
+        if not refs or any(ref != expected for ref in refs):
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    f"Entry {index} ({kind}): a scoped credential may import only resources "
+                    "of the patient it names"
+                ),
+            )
+
+
 @router.post("/fhir")
 async def import_fhir(
     file: UploadFile = File(...),
@@ -144,18 +207,28 @@ async def import_fhir(
     auto_map_biomarkers: bool = Form(True),
     use_ai_normalization: bool = Form(False),
     db: AsyncSession = Depends(get_db),
-    current_user: TokenData = Depends(RoleChecker([Role.MANAGER, Role.ADMIN])),  # noqa: B008 -- framework default idiom (FastAPI/Pydantic)
+    current_user: TokenData = Depends(_fhir_import_principal),
 ):
     """Import FHIR resources from a JSON file (synchronous, smaller bundles).
 
     A FHIR Bundle carries its own resource ids and subject references, so a
     raw bundle is a tenant-wide write surface: MANAGER or above. USERs import
     through CSV/OCR into a patient they own, or through document extraction.
+
+    A scoped credential (API token) with ``import:fhir`` may import too, into
+    one patient it holds write access to: ``patient_id`` is required, and the
+    bundle may hold only that patient's resources (plus shared directories).
     """
     filename = file.filename or ""
     if not filename.endswith(".json"):
         raise HTTPException(status_code=400, detail="File must be a JSON")
 
+    scoped = is_scoped_credential(current_user)
+    if scoped and not patient_id:
+        raise HTTPException(
+            status_code=403,
+            detail="A scoped credential must name the patient to import into (patient_id)",
+        )
     if patient_id:
         await check_patient_access(patient_id, current_user, db, required=GrantPermission.WRITE)
 
@@ -166,6 +239,8 @@ async def import_fhir(
 
         with tempfile.NamedTemporaryFile(delete=False, suffix=".json") as tmp:
             content = await _read_capped(file, settings.MAX_UPLOAD_SIZE * 1024 * 1024)
+            if scoped:
+                _assert_bundle_confined_to_patient(content, str(patient_id))
             tmp.write(content)
             tmp_path = Path(tmp.name)
         svc = ImportService(db)
@@ -178,6 +253,8 @@ async def import_fhir(
             tmp_path, tenant_id, patient_id=patient_id, config=config
         )
         return result
+    except HTTPException:
+        raise
     except Exception:
         logger.exception("Import failed")
         raise HTTPException(status_code=500, detail="Import failed")

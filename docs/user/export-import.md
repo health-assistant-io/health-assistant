@@ -87,7 +87,7 @@ All under `/api/v1`, JWT-auth required.
 |---|---|---|
 | `POST` | `/import/backup` | Upload a ZIP **or** a bare `bundle.json`/`catalog.json`. Enqueues `import_backup` Celery task. Returns `ImportJobResponse`. |
 | `GET` | `/import/jobs/{job_id}` | Get backup-import job status + `restore_result` (created/updated counts, manifest verification). |
-| `POST` | `/import/fhir` | Synchronous FHIR Bundle import (smaller bundles, no job tracking). |
+| `POST` | `/import/fhir` | Synchronous FHIR Bundle import (smaller bundles, no job tracking). A Manager or Admin session may import any bundle; an API token with `import:fhir` must send `patient_id` of a patient it has write access to, and the bundle may hold only that patient's resources (no `Patient` resources), plus practitioners, organizations, devices and locations. |
 | `POST` | `/import/csv` | CSV import (legacy). |
 | `POST` | `/import/ocr` | OCR extraction. The `ocr` AI task assignment resolves the provider, model and key (scoped resolution, BYOK at rest); the request carries only the file and an optional `patient_id`. |
 
