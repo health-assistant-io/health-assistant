@@ -78,8 +78,8 @@ importers:
         specifier: ^3.5.0
         version: 3.5.2
       html-to-image:
-        specifier: ^1.11.13
-        version: 1.11.13
+        specifier: ^2.3.5
+        version: 2.3.5
       i18next:
         specifier: ^27.2.16
         version: 27.2.16(typescript@5.9.3)
@@ -3223,6 +3223,9 @@ packages:
 
   html-to-image@1.11.13:
     resolution: {integrity: sha512-cuOPoI7WApyhBElTTb9oqsawRvZ0rHhaHwghRLlTuffoD1B2aDemlCruLeZrUIIdvG7gs9xeELEPm6PhuASqrg==}
+
+  html-to-image@2.3.5:
+    resolution: {integrity: sha512-tu3wuiJuIF3NWxzHmS41K1Ba1d31nMZDrscolIockQ4Ex0xiA7GTJQofUDnppz8IQSGxrLnBITN3Na3ToMNCxA==}
 
   html-url-attributes@3.0.1:
     resolution: {integrity: sha512-ol6UPyBWqsrO6EJySPz2O7ZSr856WDrEzM5zMqp+FJJLGMW35cLYmmZnl0vztAZxRUoNZJFTCohfjuIJ8I4QBQ==}
@@ -8482,6 +8485,8 @@ snapshots:
   html-parse-stringify@4.0.1: {}
 
   html-to-image@1.11.13: {}
+
+  html-to-image@2.3.5: {}
 
   html-url-attributes@3.0.1: {}
 
