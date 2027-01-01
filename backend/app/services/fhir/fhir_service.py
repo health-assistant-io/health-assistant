@@ -57,6 +57,28 @@ def _parse_datetime(d):
         return None
 
 
+def _normalize_patient_address(value: Any) -> list[Any] | None:
+    """Normalize Patient.address so each FHIR ``line`` value is a list of strings."""
+    if value is None:
+        return None
+    items = value if isinstance(value, list) else [value]
+    normalized: list[Any] = []
+    for item in items:
+        if not isinstance(item, dict):
+            normalized.append(item)
+            continue
+        entry = dict(item)
+        line = entry.get("line")
+        if isinstance(line, str):
+            stripped = line.strip()
+            if stripped:
+                entry["line"] = [stripped]
+            else:
+                entry.pop("line", None)
+        normalized.append(entry)
+    return normalized
+
+
 def _extract_comment_text(raw: Any) -> str | None:
     """Normalize the various "note" shapes callers pass into a single string
     for the ``Observation.comment`` column.
@@ -124,7 +146,7 @@ async def create_patient(patient_data: dict, tenant_id: str | UUID) -> Patient |
         sex_at_birth=sex_at_birth_enum,
         birth_date=_parse_date(patient_data.get("birth_date")),
         mrn=mrn,
-        address=patient_data.get("address"),
+        address=_normalize_patient_address(patient_data.get("address")),
         telecom=patient_data.get("telecom"),
         extensions=extensions,
     )
@@ -236,7 +258,7 @@ async def update_patient(patient_id: str | UUID, patient_data: dict) -> Patient 
                 patient.mrn = (patient_data["mrn"] or "").strip() or None
 
             if "address" in patient_data:
-                patient.address = patient_data["address"]
+                patient.address = _normalize_patient_address(patient_data["address"])
 
             if "telecom" in patient_data:
                 patient.telecom = patient_data["telecom"]

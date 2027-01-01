@@ -125,7 +125,7 @@ export const PatientFormWizard: React.FC<PatientFormWizardProps> = ({
     gender: draft.gender,
     birth_date: draft.birthDate || null,
     mrn: draft.mrn || null,
-    address: draft.addresses.filter((a) => a.line || a.city || a.postalCode || a.country || a.text) || null,
+    address: toFhirAddresses(draft.addresses),
     telecom: draft.telecom.filter((tc) => tc.value) || null,
     emergency_contact: (draft.emergency.name || draft.emergency.phone) ? draft.emergency : null,
     extensions: Object.keys(draft.extensions).length ? cleanExtensions(draft.extensions) : null,
@@ -423,7 +423,27 @@ const DemographicsStep: React.FC<{ draft: DraftState; patch: (p: Partial<DraftSt
 function toAddressRows(raw: any): AddressRow[] {
   if (!raw) return [{}];
   const arr = Array.isArray(raw) ? raw : [raw];
-  return arr.length ? arr : [{}];
+  return arr.length
+    ? arr.map((a) => ({
+        ...a,
+        line: Array.isArray(a?.line) ? a.line.join(', ') : (a?.line ?? ''),
+      }))
+    : [{}];
+}
+function toFhirAddresses(rows: AddressRow[]) {
+  const mapped = rows
+    .map((a) => {
+      const out: Record<string, string | string[]> = {};
+      const line = a.line?.trim();
+      if (line) out.line = [line];
+      for (const key of ['city', 'postalCode', 'country', 'text'] as const) {
+        const val = a[key]?.trim();
+        if (val) out[key] = val;
+      }
+      return out;
+    })
+    .filter((a) => Object.keys(a).length > 0);
+  return mapped.length ? mapped : null;
 }
 function toTelecomRows(raw: any): TelecomRow[] {
   if (!raw) return [{}];
