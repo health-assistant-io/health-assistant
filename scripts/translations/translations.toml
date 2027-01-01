@@ -12,7 +12,7 @@ locale = "en"
 [dictionaries]
 dir = "frontend/src/locales"
 format = "json"
-locales = ["el", "es", "de", "fr", "zh-Hans"]
+locales = ["el", "es", "de", "fr", "zh-Hans", "ru"]
 # Keep in sync with the app's locale registry (frontend/src/lib/locales.ts):
 #   frontend/src/lib/uiLanguages.ts (UI_LANGUAGES, one per SHIPPED_LOCALES)
 #   frontend/src/i18n.ts (resources: one per shipped locale)
@@ -45,3 +45,6 @@ name = "French"
 
 [locales.zh-Hans]
 name = "Chinese (Simplified)"
+
+[locales.ru]
+name = "Russian"

@@ -159,7 +159,7 @@ baselines.
 
 The layout is token-driven for light/dark themes, responsive down to narrow
 viewports, keeps 44 px touch targets, reduced-motion-safe transitions,
-keyboard/axe-clean controls and copy in all six shipped locales. Persona name,
+keyboard/axe-clean controls and copy in all seven shipped locales. Persona name,
 description and language-notes inputs use `dir="auto"`, and the library persona
 cards/switcher wrap persona names in `<bdi>`; authored tag labels are plain
 inline data without extra bidi isolation.

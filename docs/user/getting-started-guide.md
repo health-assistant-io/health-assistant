@@ -303,7 +303,7 @@ review, edit, and approve.
   presets (name/avatar/tags, instructions, reply language, localized
   metadata). Personas only narrow your existing tools and use your configured
   chat model/task assignment from AI settings; they never choose an LLM.
-- **Languages** — English, Greek, Spanish, German, French and Simplified Chinese, switchable in preferences.
+- **Languages** — English, Greek, Spanish, German, French, Simplified Chinese and Russian, switchable in preferences.
 - **Backups** — admins can export a FHIR R4B Bundle + ZIP from
   `/settings/export-import`.
 

@@ -1,4 +1,4 @@
-import { enUS, el, es, de, fr, zhCN } from 'date-fns/locale';
+import { enUS, el, es, de, fr, zhCN, ru } from 'date-fns/locale';
 import type { Locale } from 'date-fns';
 
 import { type ShippedLocale } from './locales';
@@ -15,6 +15,7 @@ const DATE_LOCALES: Record<DateLocaleKey, Locale> = {
   de,
   fr,
   'zh-Hans': zhCN,
+  ru,
 };
 
 /**

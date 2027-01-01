@@ -45,7 +45,7 @@ afterEach(async () => {
 
 describe('i18n — one locale registry', () => {
   it('registers the same languages in i18n, the menus, the gate config and the backend', () => {
-    expect([...SHIPPED_LOCALES]).toEqual(['en', 'el', 'es', 'de', 'fr', 'zh-Hans']);
+    expect([...SHIPPED_LOCALES]).toEqual(['en', 'el', 'es', 'de', 'fr', 'zh-Hans', 'ru']);
     expect(uiLocaleOptions.map((option) => option.value)).toEqual([...SHIPPED_LOCALES]);
 
     const { source, targets } = tomlLocales();

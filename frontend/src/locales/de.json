@@ -965,7 +965,8 @@
       "cancel": "Abbrechen",
       "secretSet": "gesetzt — leer lassen, um den Wert beizubehalten",
       "secretNotSet": "nicht gesetzt",
-      "invalidJson": "Korrigiere ungültiges JSON, bevor du speicherst."
+      "invalidJson": "Korrigiere ungültiges JSON, bevor du speicherst.",
+      "addRow": "Zeile hinzufügen"
     },
     "result": {
       "title": "Ergebnis",
@@ -1041,7 +1042,10 @@
     "col_value": "Wert",
     "unknown": "Unbekannt",
     "debug_on": "Debug AN",
-    "debug_off": "Debug AUS"
+    "debug_off": "Debug AUS",
+    "bridge_connect_desc": "Scannen Sie diesen Code mit der Health Assistant Android-App oder kopieren Sie den Verbindungscode in die App.",
+    "currently_linked_label": "Derzeit verknüpft:",
+    "patient_picker_footer_hint": "Die Auswahl eines Patienten verknüpft ihn mit dem Synchronisationsziel dieser Integration."
   },
   "nav": {
     "close_sidebar": "Seitenleiste schließen",
@@ -1749,7 +1753,10 @@
     "add_clinical_description_hint": "Klinische Bedeutung und Interpretationshinweise im Vorlagenkatalog ergänzen.",
     "high": "Hoch",
     "low": "Niedrig",
-    "delete_failed": "Das Biomarker-Ergebnis konnte nicht gelöscht werden."
+    "delete_failed": "Das Biomarker-Ergebnis konnte nicht gelöscht werden.",
+    "not_found_title": "Biomarker nicht gefunden",
+    "not_found_desc": "Der gesuchte Messwert ist nicht in unserem klinischen Katalog vorhanden.",
+    "back_to_metrics": "Zurück zu den Biomarkern"
   },
   "biomarker_catalog": {
     "age_max": "Höchstalter (Jahre)",
@@ -2143,7 +2150,8 @@
     "update_organization": "Profil aktualisieren",
     "doctors_in_facility": "Medizinisches Personal",
     "name_placeholder": "z. B. Zentralklinikum",
-    "view_details": "Details ansehen"
+    "view_details": "Details ansehen",
+    "no_visits_desc": "In dieser Einrichtung wurden noch keine klinischen Untersuchungen aufgezeichnet."
   },
   "admin": {
     "user_management": "Personen & Zugriffsrechte",
@@ -4618,7 +4626,11 @@
     "go_to_record": "Zum Eintrag",
     "timeline_events": "Zeitleisten-Ereignisse",
     "no_events_in_range": "Keine Ereignisse in diesem Zeitraum",
-    "no_events_in_range_hint": "Versuche einen anderen Zeitraum oder passe die Filter an."
+    "no_events_in_range_hint": "Versuche einen anderen Zeitraum oder passe die Filter an.",
+    "cloud_direction_label": "Richtung",
+    "cloud_direction_push": "Health → Kalender (Push)",
+    "cloud_direction_pull": "Kalender → Health (Abruf)",
+    "cloud_consent_full_warning": "Ich verstehe, dass der tatsächliche Titel, Notizen und der Ort an diesen Kalenderanbieter gesendet werden."
   },
   "task_monitor": {
     "title": "Aufgabenüberwachung",

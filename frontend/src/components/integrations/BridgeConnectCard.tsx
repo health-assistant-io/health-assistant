@@ -88,7 +88,7 @@ export function BridgeConnectCard({
       <h3 className="flex items-center text-lg font-bold text-gray-900 dark:text-text mb-2">
         <Smartphone className="w-5 h-5 mr-2 text-blue-600" />{t('integrations.bridge_connect_title')}</h3>
       <p className="text-sm text-gray-600 dark:text-dark-muted mb-6">
-        Scan this with the Health Assistant Android app, or copy the connection code into it.
+        {t('integrations.bridge_connect_desc')}
       </p>
 
       {!pairingSecret ? (

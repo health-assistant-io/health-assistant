@@ -135,6 +135,7 @@ const PLURAL_CATEGORIES: Record<string, readonly string[]> = {
   es: ['one', 'many', 'other'],
   fr: ['one', 'many', 'other'],
   'zh-Hans': ['other'],
+  ru: ['one', 'few', 'many', 'other'],
 };
 const PLURAL_SUFFIXES = ['zero', 'one', 'two', 'few', 'many', 'other'] as const;
 

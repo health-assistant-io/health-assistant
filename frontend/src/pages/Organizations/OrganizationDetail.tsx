@@ -254,7 +254,7 @@ function OrganizationDetail() {
                     <FileText className="w-8 h-8 text-muted-fg" />
                   </div>
                   <h3 className="text-lg font-bold text-gray-900 dark:text-dark-text">{t('organizations.no_visits')}</h3>
-                  <p className="text-muted-fg mt-1 max-w-xs mx-auto">No clinical examinations have been recorded at this facility yet.</p>
+                  <p className="text-muted-fg mt-1 max-w-xs mx-auto">{t('organizations.no_visits_desc')}</p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">

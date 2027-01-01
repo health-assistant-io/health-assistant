@@ -188,7 +188,7 @@ The `general-event` category is **always present** (seeded by `concepts.json` + 
 
 ## 8. Localization (i18n)
 
-The seed stores **English source strings** (`name`, `description` for both types and categories). The frontend translates them at display time via two slug-keyed i18n namespaces in each shipped locale file (`frontend/src/locales/{en,el,es,de,fr,zh-Hans}.json`):
+The seed stores **English source strings** (`name`, `description` for both types and categories). The frontend translates them at display time via two slug-keyed i18n namespaces in each shipped locale file (`frontend/src/locales/{en,el,es,de,fr,zh-Hans,ru}.json`):
 
 ```text
 events.type.{slug}.name           → "Pregnancy" / "Εγκυμοσύνη"

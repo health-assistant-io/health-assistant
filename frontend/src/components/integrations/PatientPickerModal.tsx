@@ -151,7 +151,7 @@ const PatientPickerModal: React.FC<Props> = ({ integrationId, patientId, onClose
 
             {current && (
               <p className="text-xs text-muted-fg dark:text-dark-muted mb-3">
-                Currently linked: <span className="font-mono font-medium">{current}</span>
+                {t('integrations.currently_linked_label')} <span className="font-mono font-medium">{current}</span>
               </p>
             )}
 
@@ -216,7 +216,7 @@ const PatientPickerModal: React.FC<Props> = ({ integrationId, patientId, onClose
 
           <div className="p-6 bg-gray-50 dark:bg-dark-border/30 flex items-center justify-between">
             <p className="text-xs text-muted-fg">
-              Selecting a patient links it to this integration’s sync target.
+              {t('integrations.patient_picker_footer_hint')}
             </p>
             <button
               onClick={onClose}

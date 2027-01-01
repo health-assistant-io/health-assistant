@@ -279,7 +279,7 @@ const ConfigFlowModal: React.FC<Props> = ({
               onClick={() => setFormData((prev) => ({ ...prev, [key]: { ...(prev[key] || {}), '': '' } }))}
               className="flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400"
             >
-              <Plus className="w-3.5 h-3.5" /> Add row
+              <Plus className="w-3.5 h-3.5" /> {t('integrations.config.addRow')}
             </button>
           </div>
           {prop.description && <p className="text-xs text-muted-fg dark:text-dark-muted mt-1">{prop.description}</p>}
