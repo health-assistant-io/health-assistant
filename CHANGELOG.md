@@ -35,6 +35,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Patient registration address line validation.** The patient form wizard
+  now converts the street input to the FHIR `Address.line` string list on save
+  and joins stored `line` lists back into the text input when editing, and the
+  patient create/update services normalize a bare string `line` into a list
+  before the FHIR write-time gate instead of failing with `list_type`.
 - **A medication's schedule is shown as it was saved.** The medication API did
   not translate the stored FHIR timing back, so every medication read as "1x
   daily" and saving the edit form overwrote the real schedule. The calendars
