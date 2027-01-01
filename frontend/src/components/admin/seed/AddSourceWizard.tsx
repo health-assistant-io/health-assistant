@@ -186,6 +186,7 @@ export function AddSourceWizard({
         'Choose where the pack comes from. Nothing changes the catalog until you review and approve it.',
       )}
       headerIcon={<PackagePlus className="h-5 w-5 text-blue-600" />}
+      bodyClassName="max-h-[65vh] overflow-y-auto p-5 sm:p-6"
       footer={
         <div className="flex justify-end gap-2">
           <Button
@@ -387,41 +388,45 @@ export function AddSourceWizard({
           </fieldset>
         )}
 
-        {isFile && (
-          <div className="space-y-2 rounded-xl border border-dashed border-gray-200 dark:border-dark-border p-4">
-            <div className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-dark-text">
-              <CloudUpload className="h-4 w-4" aria-hidden />
-              {t('seed_sources.wizard.first_pack', 'First pack (optional now)')}
-            </div>
-            <p className="text-xs text-muted-fg dark:text-dark-muted">
-              {t(
-                'seed_sources.wizard.upload_hint',
-                'A full pack zip (manifest.json + items/) or a single item-file JSON. The parsed digest lands as a pending version.',
-              )}
-            </p>
-            <input
-              type="file"
-              accept=".zip,.json"
-              className="text-sm"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            />
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <Input
-                label={t('seed_sources.wizard.pack_id', 'Pack id (single-file uploads)')}
-                placeholder="my-catalog"
-                value={packId}
-                onChange={(e) => setPackId(e.target.value)}
-              />
-              <Input
-                label={t('seed_sources.wizard.pack_version', 'Pack version')}
-                placeholder="1.0.0"
-                value={packVersion}
-                onChange={(e) => setPackVersion(e.target.value)}
-              />
-            </div>
-          </div>
-        )}
       </fieldset>
+      {isFile && (
+        <div className="mt-4 space-y-2 rounded-xl border border-dashed border-gray-200 dark:border-dark-border p-4">
+          <div className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-dark-text">
+            <CloudUpload className="h-4 w-4" aria-hidden />
+            {t('seed_sources.wizard.first_pack', 'First pack (optional now)')}
+          </div>
+          <p className="text-xs text-muted-fg dark:text-dark-muted">
+            {t(
+              'seed_sources.wizard.upload_hint',
+              'A full pack zip (manifest.json + items/) or a single item-file JSON. The parsed digest lands as a pending version.',
+            )}
+          </p>
+          <input
+            type="file"
+            aria-label={t('seed_sources.wizard.first_pack', 'First pack (optional now)')}
+            accept=".zip,.json"
+            disabled={busy}
+            className="block w-full max-w-full text-sm"
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          />
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <Input
+              label={t('seed_sources.wizard.pack_id', 'Pack id (single-file uploads)')}
+              placeholder="my-catalog"
+              value={packId}
+              disabled={busy}
+              onChange={(e) => setPackId(e.target.value)}
+            />
+            <Input
+              label={t('seed_sources.wizard.pack_version', 'Pack version')}
+              placeholder="1.0.0"
+              value={packVersion}
+              disabled={busy}
+              onChange={(e) => setPackVersion(e.target.value)}
+            />
+          </div>
+        </div>
+      )}
     </PanelModal>
   );
 }

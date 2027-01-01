@@ -35,6 +35,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Add seed source wizard file picker layout and retry.** The file-source
+  creation modal now uses a bounded scrollable body region with preserved
+  padding, so the footer buttons no longer overlap or intercept clicks on the
+  file input on laptop/short viewports. After a failed upload into an
+  already-registered file source, the file input stays enabled (locking only
+  while a request is in flight) so a corrected file can be retried against
+  the same source without creating orphan empty sources.
 - **A medication's schedule is shown as it was saved.** The medication API did
   not translate the stored FHIR timing back, so every medication read as "1x
   daily" and saving the edit form overwrote the real schedule. The calendars

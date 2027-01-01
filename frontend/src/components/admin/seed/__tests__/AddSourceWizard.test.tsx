@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AddSourceWizard } from '../AddSourceWizard';
-import { createSeedSource, syncSeedSource } from '../../../../services/seedSourcesService';
+import { createSeedSource, syncSeedSource, uploadSeedPack } from '../../../../services/seedSourcesService';
 
 vi.mock('react-i18next', () => {
   const t = (key: string, opts?: unknown) => {
@@ -34,6 +34,7 @@ vi.mock('../../../../services/seedSourcesService', async (importOriginal) => {
 
 const mockedCreate = vi.mocked(createSeedSource);
 const mockedSync = vi.mocked(syncSeedSource);
+const mockedUpload = vi.mocked(uploadSeedPack);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -231,6 +232,41 @@ describe('AddSourceWizard', () => {
     await user.type(screen.getByLabelText(/URL/), 'https://registry.example.com/pack.zip');
     await user.click(screen.getByRole('button', { name: 'Register source' }));
     await vi.waitFor(() => expect(mockedSync).toHaveBeenCalledWith('src-new'));
+  });
+
+  it('renders a scrollable body region so the footer never overlaps the file input', () => {
+    const { baseElement } = render(
+      <AddSourceWizard open onOpenChange={() => {}} canChooseScope onCreated={() => {}} />,
+    );
+    const body = baseElement.querySelector('[data-as="panel-modal-body"]');
+    expect(body).not.toBeNull();
+    expect(body!.className).toContain('overflow-y-auto');
+  });
+
+  it('keeps the file input enabled after a failed upload so it can be replaced and retried', async () => {
+    mockedUpload
+      .mockRejectedValueOnce(new Error('PACK_INVALID'))
+      .mockResolvedValueOnce({ id: 'ver-1' } as never);
+    const user = userEvent.setup();
+    render(<AddSourceWizard open onOpenChange={() => {}} canChooseScope onCreated={() => {}} />);
+
+    const input = screen.getByLabelText('First pack (optional now)');
+    expect(input).toBeInstanceOf(HTMLInputElement);
+    const first = new File(['{"items":[]}'], 'allergies.json', { type: 'application/json' });
+    await user.upload(input as HTMLInputElement, first);
+    await user.click(screen.getByRole('button', { name: 'Register & upload pack' }));
+
+    await vi.waitFor(() => expect(mockedUpload).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(input).toBeEnabled());
+
+    const second = new File(['{"items":[]}'], 'medications.json', { type: 'application/json' });
+    await user.upload(input as HTMLInputElement, second);
+    await user.click(screen.getByRole('button', { name: 'Register & upload pack' }));
+
+    await vi.waitFor(() => expect(mockedUpload).toHaveBeenCalledTimes(2));
+    expect(mockedCreate).toHaveBeenCalledTimes(1);
+    expect(mockedUpload.mock.calls[1][0]).toBe('src-new');
+    expect(mockedUpload.mock.calls[1][1]).toBe(second);
   });
 
   it('does not sync an empty file source', async () => {
