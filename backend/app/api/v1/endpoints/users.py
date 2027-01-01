@@ -25,6 +25,7 @@ from app.schemas.user import (
     UserBulkUpdate,
     UserCreate,
     UserResponse,
+    UserUpdate,
 )
 from app.services.audit.audit_service import log_audit_action
 from app.services.auth import passkeys, step_up
@@ -814,18 +815,16 @@ def build_admin_router(*, scope: str) -> APIRouter:
     @router.put("/{user_id}", response_model=UserResponse)
     async def update_user_endpoint(
         user_id: str,
-        email: str | None = None,
-        role: str | None = None,
-        settings: dict[str, Any] | None = None,
+        user_in: UserUpdate,
         current_user: TokenData = Depends(get_current_user),
         db: AsyncSession = Depends(get_db),
     ):
         return await _update_user_impl(
             scope=scope,
             user_id=user_id,
-            email=email,
-            role=role,
-            settings_body=settings,
+            email=user_in.email,
+            role=user_in.role,
+            settings_body=user_in.settings,
             current_user=current_user,
             db=db,
         )

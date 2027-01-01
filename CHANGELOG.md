@@ -35,6 +35,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Admin role updates and system-admin CLI under row-level security.**
+  `PUT /api/v1/admin/users/{user_id}` and `PUT /api/v1/admin/system/users/{user_id}`
+  (plus the `/api/v1/users` alias) now bind `email`, `role`, and `settings` from a
+  JSON `UserUpdate` body instead of treating `role` as a query parameter and
+  `role`-containing bodies as `settings`. `scripts/create_system_admin.py` now
+  runs inside the system RLS context so it finds and promotes an existing user
+  instead of failing to insert a duplicate row, and bumps `token_version` and
+  revokes stored sessions on promotion.
 - **A medication's schedule is shown as it was saved.** The medication API did
   not translate the stored FHIR timing back, so every medication read as "1x
   daily" and saving the edit form overwrote the real schedule. The calendars

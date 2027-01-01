@@ -188,7 +188,9 @@ async def test_update_user_self_service_is_not_this_surface(async_client, mock_t
     )
     app.dependency_overrides[get_current_user] = lambda: self_token
 
-    response = await async_client.put(f"/api/v1/users/{mock_target_user.id}?email=me@example.com")
+    response = await async_client.put(
+        f"/api/v1/users/{mock_target_user.id}", json={"email": "me@example.com"}
+    )
     assert response.status_code == 403
     assert response.json()["detail"] == "Access denied"
 
@@ -200,7 +202,9 @@ async def test_update_user_self_service_is_not_this_surface(async_client, mock_t
     )
     app.dependency_overrides[get_current_user] = lambda: manager_token
 
-    response = await async_client.put(f"/api/v1/users/{mock_target_user.id}?email=me@example.com")
+    response = await async_client.put(
+        f"/api/v1/users/{mock_target_user.id}", json={"email": "me@example.com"}
+    )
     assert response.status_code == 403
     assert response.json()["detail"] == "Access denied"
 
@@ -227,7 +231,7 @@ async def test_update_user_admin(
     mock_update_user.return_value = mock_target_user
 
     response = await async_client.put(
-        f"/api/v1/users/{mock_target_user.id}?email=updated@example.com"
+        f"/api/v1/users/{mock_target_user.id}", json={"email": "updated@example.com"}
     )
 
     assert response.status_code == 200

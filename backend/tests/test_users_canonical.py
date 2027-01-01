@@ -425,3 +425,70 @@ def test_openapi_marks_aliases_deprecated_with_unique_operation_ids():
             if isinstance(operation, dict) and operation.get("operationId"):
                 operation_ids.append(operation["operationId"])
     assert len(operation_ids) == len(set(operation_ids))
+
+
+@pytest.mark.asyncio
+async def test_system_admin_grants_role_from_json_body_and_revokes_sessions(
+    async_client: AsyncClient, tenant_a, tenant_b
+):
+    sysadmin = await create_user(role=Role.SYSTEM_ADMIN, tenant_id=tenant_a)
+    member = await create_user(role=Role.USER, tenant_id=tenant_b)
+    prior_headers = await auth_headers(member)
+    prior_check = await async_client.get("/api/v1/me", headers=prior_headers)
+    assert prior_check.status_code == 200, prior_check.text
+
+    response = await async_client.put(
+        f"/api/v1/admin/system/users/{member.id}",
+        json={"role": "SYSTEM_ADMIN"},
+        headers=await auth_headers(sysadmin, step_up=True),
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["role"] == "SYSTEM_ADMIN"
+
+    async with AsyncSessionLocal() as session:
+        row = await session.get(UserModel, member.id)
+        assert row is not None
+        assert row.role == Role.SYSTEM_ADMIN
+        assert row.settings.get("role") is None
+        assert int(row.token_version) > 1
+    assert "user.role_change" in await _audit_actions(sysadmin.id)
+
+    stale = await async_client.get("/api/v1/me", headers=prior_headers)
+    assert stale.status_code == 401, stale.text
+
+
+@pytest.mark.asyncio
+async def test_tenant_admin_updates_role_from_json_body(
+    async_client: AsyncClient, tenant_a, admin_a, member_a
+):
+    response = await async_client.put(
+        f"/api/v1/admin/users/{member_a.id}",
+        json={"role": "MANAGER"},
+        headers=await auth_headers(admin_a, step_up=True),
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["role"] == "MANAGER"
+
+    async with AsyncSessionLocal() as session:
+        row = await session.get(UserModel, member_a.id)
+        assert row is not None
+        assert row.role == Role.MANAGER
+        assert row.settings.get("role") is None
+
+
+@pytest.mark.asyncio
+async def test_tenant_admin_cannot_grant_system_admin_from_json_body(
+    async_client: AsyncClient, tenant_a, admin_a, member_a
+):
+    response = await async_client.put(
+        f"/api/v1/admin/users/{member_a.id}",
+        json={"role": "SYSTEM_ADMIN"},
+        headers=await auth_headers(admin_a, step_up=True),
+    )
+    assert response.status_code == 403, response.text
+
+    async with AsyncSessionLocal() as session:
+        row = await session.get(UserModel, member_a.id)
+        assert row is not None
+        assert row.role == Role.USER
+        assert row.settings.get("role") is None

@@ -716,7 +716,7 @@ dependencies and `RoutePolicy` cannot drift).
 | `POST` | `/admin/users` | `/admin/system/users` | `UserCreate` | `UserResponse` (`201`) | The tenant router always creates in the caller's tenant; only the system router may mint a `SYSTEM_ADMIN`. |
 | `POST` | `/admin/users/bulk` | `/admin/system/users/bulk` | `UserBulkUpdate` | `List[UserResponse]` | Server cap 50, step-up (`bulk`), no erasure; last-admin guard across the batch. |
 | `GET` | `/admin/users/{user_id}` | `/admin/system/users/{user_id}` | — | `UserResponse` | Foreign/missing ids are hidden `404`. |
-| `PUT` | `/admin/users/{user_id}` | `/admin/system/users/{user_id}` | (query: `email?`, `role?`, `settings?`) | `UserResponse` | Role change requires admin and step-up. |
+| `PUT` | `/admin/users/{user_id}` | `/admin/system/users/{user_id}` | `UserUpdate` (`{email?, role?, settings?}` JSON body) | `UserResponse` | Role change requires step-up; granting `SYSTEM_ADMIN` requires a `SYSTEM_ADMIN` caller and revokes the target's sessions. |
 | `POST` | `/admin/users/{user_id}/reset-password` | `/admin/system/users/{user_id}/reset-password` | `{new_password}` | `204` | Step-up (`reset_credential`); a tenant `ADMIN` cannot reset a `SYSTEM_ADMIN`. |
 | `POST` | `/admin/users/{user_id}/force-logout` | `/admin/system/users/{user_id}/force-logout` | — | `{revoked: true}` | Step-up (`force_logout`); revokes every session family. |
 | `DELETE` | `/admin/users/{user_id}` | `/admin/system/users/{user_id}` | — | `{message}` | Step-up (`delete`); erasure cascade; self-erasure stays `DELETE /me`. |
