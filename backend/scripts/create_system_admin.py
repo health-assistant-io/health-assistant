@@ -35,83 +35,86 @@ async def create_system_admin(
         print("Please check your HA_DATABASE_URL in the root .env file")
         return False
 
+    from app.core import instance_state, tenant_context
+
+    normalized_email = email.strip().lower()
     try:
-        async with AsyncSessionLocal() as session:
-            try:
-                # 0. Init-only instance facts (identity-auth §4): an empty DB
-                # consumes HA_AUTH_MODE / HA_DEMO_MODE here (same rule as app
-                # boot / the setup wizard); post-init it is a no-op.
-                from app.core import instance_state
+        with tenant_context.system_scope(actor=normalized_email):
+            await instance_state.initialize()
+            async with AsyncSessionLocal() as session:
+                try:
+                    await tenant_context.plant_on_session(session)
+                    result = await session.execute(
+                        select(UserModel).where(UserModel.email == normalized_email)
+                    )
+                    existing_user = result.scalar_one_or_none()
 
-                await instance_state.initialize()
-
-                # 1. Check if user already exists (§5: emails are lowercased
-                # on write — match the normalized form).
-                result = await session.execute(
-                    select(UserModel).where(UserModel.email == email.strip().lower())
-                )
-                existing_user = result.scalar_one_or_none()
-
-                if existing_user:
-                    if existing_user.role == Role.SYSTEM_ADMIN:
-                        print(f"⚠️  System Admin user already exists: {email}")
-                        return True
-                    else:
+                    if existing_user:
+                        if existing_user.role == Role.SYSTEM_ADMIN:
+                            print(f"⚠️  System Admin user already exists: {email}")
+                            return True
                         print(f"🔄 Updating existing user {email} to SYSTEM_ADMIN role...")
                         existing_user.role = Role.SYSTEM_ADMIN
+                        existing_user.token_version = int(existing_user.token_version or 1) + 1
+                        user_id = str(existing_user.id)
                         await session.commit()
-                        print(f"✅ User {email} promoted to SYSTEM_ADMIN.")
+                        from app.core import token_store
+
+                        await token_store.revoke_everything(user_id)
+                        print(
+                            f"✅ User {email} promoted to SYSTEM_ADMIN. "
+                            "Sign in again to apply new permissions."
+                        )
                         return True
 
-                # 2. Check if we have any tenant, otherwise create one
-                # System admins usually belong to a top-level tenant
-                result = await session.execute(select(TenantModel).limit(1))
-                tenant = result.scalar_one_or_none()
+                    result = await session.execute(select(TenantModel).limit(1))
+                    tenant = result.scalar_one_or_none()
 
-                if not tenant:
-                    print(f"🏢 Creating {tenant_name}...")
-                    slug = slugify(tenant_name, fallback="system-tenant")
-                    tenant = TenantModel(name=tenant_name, slug=slug, settings={"is_system": True})
-                    session.add(tenant)
-                    await session.flush()
-                else:
-                    print(f"🏢 Using existing tenant: {tenant.name}")
+                    if not tenant:
+                        print(f"🏢 Creating {tenant_name}...")
+                        slug = slugify(tenant_name, fallback="system-tenant")
+                        tenant = TenantModel(
+                            name=tenant_name, slug=slug, settings={"is_system": True}
+                        )
+                        session.add(tenant)
+                        await session.flush()
+                    else:
+                        print(f"🏢 Using existing tenant: {tenant.name}")
 
-                # 3. Create system admin user
-                hashed_password = get_password_hash(password)
+                    hashed_password = get_password_hash(password)
 
-                admin_user = UserModel(
-                    email=email,
-                    password_hash=hashed_password,
-                    role=Role.SYSTEM_ADMIN,
-                    tenant_id=tenant.id,
-                    settings={"is_initial_admin": True},
-                )
-                session.add(admin_user)
-                await session.commit()
+                    admin_user = UserModel(
+                        email=normalized_email,
+                        password_hash=hashed_password,
+                        role=Role.SYSTEM_ADMIN,
+                        tenant_id=tenant.id,
+                        settings={"is_initial_admin": True},
+                    )
+                    session.add(admin_user)
+                    await session.commit()
 
-                print("✅ System Admin user created successfully!")
-                print()
-                print("=" * 60)
-                print("System Admin Credentials:")
-                print("=" * 60)
-                print(f"Email:    {email}")
-                print(f"Password: {password}")
-                print("Role:     SYSTEM_ADMIN")
-                print(f"Tenant:   {tenant.name}")
-                print("=" * 60)
-                return True
-            except IntegrityError as e:
-                await session.rollback()
-                print(f"❌ Database integrity error: {e.orig}")
-                return False
-            except Exception as e:
-                await session.rollback()
-                print(f"❌ Error creating system admin: {e}")
-                import traceback
+                    print("✅ System Admin user created successfully!")
+                    print()
+                    print("=" * 60)
+                    print("System Admin Credentials:")
+                    print("=" * 60)
+                    print(f"Email:    {normalized_email}")
+                    print(f"Password: {password}")
+                    print("Role:     SYSTEM_ADMIN")
+                    print(f"Tenant:   {tenant.name}")
+                    print("=" * 60)
+                    return True
+                except IntegrityError as e:
+                    await session.rollback()
+                    print(f"❌ Database integrity error: {e.orig}")
+                    return False
+                except Exception as e:
+                    await session.rollback()
+                    print(f"❌ Error creating system admin: {e}")
+                    import traceback
 
-                traceback.print_exc()
-                return False
+                    traceback.print_exc()
+                    return False
     finally:
         if engine:
             await engine.dispose()

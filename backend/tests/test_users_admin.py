@@ -248,7 +248,7 @@ async def test_bulk_requires_bulk_step_up(async_client: AsyncClient, admin_a, te
 async def test_self_role_change_is_refused(async_client: AsyncClient, admin_a):
     response = await async_client.put(
         f"/api/v1/users/{admin_a.id}",
-        params={"role": "USER"},
+        json={"role": "USER"},
         headers=await auth_headers(admin_a, step_up=True),
     )
     assert response.status_code == 400, response.text
@@ -259,7 +259,7 @@ async def test_last_tenant_admin_cannot_be_demoted(async_client: AsyncClient, te
     sysadmin = await create_user(role=Role.SYSTEM_ADMIN)
     response = await async_client.put(
         f"/api/v1/admin/system/users/{admin_a.id}",
-        params={"role": "USER"},
+        json={"role": "USER"},
         headers=await auth_headers(sysadmin, step_up=True),
     )
     assert response.status_code == 409, response.text

@@ -135,7 +135,7 @@ async def test_role_change_without_step_up_is_a_typed_403(
     headers = await _session_headers(admin_user)
 
     response = await async_client.put(
-        f"/api/v1/users/{target_user.id}", params={"role": "MANAGER"}, headers=headers
+        f"/api/v1/users/{target_user.id}", json={"role": "MANAGER"}, headers=headers
     )
 
     assert response.status_code == 403, response.text
@@ -153,7 +153,7 @@ async def test_a_non_role_update_does_not_need_step_up(
 
     response = await async_client.put(
         f"/api/v1/users/{target_user.id}",
-        params={"email": f"renamed-{uuid.uuid4().hex[:8]}@test.local"},
+        json={"email": f"renamed-{uuid.uuid4().hex[:8]}@example.com"},
         headers=headers,
     )
 
@@ -351,7 +351,7 @@ async def test_password_step_up_then_role_change_succeeds(
     )
 
     changed = await async_client.put(
-        f"/api/v1/users/{target_user.id}", params={"role": "MANAGER"}, headers=headers
+        f"/api/v1/users/{target_user.id}", json={"role": "MANAGER"}, headers=headers
     )
     assert changed.status_code == 200, changed.text
     assert changed.json()["role"] == "MANAGER"
