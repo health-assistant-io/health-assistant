@@ -943,7 +943,10 @@
     "add_clinical_description_hint": "Add clinical significance and interpretation notes in the template catalog.",
     "high": "High",
     "low": "Low",
-    "delete_failed": "Could not delete the biomarker result."
+    "delete_failed": "Could not delete the biomarker result.",
+    "not_found_title": "Biomarker Not Found",
+    "not_found_desc": "The metric you are looking for does not exist in our clinical catalog.",
+    "back_to_metrics": "Back to Metrics"
   },
   "biomarker_catalog": {
     "title": "Biomarker Catalog",
@@ -1859,7 +1862,8 @@
     "no_visits": "No visits recorded",
     "no_departments": "No departments or units have been defined for this facility.",
     "name_placeholder": "e.g. Central City Hospital",
-    "view_details": "View details"
+    "view_details": "View details",
+    "no_visits_desc": "No clinical examinations have been recorded at this facility yet."
   },
   "admin": {
     "user_management": "People & Access",
@@ -3494,7 +3498,8 @@
       "cancel": "Cancel",
       "secretSet": "set — leave empty to keep",
       "secretNotSet": "not set",
-      "invalidJson": "Fix invalid JSON before saving."
+      "invalidJson": "Fix invalid JSON before saving.",
+      "addRow": "Add row"
     },
     "result": {
       "title": "Result",
@@ -3572,7 +3577,10 @@
     "col_value": "Value",
     "unknown": "Unknown",
     "debug_on": "Debug ON",
-    "debug_off": "Debug OFF"
+    "debug_off": "Debug OFF",
+    "bridge_connect_desc": "Scan this with the Health Assistant Android app, or copy the connection code into it.",
+    "currently_linked_label": "Currently linked:",
+    "patient_picker_footer_hint": "Selecting a patient links it to this integration’s sync target."
   },
   "integrationCatalog": {
     "status": {
@@ -4501,7 +4509,11 @@
     "go_to_record": "Go to Record",
     "timeline_events": "Timeline events",
     "no_events_in_range": "No events in this range",
-    "no_events_in_range_hint": "Try another date range or adjust your filters."
+    "no_events_in_range_hint": "Try another date range or adjust your filters.",
+    "cloud_direction_label": "Direction",
+    "cloud_direction_push": "Health → calendar (push)",
+    "cloud_direction_pull": "Calendar → health (pull)",
+    "cloud_consent_full_warning": "I understand the real title, notes and location will be sent to this calendar provider."
   },
   "export_import": {
     "title": "Export & Import (Backup)",

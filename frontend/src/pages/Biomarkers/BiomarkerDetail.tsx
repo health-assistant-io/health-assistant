@@ -384,13 +384,13 @@ const BiomarkerDetail: React.FC = () => {
         <div className="w-20 h-20 bg-gray-50 dark:bg-dark-bg rounded-full flex items-center justify-center mx-auto mb-6">
           <Activity className="w-10 h-10 text-muted-fg" />
         </div>
-        <h2 className="text-2xl font-bold text-gray-900 dark:text-dark-text">Biomarker Not Found</h2>
-        <p className="text-muted-fg mt-2">The metric you are looking for does not exist in our clinical catalog.</p>
+        <h2 className="text-2xl font-bold text-gray-900 dark:text-dark-text">{t('biomarkers.not_found_title')}</h2>
+        <p className="text-muted-fg mt-2">{t('biomarkers.not_found_desc')}</p>
         <button
           onClick={() => navigate('/biomarkers')}
           className="mt-6 px-8 py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-all shadow-lg shadow-blue-200/50 dark:shadow-none active:scale-95"
         >
-          Back to Metrics
+          {t('biomarkers.back_to_metrics')}
         </button>
       </div>
     );

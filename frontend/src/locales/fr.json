@@ -70,7 +70,8 @@
       "cancel": "Annuler",
       "secretSet": "défini — laissez vide pour le conserver",
       "secretNotSet": "non défini",
-      "invalidJson": "Corrigez le JSON invalide avant d’enregistrer."
+      "invalidJson": "Corrigez le JSON invalide avant d’enregistrer.",
+      "addRow": "Ajouter une ligne"
     },
     "sync_success": "Réussite",
     "sync_failed": "Échec",
@@ -147,7 +148,10 @@
     "col_value": "Valeur",
     "unknown": "Inconnu",
     "debug_on": "Débogage ACTIVÉ",
-    "debug_off": "Débogage DÉSACTIVÉ"
+    "debug_off": "Débogage DÉSACTIVÉ",
+    "bridge_connect_desc": "Scannez ce code avec l’application Health Assistant pour Android ou copiez-y le code de connexion.",
+    "currently_linked_label": "Liaison actuelle :",
+    "patient_picker_footer_hint": "Sélectionner un patient le lie à la cible de synchronisation de cette intégration."
   },
   "common": {
     "about": "À propos",
@@ -1761,7 +1765,10 @@
     "add_clinical_description_hint": "Ajoutez l'importance clinique et les notes d'interprétation dans le catalogue de modèles.",
     "high": "Élevé",
     "low": "Faible",
-    "delete_failed": "Impossible de supprimer le résultat du biomarqueur."
+    "delete_failed": "Impossible de supprimer le résultat du biomarqueur.",
+    "not_found_title": "Biomarqueur introuvable",
+    "not_found_desc": "La métrique recherchée n’existe pas dans notre catalogue clinique.",
+    "back_to_metrics": "Retour aux biomarqueurs"
   },
   "biomarker_catalog": {
     "age_max": "Âge max. (ans)",
@@ -2155,7 +2162,8 @@
     "no_visits": "Aucune consultation enregistrée",
     "no_departments": "Aucun service ni unité n’a été défini pour cet établissement.",
     "name_placeholder": "p. ex. Hôpital central",
-    "view_details": "Voir les détails"
+    "view_details": "Voir les détails",
+    "no_visits_desc": "Aucune consultation clinique n’a encore été enregistrée dans cet établissement."
   },
   "admin": {
     "user_management": "Personnes et accès",
@@ -4630,7 +4638,11 @@
     "go_to_record": "Aller au dossier",
     "timeline_events": "Événements de la chronologie",
     "no_events_in_range": "Aucun événement sur cette période",
-    "no_events_in_range_hint": "Essayez une autre période ou ajustez vos filtres."
+    "no_events_in_range_hint": "Essayez une autre période ou ajustez vos filtres.",
+    "cloud_direction_label": "Sens",
+    "cloud_direction_push": "Health → calendrier (envoi)",
+    "cloud_direction_pull": "Calendrier → Health (réception)",
+    "cloud_consent_full_warning": "Je comprends que le titre réel, les notes et le lieu seront envoyés à ce fournisseur de calendrier."
   },
   "task_monitor": {
     "title": "Moniteur des tâches",

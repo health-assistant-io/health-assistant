@@ -953,7 +953,8 @@
       "cancel": "取消",
       "secretSet": "已设置，留空则保持不变",
       "secretNotSet": "未设置",
-      "invalidJson": "请先修正无效的 JSON，再保存。"
+      "invalidJson": "请先修正无效的 JSON，再保存。",
+      "addRow": "添加行"
     },
     "result": {
       "title": "结果",
@@ -1029,7 +1030,10 @@
     "col_value": "数值",
     "unknown": "未知",
     "debug_on": "调试开启",
-    "debug_off": "调试关闭"
+    "debug_off": "调试关闭",
+    "bridge_connect_desc": "使用 Health Assistant Android 应用扫描此二维码，或将连接代码复制到应用中。",
+    "currently_linked_label": "当前关联：",
+    "patient_picker_footer_hint": "选择患者后，会将该患者关联到此集成的同步目标。"
   },
   "sponsor": {
     "title": "助力 Health Assistant 持续发展"
@@ -1737,7 +1741,10 @@
     "add_clinical_description_hint": "在模板目录中添加临床意义和解读说明。",
     "high": "偏高",
     "low": "偏低",
-    "delete_failed": "无法删除生物标志物结果。"
+    "delete_failed": "无法删除生物标志物结果。",
+    "not_found_title": "未找到生物标志物",
+    "not_found_desc": "您查找的指标不存在于我们的临床目录中。",
+    "back_to_metrics": "返回生物标志物列表"
   },
   "biomarker_catalog": {
     "allowed_state_remove": "移除",
@@ -2131,7 +2138,8 @@
     "other": "其他机构",
     "email": "电子邮箱",
     "name_placeholder": "例如：市中心医院",
-    "view_details": "查看详情"
+    "view_details": "查看详情",
+    "no_visits_desc": "该机构尚未记录任何临床检查。"
   },
   "admin": {
     "user_management": "人员与访问权限",
@@ -4606,7 +4614,11 @@
     "go_to_record": "前往记录",
     "timeline_events": "时间线活动",
     "no_events_in_range": "该时间段内暂无活动",
-    "no_events_in_range_hint": "请尝试其他日期范围或调整筛选条件。"
+    "no_events_in_range_hint": "请尝试其他日期范围或调整筛选条件。",
+    "cloud_direction_label": "方向",
+    "cloud_direction_push": "Health → 日历（推送）",
+    "cloud_direction_pull": "日历 → Health（拉取）",
+    "cloud_consent_full_warning": "我理解真实的标题、备注和地点将被发送给此日历服务提供商。"
   },
   "task_monitor": {
     "title": "任务监控",

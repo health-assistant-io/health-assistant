@@ -335,11 +335,11 @@ export const CloudCalendarsCard: React.FC = () => {
                 <input className={inputClass} value={label} placeholder={provider.label} onChange={(event) => setLabel(event.target.value)} />
               </label>
               <label className="text-xs space-y-1">
-                <span className="text-muted-fg">Direction</span>
+                <span className="text-muted-fg">{t('calendar.cloud_direction_label')}</span>
                 <select className={inputClass} value={direction} onChange={(event) => setDirection(event.target.value)}>
-                  <option value="push">Health → calendar (push)</option>
-                  <option value="pull">Calendar → health (pull)</option>
-                  <option value="two-way">Two-way</option>
+                  <option value="push">{t('calendar.cloud_direction_push')}</option>
+                  <option value="pull">{t('calendar.cloud_direction_pull')}</option>
+                  <option value="two-way">{t('integrations.direction_both')}</option>
                 </select>
               </label>
               <label className="text-xs space-y-1">
@@ -371,7 +371,7 @@ export const CloudCalendarsCard: React.FC = () => {
             {redaction === 'full' ? (
               <label className="flex items-start gap-2 text-xs text-red-700 dark:text-red-400">
                 <input type="checkbox" checked={consentFull} onChange={(event) => setConsentFull(event.target.checked)} />
-                I understand the real title, notes and location will be sent to this calendar provider.
+                {t('calendar.cloud_consent_full_warning')}
               </label>
             ) : null}
 

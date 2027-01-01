@@ -8,8 +8,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > **Workflow:** every user-facing change adds a line under `## [Unreleased]` at
 > commit time. At release time, `## [Unreleased]` is renamed to
 > `## [vX.Y.Z] - YYYY-MM-DD` and a fresh `## [Unreleased]` is opened above it.
-
 ## [Unreleased]
+
+### Added
+
+- **Russian (ru) interface language.** The UI now ships a complete Russian
+  dictionary (CLDR `one`/`few`/`many`/`other` plurals synced with the current
+  catalogue), registered across the locale registry, the settings
+  `localization.language` enum, the date-fns locale map and the family
+  translation gate. Previously hardcoded strings in integration, setup,
+  biomarker and organization screens now use `t()` keys translated across all
+  seven locales.
+
+### Fixed
+
+- **Russian terminology and Windows i18n test portability.** Unified Russian
+  terms for access keys, slugs, MRN, push notifications and care pathways,
+  and made i18n gate checks use POSIX relative paths so they pass on Windows
+  as well as Linux.
 
 ### Security
 

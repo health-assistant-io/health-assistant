@@ -54,7 +54,7 @@ function collectFiles(dir: string): string[] {
 function scan(): Baseline {
   const counts: Baseline = {};
   for (const file of collectFiles(SRC)) {
-    const rel = file.slice(SRC.length + 1);
+    const rel = file.slice(SRC.length + 1).replace(/\\/g, '/');
     // <code> content is machine text (endpoints, patterns, ids), not copy.
     const source = readFileSync(file, 'utf8').replace(/<code[^>]*>[\s\S]*?<\/code>/g, '');
     let text = 0;
