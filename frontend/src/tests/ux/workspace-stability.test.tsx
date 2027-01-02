@@ -130,7 +130,7 @@ describe('workspace layout stability', () => {
     expect(container.querySelectorAll('[data-workspace-pane]').length).toBe(2);
   });
 
-  it('keeps the legacy non-storageKey MasterDetailLayout markup and scroll for existing consumers', () => {
+  it('keeps the original non-storageKey MasterDetailLayout markup and scroll for existing consumers', () => {
     const { container } = render(
       <MasterDetailLayout
         list={<div>Legacy list</div>}
@@ -152,7 +152,7 @@ describe('workspace layout stability', () => {
       'components/instances/InstanceBrowseModal.tsx',
     ]) {
       const source = readFileSync(join(SRC, rel), 'utf8');
-      expect(source, `${rel} must stay on the legacy path`).toContain('MasterDetailLayout');
+      expect(source, `${rel} must stay on the original path`).toContain('MasterDetailLayout');
       expect(source, `${rel} must not opt into storageKey`).not.toContain('storageKey');
     }
   });

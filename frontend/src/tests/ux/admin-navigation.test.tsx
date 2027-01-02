@@ -535,7 +535,7 @@ describe('UX-SHELL-22 session role source, header first paint and admin chrome n
     expect(screen.getByTestId('admin-header-tenant')).toHaveTextContent('—');
   });
 
-  it('narrows admin chrome segment-safely to /admin/tenant and /admin/system (legacy/unknown admin routes stay non-admin)', () => {
+  it('narrows admin chrome segment-safely to /admin/tenant and /admin/system (retired/unknown admin routes stay non-admin)', () => {
     for (const [route, expected] of [
       ['/admin/tenant/settings', true],
       ['/admin/system/tenants', true],
@@ -974,14 +974,14 @@ describe('UX-ADM-T-09 LayerSwitcher exact permission map', () => {
   });
 });
 
-describe('UX-SHELL-22 legacy admin role x path matrix and delayed /me deep link', () => {
+describe('UX-SHELL-22 retired admin role x path matrix and delayed /me deep link', () => {
   async function renderAs(role: string, permissions: string[], route: string) {
     seedAccess({ role, permissions });
     renderAppAt(route);
     await waitFor(() => expect(document.querySelector('main')).not.toBeNull());
   }
 
-  it('ADMIN legacy /admin/audit redirects preserving query + hash into an active tenant Audit settings nav', async () => {
+  it('ADMIN retired /admin/audit redirects preserving query + hash into an active tenant Audit settings nav', async () => {
     await renderAs('ADMIN', ['settings:read', 'audit:read'], '/admin/audit?q=x#h');
     await waitFor(() => expect(screen.getByTestId('location-probe')).toHaveTextContent('/admin/tenant/audit?q=x#h'));
     await waitFor(() => expect(screen.getByTestId('page-audit')).toBeInTheDocument());
@@ -991,14 +991,14 @@ describe('UX-SHELL-22 legacy admin role x path matrix and delayed /me deep link'
     expect(screen.getByTestId('admin-header-context')).toBeInTheDocument();
   });
 
-  it('SYSTEM_ADMIN legacy /admin/audit redirects identically and shows tenant Admin context', async () => {
+  it('SYSTEM_ADMIN retired /admin/audit redirects identically and shows tenant Admin context', async () => {
     await renderAs('SYSTEM_ADMIN', ['settings:read', 'audit:read'], '/admin/audit?q=x#h');
     await waitFor(() => expect(screen.getByTestId('location-probe')).toHaveTextContent('/admin/tenant/audit?q=x#h'));
     await waitFor(() => expect(screen.getByTestId('page-audit')).toBeInTheDocument());
     expect(screen.getByTestId('admin-header-context')).toBeInTheDocument();
   });
 
-  it('MANAGER legacy /admin/audit lands on /no-access inside the app layout with no SettingsShell/admin chrome', async () => {
+  it('MANAGER retired /admin/audit lands on /no-access inside the app layout with no SettingsShell/admin chrome', async () => {
     await renderAs('MANAGER', ['settings:read'], '/admin/audit?q=x#h');
     await waitFor(() => expect(screen.getByTestId('location-probe')).toHaveTextContent('/no-access'));
     await waitFor(() => expect(screen.getByTestId('no-access-page')).toBeInTheDocument());
@@ -1006,14 +1006,14 @@ describe('UX-SHELL-22 legacy admin role x path matrix and delayed /me deep link'
     expect(screen.queryByTestId('admin-header-context')).not.toBeInTheDocument();
   });
 
-  it('USER legacy /admin/audit is not mounted and renders NotFound inside the app layout', async () => {
+  it('USER retired /admin/audit is not mounted and renders NotFound inside the app layout', async () => {
     await renderAs('USER', ['settings:read'], '/admin/audit?q=x#h');
     await waitFor(() => expect(screen.getByTestId('not-found-page')).toBeInTheDocument());
     expect(screen.queryByTestId('settings-nav')).not.toBeInTheDocument();
     expect(screen.queryByTestId('admin-header-context')).not.toBeInTheDocument();
   });
 
-  it('legacy /admin/anatomy-atlas redirects only for SYSTEM_ADMIN; ADMIN/MANAGER/USER get NotFound', async () => {
+  it('retired /admin/anatomy-atlas redirects only for SYSTEM_ADMIN; ADMIN/MANAGER/USER get NotFound', async () => {
     await renderAs('SYSTEM_ADMIN', ['settings:read', 'catalog:read'], '/admin/anatomy-atlas?q=x#h');
     await waitFor(() => expect(screen.getByTestId('location-probe')).toHaveTextContent('/admin/system/anatomy-atlas?q=x#h'));
     await waitFor(() => expect(screen.getByTestId('page-atlas')).toBeInTheDocument());
@@ -1110,7 +1110,7 @@ describe('UX-SHELL-22 legacy admin role x path matrix and delayed /me deep link'
     expect(screen.getByTestId('page-tenant-management')).toBeInTheDocument();
   });
 
-  it('App.tsx keeps the same fixed-constant legacy redirects and sessionRole route gates', () => {
+  it('App.tsx keeps the same fixed-constant retired redirects and sessionRole route gates', () => {
     const app = readFileSync(join(SRC, 'App.tsx'), 'utf8');
     expect(app).toContain('<Route path="/admin/audit" element={<RedirectWithSearch to="/admin/tenant/audit" />} />');
     expect(app).toContain('<Route path="/admin/anatomy-atlas" element={<RedirectWithSearch to="/admin/system/anatomy-atlas" />} />');

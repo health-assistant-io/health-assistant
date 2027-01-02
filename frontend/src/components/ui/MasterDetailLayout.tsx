@@ -18,7 +18,7 @@ interface Props {
 
 /**
  * Responsive master-detail workspace (0023 W3):
- * - Default path (no storageKey) preserves the legacy lg: grid and list scroll
+ * - Default path (no storageKey) preserves the original lg: grid and list scroll
  *   markup for the existing consumers (ClinicalEventList, ExaminationView,
  *   InstanceBrowseModal).
  * - Opt-in path (storageKey) composes the container-query WorkspaceLayout with
