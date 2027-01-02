@@ -262,7 +262,7 @@ function shouldClearAppTarget(pathname: string | null): boolean {
 }
 
 /** Record the latest route (path + search) for its layer. Only validated
- * internal routes of known app/settings layers are remembered; legacy admin
+ * internal routes of known app/settings layers are remembered; retired admin
  * redirect paths, cross-layer redirect stubs and external/encoded forms are
  * ignored. An unknown app-layer 404 clears the app-layer target so focused
  * Back falls back to the dashboard. */

@@ -381,9 +381,9 @@ describe('W1 security — patient context and tenant switching', () => {
 
   it('focused admin chrome is narrowed segment-safely to /admin/tenant and /admin/system', () => {
     seedStores('ADMIN');
-    const legacy = renderWithProviders(<Header focused />, '/admin/audit');
+    const retiredAdminRoute = renderWithProviders(<Header focused />, '/admin/audit');
     expect(screen.queryByTestId('admin-header-context')).not.toBeInTheDocument();
-    legacy.unmount();
+    retiredAdminRoute.unmount();
     cleanup();
 
     const tenant = renderWithProviders(<Header focused />, '/admin/tenant/settings');

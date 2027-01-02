@@ -489,7 +489,7 @@
 }
 
 /* ── Workspace container-query layout (0023 W3) ─────────────────────────
-   Scoped to the opt-in container path only; the legacy MasterDetailLayout
+   Scoped to the opt-in container path only; the previous MasterDetailLayout
    markup (no data-workspace-mode="container" ancestor) is unaffected. */
 [data-workspace-mode="container"] [data-workspace-layout="true"] {
   display: grid;

@@ -228,7 +228,7 @@ describe('focused settings navigation (plan 251 §2D)', () => {
     expect(getAppReturnTarget()).toBe('/dashboard');
   });
 
-  it('validates recorded layer paths and rejects unknown, legacy, encoded and unsafe targets', () => {
+  it('validates recorded layer paths and rejects unknown, retired, encoded and unsafe targets', () => {
     resetLayerPaths();
     expect(isKnownAppPath('/patients/42')).toBe(true);
     expect(isKnownAppPath('/settings/general')).toBe(false);
